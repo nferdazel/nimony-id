@@ -250,7 +250,7 @@ an English stem keeps its hyphen too (`di-import`, `meng-compile`, `meng-include
 | chapter, `Chapter N` | bab, `Bab N` | body prose and `## Untuk apa bab ini` |
 | appendix | lampiran, `Lampiran A` | headings and cross-references |
 | references, reference list | daftar pustaka | Appendix D heading and any cross-reference to it |
-| source (a cited file or document) | sumber | prose. The file itself stays `doc/language.md` |
+| source (a cited file or document) | sumber | prose. The file itself stays `doc/language.md` (present at `6.0.0`: `doc/language.md:1` reads `# Language guide`) |
 | Samples (section) | `## Samples` | heading. English kept |
 | sample (the artifact) | sample | prose and `samples/`. Never *sampel* |
 | Checks (section) | `## Cek` | heading |
@@ -259,8 +259,8 @@ an English stem keeps its hyphen too (`di-import`, `meng-compile`, `meng-include
 | the reader | kamu | one voice. No *lo*, *lu*, *kau*, *Anda*, *kalian*, and no first-person narrator |
 | the narrator (a value, a routine, the compiler) | ia | third person without exception. Never *dia*. Owner's call, 2026-11-27 |
 | compiler | compiler | English, as the term table above spells it. Never *kompiler* |
-| file (the noun) | berkas | prose. `file` stays only inside a code span, a path or a quoted diagnostic (`file not found`). The verb *di-file* (to file an issue) keeps its form |
-| module (the unit of source) | modul | prose. `module` stays in code spans and in the glossary-defined compounds `module-of-origin`, `module plugin`, and the printed `module init` |
+| file (the noun) | berkas | prose. `file` stays only inside a code span, a path or a quoted diagnostic (`cannot open file`, which a missing import prints at `6.0.0`: `src/nimony/semimport.nim:113`, probe `missing`, `nimony c -r main.nim` and `nimony n -r main.nim` print `main.nim(2, 1) Error: cannot open file: std/strformat`, exit 1). The verb *di-file* (to file an issue) keeps its form |
+| module (the unit of source) | modul | prose. `module` stays in code spans and in the glossary-defined compounds `module-of-origin`, `module plugin`, and the printed `module init` (probe `init` at `6.0.0`, `nimony c -r main.nim` and `nimony n -r main.nim` print `module init`, `main start`, `ready 1`, exit 0) |
 | expression | expression | English, the same as `statement`. Never *ekspresi*. Headings that name the term keep it English |
 | statement | statement | English. Never *pernyataan* |
 | call site | call site | English. Never *titik panggilan* |
