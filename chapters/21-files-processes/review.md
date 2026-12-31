@@ -5,7 +5,9 @@
 Pin: nimony 6.0.0, commit `a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff`, toolchain `~/.local/opt/nimony/6.0.0`. Every
 `lib/` and `src/` citation was re-located against the clone `~/.local/opt/nimony/src-6.0.0` (not the archive). Probe
 logs and sources: `/tmp/nimony6-swarm/g6/probes/probes.log` and `/tmp/nimony6-swarm/g6/probes/c21-*/`. The phase-1
-probe directories were lost; rows marked "phase 1" rest on those runs, not on a re-run.
+probe directories were lost; rows marked "phase 1" rest on those runs, not on a re-run. The closing pass re-ran the
+phase-1 rows and the open items; its probes are named `c21-*` and `nim2/n21*.nim` (host Nim 2.4.4, Homebrew) and lived in
+a scratch directory under `/tmp/chapv-c.*`, not in the repository.
 
 ### Claim table (verdict at 6.0.0)
 
@@ -29,13 +31,13 @@ probe directories were lost; rows marked "phase 1" rest on those runs, not on a 
 | `quit(3)`: binary exits 3, driver prints `FAILURE` | HOLDS; the `FAILURE` line names the binary, not `main` | `c21-quit-3` (binary exit 3) |
 | `execShellCmd("exit 5")` is `5` | HOLDS | `c21-shell` |
 | `execShellCmd` of a missing command returns `127` | HOLDS | `c21-shell` |
-| `execShellCmd` returns `-1` when the launch itself fails | HOLDS for `fork`/`posix_spawn` failure only; not probe-able, read from `lib/std/os.nim:522-525` | source only |
+| `execShellCmd` returns `-1` when the launch itself fails | HOLDS for a failed launch (`lib/std/os.nim:522-525`). Probed: `execShellCmd("exit 5")` prints `5` normally, and `-1` when the binary runs under `sh -c "ulimit -u 1 && exec <binary>"`, so the fork fails | `c21-shell-fail` (binary exit 0 both runs) |
 | `execProcess` with `args` and default options asserts `args has to be empty when using poEvalCommand` | HOLDS | `c21-eval-args` |
 | `execCmdEx` folds stderr, returns `4 7`; `[poStdErrToStdOut, poUsePath]` default | HOLDS | sample `files.nim` (c and n) |
 | `execProcess` with explicit options gives `a b|c|` | HOLDS | sample `files.nim` (c and n) |
-| `getEnv` total with default, `putEnv`/`delEnv` raise | HOLDS | sample `files.nim` (getEnv); `putEnv`/`delEnv` raise: phase 1 |
-| `removeFile` tolerates a missing file | HOLDS | phase 1; source `lib/std/files.nim:104-108` |
-| `quit(7)` at end: driver `FAILURE`, binary exit 7 | HOLDS | same mechanism as `c21-quit-3` |
+| `getEnv` total with default, `putEnv`/`delEnv` raise | HOLDS | sample `files.nim` (getEnv); `c21-putenv-notry`, `c21-delenv-notry` (exit 1, the `.raises` message at `main.nim(2, 7)`); `c21-env-try` (in `try`: `v`, then `false` after `delEnv`) |
+| `removeFile` tolerates a missing file | HOLDS | `c21-removefile-missing` (`removeFile(path("definitely-missing-21.txt"))` in `try`: no exception, c and n, exit 0); source `lib/std/files.nim:104-108` |
+| `quit(7)` at end: driver `FAILURE`, binary exit 7 | HOLDS | `c21-quit-7`: `nimony c -r` and `nimony n -r` print `before` and `FAILURE: .../nimcache/<c or n>/mai3r4ykk/main`, exit 1; the binary run directly exits 7 |
 
 ### Sample verification (`samples/21-files-processes/files.nim`)
 
@@ -81,13 +83,22 @@ Nothing was removed as unlocatable.
 
 ### Open items for the human tech review
 
-1. Nim 2 side of the delta box (`removeFile(string)` tolerance, the Nim 2.4.0 `quit` stream) was not re-run on a Nim 2
-   toolchain in this pass.
-2. The `-1` answer of `execShellCmd` on fork failure is source-only.
-3. `cmdline.nim` argv lines are the posix branch; check on the other platform the book claims to support.
-4. The `getAppFilename` location is the nimcache of the probe build; confirm it is stable across `nimony c` and `nimony n`
-   (not compared in this pass).
-5. Check 6 (`quit(7)`) is verified by the `quit(3)` probe mechanism, not by a literal `quit(7)` run.
+1. Closed on host Nim 2.4.4 (2.4.0 is not installed). `nim2/n21a.nim` imports only `std/os`. On Nim 2.4.4,
+   `removeFile("definitely-missing-21.txt")` returns quietly (`no error`, so that half HOLDS). `quit("bye")` writes
+   `bye` to **stderr**, with stdout holding only the earlier lines, and exits 1. The Nim 2.4.4 source writes it with
+   `cstderr.rawWrite(errormsg)` (`/opt/homebrew/Cellar/nim/2.4.4/nim/lib/system.nim:2677`), although its doc comment
+   says `echo`. So the Nim 2 delta sentence "The exit-code habit changes: `quit(msg)` writes to stderr at the pin, so a
+   script that reads the message from stdout reads nothing" is WRONG against Nim 2.4.4: Nim 2 also writes to stderr,
+   and nothing changes for that habit. The parent decides on the prose.
+2. Closed: the `-1` branch is now probed (see the `execShellCmd` `-1` row).
+3. Not closable here: the host is macOS arm64, and no Windows toolchain or host is available. Source read: the windows
+   branch (`lib/std/cmdline.nim:211-236`) re-parses `getCommandLine()` with `parseCmdLine` (`:42`; the windows quote and
+   backslash rules start at `:89`) instead of reading `argv`, so the `[two three]` result depends on that parser on Windows. It was
+   not run.
+4. Closed: CHANGED detail. `getAppFilename` is `.../nimcache/c/mai3r4ykk/main` under `nimony c -r` and
+   `.../nimcache/n/mai3r4ykk/main` under `nimony n -r` (`getAppDir` is the same directory), so the backend letter is
+   part of the path (probe `c21-appfilename`). The prose shows only `nimcache/c/<hash>/<program-name>`.
+5. Closed: a literal `quit(7)` run (row `quit(7)`).
 
 ---
 

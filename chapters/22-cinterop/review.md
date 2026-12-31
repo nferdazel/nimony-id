@@ -5,7 +5,8 @@
 Pin: nimony 6.0.0, commit `a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff`, toolchain `~/.local/opt/nimony/6.0.0`. Every
 citation was re-located against the clone `~/.local/opt/nimony/src-6.0.0`. Probe logs and sources:
 `/tmp/nimony6-swarm/g6/probes/probes.log` and `/tmp/nimony6-swarm/g6/probes/c22-*/`. Rows marked "phase 1" rest on the
-phase-1 runs, whose directories were lost.
+phase-1 runs, whose directories were lost. The closing pass probes are named `c22-*` and `nim2/n22*.nim` (host Nim
+2.4.4, Homebrew) and lived in a scratch directory under `/tmp/chapv-c.*`, not in the repository.
 
 ### Claim table (verdict at 6.0.0)
 
@@ -31,7 +32,7 @@ phase-1 runs, whose directories were lost.
 | `toCString` on a `let` is `cannot pass s to var/out T parameter` | HOLDS | `c22-tocstring-let` |
 | `cstring(var)` is refused: "Only string literals can be converted to cstring" | CHANGED: now "Only string literals and const strings ..." with `toCString` in backticks (`sem.nim:1017`) | `c22-cstring-cast-var` |
 | `echo` of a `cstring` (0.6.3: refused, cannot print) | CHANGED: prints the text | `c22-cstring-echo-lit`, `c22-cstring-echo-var` |
-| `$c` needs `std/strutils` (0.6.3: type mismatch without it) | CHANGED: `$c` compiles with no import | `c22-dollar-noimp` |
+| `$c` needs `std/strutils` (0.6.3: type mismatch without it) | CHANGED: `$c` compiles with no import (re-run in the closing pass: `let s = $c` on `cstring"abc"` prints `abc 3`, c and n; source `lib/std/system/dollars.nim:8`) | `c22-dollar-noimp`; `c22-dollar` |
 | `borrowCStringUnsafe` | ADDED: `undeclared identifier`; use `fromCString` | `c22-borrow` |
 | `"a\0b"`: Nimony length 3, C `strlen` 1 | HOLDS | sample |
 | `getenv` returning `nil cstring`: unset name gives `true`, `PATH` gives `false` | HOLDS | `c22-getenv-nil` |
@@ -49,7 +50,7 @@ phase-1 runs, whose directories were lost.
 | `qsort` with a `pointer` callback: clang `incompatible function pointer types`, signature `int (void *, void *)` | HOLDS | `c22-qsort-direct` (clang text quotes `int (void *, void *)`) |
 | `cast[pointer](cmp)` sorts `3 1 2` into `123` | HOLDS | `c22-qsort-cast` |
 | `importc` bodies are not analysed (extern proc skips traversal) | HOLDS | source `src/nimony/contracts_fir.nim:7040-7049`, `:7107` |
-| A wrong `cint` where C has `long` compiles on both sides and reads wrong bytes | NOT RE-PROBED; kept as stated, listed as a gap | open item 1 |
+| A wrong `cint` where C has `long` compiles on both sides and reads wrong bytes | HOLDS (c backend): `long get_big(void)` returning `0x100000001L`, declared `proc get_big(): cint {.importc.}` with `{.compile: "big.c".}`, builds with no diagnostic and prints `1`; the same symbol declared `clong` prints `4294967297`. The generated C prototype is `int getQ_big_0_<hash>(void) __asm__(NIM_ASM_PREFIX "get_big")`. Under `nimony n -r` the probe does not build (`nifasm: --emit-obj does not yet support thread-local variables`, see open item 5) | `c22-cint-long` |
 | A call with three arguments to a two-parameter `importc` is a C error at most | BROKEN: refused by Nimony, `too many arguments` | `c22-toomany` |
 | `errno` as an `importc` global reads `7` after write and `2` after a failed `open` | HOLDS | `c22-errno` |
 | Nim 2 delta: `allocCStringArray` is `undeclared identifier` | HOLDS | `c22-allocarr` |
@@ -94,14 +95,25 @@ Count: 7 citations moved, 1 unchanged, 1 removed, 8 added. None of the old citat
 
 ### Open items for the human tech review
 
-1. The claim that a wrong `cint` for a C `long` "compiles on both sides and reads the wrong bytes" was not re-probed.
-   It is kept as stated.
-2. The Nim 2 side of the delta (`cstring(x)` converting a `var string`, nullable `ptr`/`pointer` in Nim 2) was not re-run
-   on a Nim 2 toolchain.
-3. `csize_t` alias width (`uint`, 8 bytes here) and `clong` (`int` on this platform) were checked on macOS arm64 only.
-4. The `printf` order caveat is one probe; decide whether the sample should flush or avoid `printf` altogether.
-5. The `helper2.c` build depends on the `compile` pragma resolving relative to the source; confirm for a sample in a
-   subdirectory.
+1. Closed: HOLDS under the c backend (row on a wrong `cint`). `1` instead of `4294967297`, with no diagnostic.
+2. Closed on host Nim 2.4.4 (2.4.0 is not installed): HOLDS. `nim2/n22a.nim`: `cstring(s)` on a `var string` builds and
+   prints `hello`; `var p: pointer = nil`, `var q: ptr int = nil` and `var cs: cstring = nil` build and compare `true`
+   with `nil`; `allocCStringArray(["a", "b"])` exists and `arr[1]` prints `b`.
+3. Not closable here: only macOS arm64 is available. Source read: `lib/std/system/ctypes.nim:22` (`clong` is `int32` on
+   Windows), `:28` (`int` elsewhere), `:42` (`csize_t` is `uint`). Widths on other platforms were not run.
+4. Closed, with a CHANGED detail. Probe `c22-printf` (`echo "start"`, `printf`, `echo "end"`), binary run 5 times
+   through a pipe under the c backend: always `start|end|hi 42\n|`. The `printf` line comes last every time, because C
+   stdio buffers a pipe until exit. So through a pipe the order is fixed, not random. Under `nimony n -r`, the
+   `printf` line never appears through a pipe or a file (3 of 3 runs print only `start` and `end`; `od -c` of the
+   file shows 10 bytes), and the exit code is 0. A pty run was not possible (`script` fails in this sandbox). The
+   prose ("in one probe, an `echo` after the call printed before the `printf` line") is true but understates the
+   case: under the native backend the line can be lost. The sample does not use `printf`, so the sample is safe.
+5. Closed: HOLDS under c. With `sub/main.nim`, `sub/helper2.c` and `sub/helper2.h`, `nimony c -r sub/main.nim` run from
+   the parent directory prints `42`, so `{.compile.}` resolves next to the source, not next to the working directory
+   (probe `c22-subdir`). New finding: `nimony n -r sub/main.nim` fails with
+   `nifasm: --emit-obj does not yet support thread-local variables` (exit 1). The same happens for every
+   `{.compile.}` probe in this pass. A `{.compile.}` program does not build under the native backend at 6.0.0. The
+   chapter does not claim that it does, but the reviewer should know before such a sample is added.
 
 ---
 

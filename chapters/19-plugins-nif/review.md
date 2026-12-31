@@ -5,7 +5,9 @@
 Pin: `a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff` (nimony 6.0.0, tag v6.0.0). Toolchain: `~/.local/opt/nimony/6.0.0`.
 Source for every citation: the clone `~/.local/opt/nimony/src-6.0.0`. Probe labels `probes/g5/...` name the probe
 files of the g5 pass. The g5 probe directory was not retained in full. Probes re-run for this section are under
-`probes/g5/p19/`. Host Nim 2.4.0 is not installed, so no Nim 2 claim was run in this edition.
+`probes/g5/p19/`. Host Nim 2.4.0 is not installed. The closing pass ran the Nim 2 side on host Nim 2.4.4 (Homebrew)
+instead. Closing-pass probes are named `c19-*`, `s19` (scratch copy of the sample) and `nim2/n19*.nim`; they lived in a
+scratch directory under `/tmp/chapv-c.*` and are not in the repository.
 
 ### Claim table
 
@@ -18,8 +20,8 @@ Exit is the process exit code of the compile or run. `1` means the compile was r
 | 2 | Plugin compiled to native code with `-d:nimonyPlugin` | CHANGED (`--native` where the host has a native backend; build command shown) | probes/g5/p19e/main_nodep.nim (build log); `src/nimony/semos.nim:240-246, 704-742` | 0 |
 | 3 | Untyped tag `infix`, typed tag `add` | HOLDS | probes/g5/s19/plugins.nim | 0 |
 | 4 | Cached `.in.nif` is in NIF binary form (`NIFBIN` header) | HOLDS | probes/g5/s19/nimcache/*.in.nif | - |
-| 5 | `tools/niftools bif2nif` decodes a cached input | UNVERIFIED (gap: tool not in 6.0.0) | none; `bin/` has no `niftools` | - |
-| 6 | Typed input has a typed shape and symbol `a.0.<build id>` | HOLDS (`strings` only; no decode) | probes/g5/s19/nimcache/*_*.in.nif | - |
+| 5 | `tools/niftools bif2nif` decodes a cached input | CHANGED (the tool is not in the shipped `bin/`, but its source is in the 6.0.0 tree at `tools/niftools.nim`, with `bif2nif` at `:10` and `:76`. Built in scratch with host Nim 2.4.4 (`nim c -d:release -o:<scratch>/niftools tools/niftools.nim`), it decodes the sample's `.in.nif` files (header `NIFBIN\0\005`, rc 0). The prose says the decode step "cannot be run" and that the forms were not decoded at 6.0.0; both are now out of date) | s19 (sample scratch run) + `niftools bif2nif` | 0 |
+| 6 | Typed input has a typed shape and symbol `a.0.<build id>` | HOLDS (decoded: untyped input `(stmts shape (infix \2B a~2 1@2))`, typed input `(stmts typedShape (add (i@G,p,.../arithmetics.nim 64)a.0.plum706w71~2 1@2))`; with line info and paths left out these are the two forms in the chapter) | s19 + `niftools bif2nif` | 0 |
 | 7 | Drop plugin: `ignore(notDeclared + 1)` builds and prints `survived` | HOLDS | probes/g5/p19a/main.nim | 0 |
 | 8 | `let b = double(21)` without `: int` | CHANGED (`type mismatch: got: int64 but wanted: void`) | probes/g5/p19b/main_noret.nim | 1 |
 | 9 | With `: int`, `echo double(21)` prints 42 | HOLDS | probes/g5/p19b/main_ret.nim | 0 |
@@ -41,13 +43,13 @@ Exit is the process exit code of the compile or run. `1` means the compile was r
 | 25 | Empty tree output: `??? Error: expression expected` | HOLDS | probes/g5/p19g/main_empty.nim | 1 |
 | 26 | Missing plugin source in a template pragma: `nifler2: cannot read the input file` | HOLDS (no `--portablePaths` in the FAILURE line) | probes/g5/p19/miss.nim | 1 |
 | 27 | Pragma naming a missing executable gives exit 127 | CHANGED (template form gives the nifler2 message; exit 127 appears for an import plugin) | probes/g5/p19/miss.nim; p19/imp/main.nim | 1 / 1 |
-| 28 | `loadForeignModule` compiles; `found(m)` is `false` for an unknown suffix | NEW (the `found == true` path is a gap) | probes/g5/p19h/main_lfm.nim (g5 pass) | 0 |
+| 28 | `loadForeignModule` compiles; `found(m)` is `false` for an unknown suffix | NEW, and the `found == true` path now HOLDS: a typed plugin given `helper` from an imported user module prints `helper.0.othcyov2j suffix=othcyov2j found=true`; the main module's own `local` gives `found=false` (its `.s.nif` does not exist yet). `nimcache/mai3r4ykk.s.deps.nif` records `(dependency ".../nimcache/othcyov2j.s.nif")`. c and n | probes/g5/p19h/main_lfm.nim (g5 pass); c19-lfm | 0 / 0 |
 | 29 | Plugins built with the native backend: `nimony n -r` on the sample | HOLDS | probes/g5/s19/plugins.nim with `n -r` | 0 |
 | 30 | Sample `plugins.nim` prints infix, add, 42 | HOLDS (identical to log block under c and n) | probes/g5/s19/plugins.nim | 0 |
 | 31 | Nim 2 delta: a `macro` with an `untyped` parameter still compiles and runs | HOLDS | probes/g5/p18d/m2_macro_untyped_value.nim | 0 |
 | 32 | `doc/differences.md:19` macros replaced by plugins | CHANGED (line 20; the second half is new) | `doc/differences.md:20` in the clone | - |
 
-Rows 5 and 6 are gaps or partial checks. Row 28 rests on the g5 pass for the `found` result.
+Rows 5 and 6 were gaps or partial checks and are now decoded. Row 28 now has a `found == true` run.
 
 ### Sample verification
 
@@ -96,7 +98,8 @@ Re-located: 17 changed citations (each cited at its new line or file). Unchanged
   The dated "Chapter checklist" line and its heading are removed.
 - Native build: `--native` where the host has a native backend, and the build command (rows 2).
 - Decoder: `tools/niftools bif2nif` is marked as a gap. The decoded forms of the two inputs come from the 0.6.3
-  edition and were not re-decoded. Checks item 2 now uses `strings` (row 4, 6).
+  edition and were not re-decoded. Checks item 2 now uses `strings` (row 4, 6). Closing pass: decoded at 6.0.0 with
+  `tools/niftools.nim` built from the tag; the forms match (rows 5, 6, open item 1).
 - `let b = double(21)` message direction reversed (row 8).
 - Tagger executable name: `tagq1479x` (row 19).
 - Import plugin: `cannot open file: path/foo` (row 16). The paragraph no longer says the path is looked up under the
@@ -113,17 +116,37 @@ Re-located: 17 changed citations (each cited at its new line or file). Unchanged
 
 ### Open items for the human tech review
 
-1. `tools/niftools bif2nif` is not in the 6.0.0 distribution. The decode step is a gap. Decide whether to keep the
-   0.6.3 decoded forms, replace them with `strings` output, or wait for a decoder.
-2. The for-loop error node (rows 14, 15): the g5 pass recorded the dump text. The full dump file was not retained, so
-   the block shows the error node shape as a summary. Re-capture the dump before the chapter is frozen.
-3. `loadForeignModule` with a module that is found (`found == true`) was not probed. The `dependsOn` effect inside it
-   rests on `src/nimony/lib/plugins.nim:1149-1173` and the documentation.
-4. Directory and existence limits (`doc/plugins.md:719-724`) were not probed at 6.0.0.
-5. Validator block position (`deps/double.nim(7, 3)`): the message wording was probed (row 10). The file position is
-   illustrative.
-6. The `errorTree` position in the builder example (`main.nim(3, 9)`) is the g5 pass record. Re-run before freezing.
-7. Nim 2 host claims (`What Nim 2 did`, macros) are not re-run, because Nim 2.4.0 is not installed.
+1. Closed (row 5): `tools/niftools bif2nif` is not in the 6.0.0 `bin/`, but `tools/niftools.nim` is in the tag and builds
+   with host Nim 2.4.4. The decoded forms match the chapter's blocks. The prose sentences "cannot be run from the
+   shipped toolchain" and "the 6.0.0 pass did not decode them", and Check 2's "use `strings`", are now out of date. The
+   parent decides on the prose.
+2. Closed: the for-loop dumps were re-captured (probes `c19-forloop-typed`, `c19-forloop-untyped`, a plugin that only
+   echoes `peek`, decoded with `niftools`). Typed: `(forcall countTo (callargs 3) (unpackflat (let :i.0 . . (i 64).))
+   (stmts (discard (add (i ... 64)i.0 1))))`, which matches the first block. Untyped (no `: int`): the `let` is
+   `(let :i.0 . . . .)`, and the body is `(discard (err (infix (ochoice \2B.0.sysvq0asl ... \2B.16.sysvq0asl) i.0 1)
+   "Type mismatch at [position]\ni + 1\n[1] expected: int8 but got: void ..."))`. WRONG detail in the second block:
+   it shows `(discard i.0 (err (infix ...) ...))`, but `i.0` is not a sibling of the `err`; it sits inside the `infix`,
+   and `discard` has one child.
+3. Closed (row 28): `found == true` probed. The `dependsOn` record is visible in the caller's `.s.deps.nif`. A rerun
+   after editing the foreign module was not separately timed.
+4. Closed, with one WRONG result. `doc/plugins.md:719-724` has two limits.
+   - Missing file: HOLDS. With only `dependsOn` on an absent file (probe `c19-deplimits4`, a run counter kept outside
+     the tracked paths), creating, editing and deleting the file never reran the plugin. Output stayed `absent=no`,
+     and the counter stayed at 1 over six builds.
+   - Directory: the documented limit is not what 6.0.0 does. With `dependsOn` on a directory (probe `c19-deplimits2`),
+     the plugin reruns on every build, even with no change (counter 2, 3, 4, 5). So an in-place edit of `dir/inner.txt`
+     is seen (`inner=one` becomes `inner=two`). Control without any `dependsOn` (`c19-deplimits3`): the counter stays at
+     1 and the edit is not seen. The prose sentence "an edit to an existing file inside it is not seen" is WRONG as an
+     observed behaviour at 6.0.0, although it repeats the documentation.
+5. Closed: HOLDS. A plugin whose `result.withTree AddX, info:` sits at line 7, column 3, with two children, gives
+   `deps/double.nim(7, 3) Error: expected 3..3 children, got 2 [transform builds (add)]` (probe `c19-validator`,
+   exit 1). Detail: the FAILURE line reads `.../bin/validator --nimcache:nimcache/douo1cpz51_v deps/double.nim`, not
+   `nimcache/double_v`.
+6. Closed: HOLDS. `result.addTree errorTree("must be an integer", arg)` inside a `StmtsS` builder, called as
+   `checked("x")` on line 3, gives `main.nim(3, 9) Error: must be an integer` (probe `c19-errortree`, exit 1).
+7. Closed on host Nim 2.4.4, not 2.4.0: HOLDS. An in-process `macro` with `std/macros` and a `NimNode` result runs
+   (`nim2/n19a.nim`). It prints `nnkInfix` for both the `untyped` and the `typed` parameter, so Nim 2 keeps the
+   operator sugar where Nimony's typed input is an `add`.
 
 ## Edisi 0.6.3 (tag v0.1.29)
 

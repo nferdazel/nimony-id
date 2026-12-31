@@ -36,7 +36,7 @@ Each probe was run with `nimony c -r` and `nimony n -r`.
 | 22 | Block expression returns its last expression | `doc/language.md:2220-2235` (was `:2105-2119`) | `blkexpr.nim` (`10`, c and n) | HOLDS |
 | 23 | Unlabelled `break` leaves only the innermost loop | `doc/language.md:2098-2104`; `:2077-2079`; `doc/differences.md:25` (was `:1975-1990`, `:1963`, `:23`) | `brk.nim` (`3`, c and n) | HOLDS |
 | 24 | `break` outside a loop or block is an error | `src/nimony/sem.nim:1614` | `brkout.nim` (exit 1, c and n) | HOLDS |
-| 25 | `{.feature: "anonBlockBreaks".}` restores the Nim 2 reading per module | `doc/language.md:2098-2104` | not probed | UNVERIFIED |
+| 25 | `{.feature: "anonBlockBreaks".}` restores the Nim 2 reading per module | `doc/language.md:2103-2104`; `src/nimony/features.nim:115`; `src/nimony/sem.nim:1579`, `:1584` | `/tmp/chapv-a.ePz05f/p/anon_feat.nim` and `anon_nofeat.nim` (2026-12-31): the same loop (`for i in 0..2`, a `block` that does an unlabelled `break` when `i == 1` and else adds 10 to `hits`, then `hits = hits + 1` after the block) prints `23` with the pragma (the `break` leaves the block) and `11` without it (the `break` leaves the loop), exit 0, c and n | HOLDS |
 
 ### Sample verification (6.0.0, both backends)
 
@@ -46,7 +46,9 @@ scratch copy: /tmp/nimony6-swarm/g2/s3/samples
 nimony c -r samples/06-branching/branching.nim   exit=0   stdout=11 lines
 nimony n -r samples/06-branching/branching.nim   exit=0   stdout=11 lines
 stdout of c and n: identical (cmp, no difference)
-tools/verify-samples.sh: not run (writer rule)
+tools/verify-samples.sh: repo copy not run (writer rule); byte-identical scratch copy, 2026-12-31:
+  PASS c samples/06-branching/branching.nim exit=0
+  PASS n samples/06-branching/branching.nim exit=0
 ```
 
 ### Citations re-located
@@ -64,8 +66,11 @@ not only by line number (`doc/language.md:1913-1914` and `:2098-2104`).
    rejects it (`sem.nim:3933-3935`). Decide the ERRATA row. The chapter follows the compiler.
 3. The `when` error is reported at `lib/std/system/comparisons.nim(112, 3)`, not at the `when` line. Confirm
    whether this is a diagnostic defect.
-4. The 0.6.3 claim that an earlier build dropped the `elif` tail silently was not re-checked at 6.0.0.
-5. `anonBlockBreaks` (row 25) is not probed. It stays a documentation claim.
+4. The 0.6.3 claim that an earlier build dropped the `elif` tail silently. Closed 2026-12-31: the 6.0.0 source records it.
+   The comment at `src/nimony/sem.nim:3922-3931` says the unconsumed `elif` tail "used to be dropped without a diagnostic"
+   and that a `case`+`elif` in `hexer/coro_transform` lost its default branch. The earlier build itself cannot be run here.
+   At 6.0.0 the shape is an error: `/tmp/chapv-a.ePz05f/p/elifcase.nim` exit 1, c and n, with the three errors of row 12.
+5. `anonBlockBreaks` (row 25) was probed on 2026-12-31 and holds (`23` with the pragma, `11` without, c and n).
 6. Host Nim for the Nim 2 contrast is not in this chapter's delta box. Chapter 6 has no Nim 2 probe. The Nim 2
    contrast is documentation only.
 

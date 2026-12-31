@@ -5,7 +5,8 @@
 Pin: nimony 6.0.0, tag `v6.0.0`, commit `a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff`. Toolchain `~/.local/opt/nimony/6.0.0`.
 Source lines were re-located in a clone of that tag (`~/.local/opt/nimony/src-6.0.0`); the archive `~/.local/opt/nimony/6.0.0`
 ships no compiler sources. Probes ran with `nimony c -r`. Each probe is labelled `probes/ch10/<label>`; sources and raw output
-are in the last section. Nim 2 behaviour was not re-run: no Nim 2 host compiler is installed.
+are in the last section. No Nim 2 behaviour is claimed in this chapter's 6.0.0 text (`grep -n 'Nim 2' en.md` finds
+nothing), so no Nim 2 run is needed.
 
 ### Sample verification
 
@@ -111,7 +112,7 @@ Verdicts: **held**, **changed** (the chapter text was corrected), **removed** (f
 | 44 | Unpacking in `let`, `var`, `const`, with `_`, nested: `4`, `2`, `1`, `3`, `1`, `2`, `3`. | tuple-unpacking | exit 0 | held; cites moved to `doc/language.md:1786-1823` |
 | 45 | A one-field tuple with a trailing comma builds: `(1,)`. | one-field-tuple | `1`, exit 0 | held (review-only probe) |
 | 46 | The sample `collections.nim` runs under `c` and `n`, 38 lines, identical. | sample | exit 0 under `c` and `n`; identical to the book block | held |
-| 47 | The three shapes escape the bounds check (`ERRATA.md`, `nim-lang/nimony#3001`). | not re-probed | — | carried; not re-probed at 6.0.0 |
+| 47 | The three shapes escape the bounds check (`ERRATA.md`, `nim-lang/nimony#3001`). | `case1_try`, `case2_assign`, `case2_field`, `case3_copy`, `case4_sink`, `control_try_body` (sources in `reviews/2026-11-25-3001-index-check.md`) | handler shape: `index out of bounds: 1000000000 notin 0..9`, exit 1 (c and n). Store, copy-hook and sink shapes: no bounds message; exit 0 with a value from behind the array (`8402180064`, `1992`) or exit 138 (SIGBUS), varying run to run, c and n; `g after: 1000000000` shows the hook ran | **CHANGED: only two of the three shapes escape at 6.0.0; the handler read is checked** |
 
 ### Citations re-located (old → new)
 
@@ -161,7 +162,7 @@ Every citation in `en.md` was found again by grepping the clone for the identifi
 | `src/nimony/derefs.nim:399-407` (comment `:406`) | `src/nimony/derefs.nim:490-520` (view case `:513`) | `borrowsFromReadonly` |
 | `src/nimony/sigmatch.nim:2435` | `src/nimony/sigmatch.nim:2748` | "only the type of the field is important" |
 
-Not re-locatable: none. The ERRATA citation (`nim-lang/nimony#3001`) is unchanged and was not re-probed.
+Not re-locatable: none. The ERRATA citation (`nim-lang/nimony#3001`) is unchanged; its programs were re-run at 6.0.0 (row 47).
 
 ### Claims changed or removed
 
@@ -178,11 +179,22 @@ Not re-locatable: none. The ERRATA citation (`nim-lang/nimony#3001`) is unchange
 ### Open items for the human tech review
 
 1. Confirm that `&` for `seq` (`seqimpl.nim:413`, `:419`, `:425`) is intended at 6.0.0. The chapter now teaches it.
-2. The three shapes that escape the bounds check (`ERRATA.md`, `nim-lang/nimony#3001`) were not re-probed at 6.0.0.
+2. CHANGED (closing pass). The `#3001` programs from `reviews/2026-11-25-3001-index-check.md` were re-run at 6.0.0,
+   each built once and its binary run 8 times, under `nimony c` and `nimony n`. The handler shape (`case1_try`) is now
+   checked: `index out of bounds: 1000000000 notin 0..9`, exit 1 on every run. The store shapes (`case2_assign`,
+   `case2_field`, `case3_copy`) and the sink shape (`case4_sink`) still escape: no bounds message, exit 0 with a value
+   from behind the array, or exit 138 (SIGBUS), e.g. `case2_assign` (n) exits `138 0 0 138 0 138 138 138`. The plain
+   read in a `try` body (`control_try_body`) stays checked: `index out of bounds: 5 notin 0..2`, exit 1. With an `echo`
+   between the hook and the read, the store and sink shapes are checked (`index out of bounds: 1000000000 notin 0..9`,
+   exit 1), so the dropped check depends on the guard fact surviving the hook. The en.md sentence "Three shapes at
+   this pin escape the check" is wrong at 6.0.0: two shapes escape (the side-effecting-hook store and the `sink`
+   call), the handler read does not. The prose was not changed here.
 3. Tuple field names: the pin accepts names that differ (row 39). This is still a documentation gap; confirm the intended rule.
 4. The `value out of range` message now prints the expansion note and `[pass --verbose for the Final IR]`. Confirm the book should show the message verbatim.
 5. The `let e = @[]` message has a follow-on error (row 17). Confirm the wording the book should show.
-6. The Three-shapes sentence (`ERRATA.md`) is carried unchanged; the ERRATA owner should confirm that entry still applies at 6.0.0.
+6. CHANGED, for the ERRATA owner. `ERRATA.md:24` says the handler, sink and store shapes "now exit 1" at 6.0.0.
+   The re-run in item 2 shows that only the handler shape does. The sink and store shapes, run as written in
+   `reviews/2026-11-25-3001-index-check.md`, still exit 0 or 138 with no bounds message.
 7. The template lists a `## Chapter checklist` heading; the owner removed it from the chapter text. See Chapter 9 open item 7.
 8. Prose carried over from 0.6.3 is not reworded to ASD-STE100 (CONTRIBUTING); only the changed paragraphs were rewritten.
 

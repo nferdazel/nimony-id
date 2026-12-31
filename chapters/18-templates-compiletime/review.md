@@ -4,8 +4,9 @@
 
 Pin: `a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff` (nimony 6.0.0, tag v6.0.0). Toolchain: `~/.local/opt/nimony/6.0.0`.
 Source for every citation: the clone `~/.local/opt/nimony/src-6.0.0`. Probe labels `probes/g5/...` name the probe
-files of the g5 pass. Those files are not in the repository. Host Nim 2.4.0 is not installed, so no Nim 2 claim was
-run in this edition.
+files of the g5 pass. Those files are not in the repository. Host Nim 2.4.0 is not installed. The closing pass ran the
+Nim 2 side on host Nim 2.4.4 (Homebrew) instead. Closing-pass probes are named `c18-*` and `nim2/n18*.nim`; they lived in
+a scratch directory under `/tmp/chapv-c.*` and are not in the repository.
 
 ### Claim table
 
@@ -32,12 +33,12 @@ Exit is the process exit code of the compile or run. `1` means the compile was r
 | 16 | `varargs[untyped]`: `args.len` refused | CHANGED (message is `undeclared field: 'len' for type varargs[untyped]`, not `len(1)`) | probes/g5/p18/d11c_varargs_len.nim | 1 |
 | 17 | `varargs[untyped]`: `for a in args` refused | CHANGED (`items(args)`, `expected: typedesc[T] but got: varargs[untyped]`) | probes/g5/p18/d11d_varargs_for.nim | 1 |
 | 18 | `varargs[untyped]`: `discard args` builds | HOLDS | probes/g5/p18/d11b_varargs_discard.nim | 0 |
-| 19 | `typed` template: `typedSlot(41)` refused | HOLDS | probes/g5/p18/d12a_typed_echo.nim | 1 |
-| 20 | `typedSlot(notDeclared)` builds with no diagnostic | HOLDS | probes/g5/p18/d12b_typed_notdeclared.nim | 0 |
-| 21 | `template passThrough(x: typed): int` refused | HOLDS | probes/g5/p18/d12c_typed_passthrough.nim | 1 |
+| 19 | `typed` template: `typedSlot(41)` refused | CHANGED (refused, but at the template definition, not because of the call: with no call at all, `template typedSlot(x: typed) = echo x` gives `main.nim(2, 32) Trace: instantiation from here` and the eleven `[2] expected: ... but got: typed` lines at `syncio.nim(516, 5)`) | probes/g5/p18/d12a_typed_echo.nim; c18-typed-nocall; c18-typed-call | 1 / 1 / 1 |
+| 20 | `typedSlot(notDeclared)` builds with no diagnostic | WRONG as the prose states it. It builds only when the body does not use `x` (`= discard` prints `built`). With the chapter's `= echo x` body nothing builds (row 19), and the call adds `main.nim(3, 11) Error: undeclared identifier: notDeclared`. With `= discard x` the call alone gives the same `undeclared identifier`. So the argument is resolved at the call when the body uses it, and "The argument is not even resolved at the call" is false | c18-typed-undecl-discard; c18-typed-undecl; c18-typed-undecl-discardx | 0 / 1 / 1 |
+| 21 | `template passThrough(x: typed): int` refused | HOLDS (also refused with no call: `main.nim(2, 39) Error: type mismatch: got: typed but wanted: int64`) | probes/g5/p18/d12c_typed_passthrough.nim; c18-passthrough-nocall | 1 / 1 |
 | 22 | `let v = note("hi")`: no-type error, then a second error at `echo v` | HOLDS | probes/g5/p18/d13_note.nim | 1 |
 | 23 | Bare `greet` (no parentheses): `undeclared identifier: greet` | HOLDS | probes/g5/p18/d14_bare_name.nim | 1 |
-| 24 | Nim 2.4.0 runs both `typed` templates and prints 41 and 42 | UNVERIFIED (gap: host compiler not installed) | none | - |
+| 24 | Nim 2.4.0 runs both `typed` templates and prints 41 and 42 | HOLDS on Nim 2.4.4 (2.4.0 itself not installed): prints `41`, `42`. Nim 2.4.4 refuses `typedSlot(notDeclared)` with `undeclared identifier: 'notDeclared'` | `nim c -r` of nim2/n18a.nim; `nim c` of nim2/n18b.nim | 0 / 1 |
 | 25 | `const Six = twice(3)` is 6 | HOLDS | probes/g5/p18b/e0_twice_ok.nim | 0 |
 | 26 | Folded values: 21, 12, 5, 4, `n`, 0 | HOLDS | probes/g5/p18b/e1_consts.nim | 0 |
 | 27 | `const X = runtime` (a `let`): `undeclared identifier: runtime` | HOLDS | probes/g5/p18b/e2_let_to_const.nim | 1 |
@@ -57,9 +58,9 @@ Exit is the process exit code of the compile or run. `1` means the compile was r
 | 41 | Arity distinguishes two templates named `tag` | HOLDS | probes/g5/p18e/a_arity.nim | 0 |
 | 42 | Deferred binding: a routine declared below the template and above the call resolves | HOLDS | probes/g5/p18e/b2_defer.nim | 0 |
 | 43 | `{.gensym.}` explicit: the caller's `tmp` stays 1 | HOLDS | probes/g5/p18e/c_gensym.nim | 0 |
-| 44 | `const` inside a routine body is legal | HOLDS (cost claim not measured) | probes/g5/p18e/f_const_in_routine.nim | 0 |
-| 45 | Object fields inject by default (`addDecl`) | Source only (`semuntyped.nim:216-219`); samples do not exercise it | none | - |
-| 46 | A routine that prints while evaluated prints nothing at the terminal | HOLDS (mechanism not traced) | probes/g5/p18e/e_noisy_fold.nim | 0 |
+| 44 | `const` inside a routine body is legal | HOLDS. Cost: `const K = fact(7)` inside `useIt` is emitted as the literal `IL64(5040)` in the generated C (`result_1 = ((NI64)(x_0 + ((NI64)IL64(5040))))`), and no `fact` appears in the C file, so no per-call work. Prints `5041`, `5042` | probes/g5/p18e/f_const_in_routine.nim; c18-const-in-routine (`nimcache/c/mai3r4ykk/mai3r4ykk.c:507`) | 0 / 0 |
+| 45 | Object fields inject by default (`addDecl`) | HOLDS (source `semuntyped.nim:216-219`; probe: a template declares `type Pt {.inject.} = object` with field `xx`, and the caller's `Pt(xx: 3)` and `p.xx` print `3`, c and n. Without `{.inject.}` on the type, `Pt` itself is `undeclared identifier`) | c18-field-inject; c18-type-noinject | 0 / 1 |
+| 46 | A routine that prints while evaluated prints nothing at the terminal | HOLDS. Mechanism traced: `forwardToExecute` (`expreval.nim:286-317`) calls `executeExpr`, which builds a program that writes its value to a `.out.nif` file (`exprexec.nim:889-891`); `runEval` runs it through `runProgram`, which captures the output with `execCmdEx` (`semos.nim:1153`); on exit 0 the output is dropped and the value is read from the `.out.nif` (`semos.nim:1245-1249`); on a failure the output becomes the error text (`:1242-1244`) | probes/g5/p18e/e_noisy_fold.nim; source | 0 |
 
 Row 8 was UNVERIFIED in the g5 pass and is now probed. The manual says the `untyped` version compiles. The compiler
 refuses it under `nimony c` and `nimony n`.
@@ -116,13 +117,22 @@ Not re-locatable: 0. The `doc/differences.md` and `doc/language.md` mentions wit
 
 1. The manual (`doc/language.md:4991-5041`) says the `untyped` passing-block version compiles. The compiler refuses it.
    Decide whether to file this against the manual or the compiler, and whether the chapter should keep the manual text.
-2. Nim 2.4.0 comparisons (rows 24 and the Nim 2 delta "what Nim 2 did"): the host compiler is not installed, so these
-   claims were not re-run.
-3. The `typed` meta-type explanation is an inference from the messages. Confirm it or delete it.
-4. Object-field injection (row 45) is source-only. The samples do not exercise it. Decide whether to add a probe or keep
-   the sentence.
-5. The sentence that the evaluator has no bounds check (`[10, 20, 30][5]`) is inferred from the message. Confirm it.
-6. The cost of a `const` in a routine body (row 44) was not measured.
+2. Nim 2 comparisons: closed on host Nim 2.4.4, not 2.4.0. Row 24 holds (`41`, `42`). For the delta box, a
+   `{.dirty.}` template that echoes the caller's `y` prints `9` on Nim 2.4.4 with no feature pragma (`nim2/n18c.nim`).
+   The prose names 2.4.0; decide whether to keep that version name.
+3. Closed: the inference HOLDS, and the source supports it. The template body is checked at its definition with the
+   parameter's declared type: with no call, `echo x` fails with `got: typed` (probe `c18-typed-nocall`) and
+   `passThrough` fails with `got: typed but wanted: int64` (`c18-passthrough-nocall`). Without `{.untyped.}` or the
+   `untyped` feature, the body goes through `semProcBody` (`src/nimony/semdecls.nim:1628-1638`;
+   `untypedIsActive` at `:1509-1510`), and at the call a `typed` formal matches every argument
+   (`src/nimony/sigmatch.nim:2719-2722`). The prose sentence "an inference from the messages, not a claim checked in
+   the source" can be dropped. But see rows 19 and 20: the refusal is at the definition, and the claim that the
+   argument is not resolved at the call is false. The parent should decide on the prose.
+4. Closed: row 45 now has a probe (`c18-field-inject`, prints `3` under c and n).
+5. Closed: HOLDS from source. `ArratX` evaluation (`src/nimony/expreval.nim:1484-1503`) walks the folded elements to
+   position `i - low`; an index past the end or below zero leaves no result, and the code falls to
+   `cannotEval orig` (`:1504`, message at `:151`). There is no separate bounds error.
+6. Closed: row 44. The folded constant is a literal in the generated C, with no call to the routine that computed it.
 
 ## Edisi 0.6.3 (tag v0.1.29)
 

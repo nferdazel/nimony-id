@@ -25,11 +25,11 @@ comparison, so the chapter's statement that it does not compare stdout holds.
 
 Verdicts: HOLDS (same behaviour; a citation may have moved), CHANGED (behaviour or wording differs at 6.0.0),
 NEW (added in this edition), CARRIED (not re-measured here), REMOVED (dropped from the chapter).
-Totals: 41 HOLDS, 8 NEW, 5 CHANGED, 2 CARRIED, 1 REMOVED.
+Totals: 42 HOLDS, 8 NEW, 5 CHANGED, 1 CARRIED, 1 REMOVED (row 1 moved from CARRIED to HOLDS in the closing pass).
 
 | # | Claim in en.md at 6.0.0 | Verdict | Probe label or source | Result |
 | --- | --- | --- | --- | --- |
-| 1 | Assignment copies; a `ref` gives one cell (from Ch 13) | CARRIED | Ch 13 review | not re-probed here |
+| 1 | Assignment copies; a `ref` gives one cell (from Ch 13) | HOLDS | `c14_copy_ref` (closing pass) | object `var b = a; b.n = 2` prints `1 2`; ref prints `2 2`; exit 0 under c and n |
 | 2 | Hooks `=destroy` to `=sink` are declared at `lib/std/system.nim:115-119` | HOLDS | source | five declarations; `=wasMoved` at 118 |
 | 3 | A type with `=destroy` and no `=wasMoved` is refused | NEW | `c14_destroy_nowasmoved` | exit 1 at (4,6): `type 'H' has a '=destroy' but no '=wasMoved'`; `semmain.nim:615-616` |
 | 4 | `owned` is not feature-gated; `owned nil Node` and `owned Node` compile without a pragma | CHANGED | `c14_owned_param` | declarations compile; the only error is a later nil check on `holder.next` |
@@ -45,7 +45,7 @@ Totals: 41 HOLDS, 8 NEW, 5 CHANGED, 2 CARRIED, 1 REMOVED.
 | 14 | 24-byte object copies; 32-byte object by const reference is refused | HOLDS | `c14_obj24` | `f` compiles; `g(u.a, u)` refused at (12,4) |
 | 15 | `{.bycopy.}` makes the 32-byte call compile | HOLDS | `c14_obj32_bycopy` | prints 1, exit 0 |
 | 16 | `passByConstRef` `sizeof.nim:322-329`; `typeIsBig` `:298-304`; bycopy read at `:327` | HOLDS | source | as written |
-| 17 | A case or inherited object by value counts as heap-owning | HOLDS | `c14_variant_byval` (8,7); `contracts_fir.nim:4877` | a case object by value is refused; the inherited case is not probed |
+| 17 | A case or inherited object by value counts as heap-owning | HOLDS | `c14_variant_byval`, `c14_inherit_byval`, `c14_plain16_byval` (closing pass); `contracts_fir.nim:4877` | `f(t.a, t)` refused with `mutable argument aliases with immutable parameter` for a 16-byte case object (9,4) and for a 16-byte `object of RootObj` (6,4), c and n; the same 16-byte plain object compiles and prints 1 |
 | 18 | Heap branch: `update(plain.x, plain)` compiles; `updateNamed` refused | HOLDS | `c14_plain_named` | refused at line 13 only |
 | 19 | `doc/language.md:2723-2730` shows the two-`int` object as an error | HOLDS as a doc defect | `c14_two_int_doc` | compiles, prints 1, exit 0 |
 | 20 | A view stored in a global: escape error plus the global-access error | HOLDS | `c14_global_escape` | both errors, exit 1; global rule `:4583-4590` |
@@ -54,16 +54,16 @@ Totals: 41 HOLDS, 8 NEW, 5 CHANGED, 2 CARRIED, 1 REMOVED.
 | 23 | `checkResultBorrow` at `contracts_fir.nim:840-853` | HOLDS | source | as written |
 | 24 | A view of the first parameter returns and works | HOLDS | sample | `window 3 first 10` |
 | 25 | `var T` result from a second parameter: message | CHANGED | `c14_varT` (2,23) | ``a `var` result must be derived from the first parameter, but 'int64' is a plain value that cannot be borrowed from``; `typeallowed.nim:231-232` |
-| 26 | `result = forward(x)` fails with `cannot borrow from forward(x)` | REMOVED | not re-run | dropped from the chapter |
+| 26 | `result = forward(x)` fails with `cannot borrow from forward(x)` | REMOVED (claim holds at 6.0.0) | `c14_forward_manual` (closing pass) | exit 1 at (5,19): `cannot borrow from forward(x)`, c and n; built at `derefs.nim:578`. Dropped from the chapter, but true at the pin |
 | 27 | `validBorrowsFrom` `derefs.nim:279-354`; `trReturn` `:571-592` | HOLDS | source | as written |
-| 28 | Manual's `var T` rule at `doc/language.md:2599-2612` | HOLDS | doc read | manual wording differs from the compiler; its `forward` example not run |
+| 28 | Manual's `var T` rule at `doc/language.md:2599-2612` | HOLDS | doc read; `c14_forward_manual`, `c14_forward_ok` (closing pass) | the manual's example, run as written: `forward` itself builds (`forward(q) = 5` prints 5); `p` is refused with `cannot borrow from forward(x)`, not the manual's ``location is derived from `x` `` |
 | 29 | Reading through a borrow copies, so `first` may return an element | HOLDS | `c14_first` | prints 4, exit 0 |
 | 30 | Writing a borrowed path in an iteration is refused | HOLDS | `c14_additem` (5,11) | exit 1; message in `checkBorrowConflict` `:714-735` (text at 734) |
 | 31 | A sibling field stays writable during the loop | HOLDS | sample | `during 1`, `during 2`, `name new` |
 | 32 | Index loop over the same seq is legal | HOLDS | `c14_additem_index` | prints `2 4 3`, exit 0 |
 | 33 | Argument stays borrowed for its call: `show(s[0], clear(s))` refused | NEW | `c14_container_arg_doc` (7,18) | exit 1; manual example at `doc/language.md:2761` |
 | 34 | A view carried by a value keeps the borrow: `s.add 4` refused while `r` is used | NEW | `c14_view_outlive_mut` (8,1) | exit 1; manual at `:2815-2817` |
-| 35 | `establishesBorrow` routine is accepted and runs | NEW (acceptance only) | `c14_establishes` | prints 1, exit 0; enforcement not tested |
+| 35 | `establishesBorrow` routine is accepted and runs | NEW (acceptance and enforcement) | `c14_establishes`; `c14_establishes_enforced`, `c14_establishes_none`, `c14_establishes_after` (closing pass) | prints 1, exit 0. Enforced: `grab(s: var seq[int]): Handle {.establishesBorrow.}` returning a `ptr` holder, then `s.add 4`, is refused at (9,3) with `'s' is borrowed and cannot be mutated`, c and n; without the pragma it builds and runs. The borrow lasts while `h` is in scope, not to its last use: `s.add 4` after the last read of `h` is refused too (10,3) |
 | 36 | `move` (`lib/std/system.nim:154-164`) is `result = x` then `x = default(T)`, bounded by `HasDefault` | CHANGED | source | was `=wasMoved(x)`; `HasDefault` at `lib/std/system/defaults.nim:1` |
 | 37 | Moved `string` leaves `""`, length 0 | HOLDS | `c14_mv_string` | `taken hello len 0`, `old=[]` |
 | 38 | Moved `seq[int]` leaves length 0 | HOLDS | `c14_mv_seq` | `taken 3 len 0` |
@@ -80,15 +80,15 @@ Totals: 41 HOLDS, 8 NEW, 5 CHANGED, 2 CARRIED, 1 REMOVED.
 | 49 | `ensureMove` manual section at `doc/language.md:3955-3971` | HOLDS | doc read | as written |
 | 50 | After `sink string`, the caller's variable is intact | HOLDS | `c14_sink_string` | `kept shared payload shared`; replaces the `c06`/`rv40` evidence |
 | 51 | After `sink seq[int]`, the caller's length is intact | HOLDS | `c14_sink_seq` | `3 3`; replaces the `rv39` evidence |
-| 52 | Nim 2.4.0: `take(s, s)` on seq compiles and prints 1 | CARRIED | 0.6.3 probe `a09`, not in this repo | not re-run under 2.4.0; see open item 1 |
+| 52 | Nim 2.4.0: `take(s, s)` on seq compiles and prints 1 | CARRIED | 0.6.3 probe `a09`, not in this repo | cannot be closed here: Nim 2.4.0 is not installed and the `a09` source is lost; see open item 1 |
 | 53 | Nim 2: appending to the iterated seq dies with `the length of the seq changed while iterating over it` | HOLDS | Nim 2.4.4 scratch run | exit 1, `AssertionDefect` |
 | 54 | Nim 2.4.4: `move(int)` gives 0 for the old name | HOLDS | Nim 2.4.4 scratch run | `moved 5 old 0` |
 | 55 | Nim 2.4.4 `ensureMove` refusal wording | HOLDS | Nim 2.4.4 scratch run | `cannot move 'a', which introduces an implicit copy` at (3,22), exit 1 |
 | 56 | `verify-samples.sh` does not compare stdout | HOLDS | grep of the script | no `diff`, `cmp`, or stdout compare |
 | 57 | Sample under c and n: 8 lines, exit 0, identical to the book block | HOLDS | sample verification above | — |
 
-Two rows are CARRIED, not HOLDS, and the chapter says so in its Nim 2 section: row 1 (Ch 13) and row 52 (the
-printed value under Nim 2.4.0).
+One row is CARRIED, not HOLDS, and the chapter says so in its Nim 2 section: row 52 (the printed value under Nim
+2.4.0). Row 1 was re-probed in the closing pass.
 
 ### Claims changed or removed
 
@@ -143,12 +143,22 @@ Unchanged at 6.0.0: `lib/std/system/stringimpl.nim:296-297`, `lib/std/system/seq
    copy with `a.add b.len` compiles and exits 0 under Nim 2.4.4, and prints 2. Decide whether to keep "prints 1"
    with a re-run of the original `a09` under Nim 2.4.0, or to drop the printed value.
 2. Nim 2.4.0 is not installed here. The Nim 2 claims were checked under 2.4.4 only.
-3. Probes ran under `nimony c` only. The sample ran under `c` and `n`. Run the key probes under `n` if the review
-   requires both backends for each claim.
-4. The iteration message text also appears at `contracts_fir.nim:4789` (in `checkHoistedArgs`). The trace that
-   shows which path fires for `addItem(s, x)` in a loop was not run.
-5. Not measured: enforcement of `establishesBorrow` across the caller's mutations; the `sink` mechanism; the
-   manual's `forward` example at `doc/language.md:2599-2612`.
+3. Closing pass: 11 key probes were run under both `nimony c -r` and `nimony n -r` (`c14_copy_ref`, `c14_plain16_byval`,
+   `c14_inherit_byval`, `c14_forward_ok`, `c14_forward_manual`, `c14_establishes_none`, `c14_establishes_enforced`,
+   `c14_mv_int`, `c14_mv_string`, `c14_sink_string`, `c14_additem`). Output and exit agree between backends for every
+   one: `moved 5 old 0`, `taken hello len 0`, `kept shared payload shared`, and the refusals at the same line and column.
+4. The iteration message text also appears at `contracts_fir.nim:4789` (in `checkHoistedArgs`). Closed by
+   elimination, not by a debugger trace: `for x in s: addItem(s, 0)` (`c14_additem_const`) is refused the same way
+   at (5,13). No argument reads `s` there, so `checkHoistedArgs` (`:4773-4789`, which needs a hoisted argument read
+   that overlaps the write) has nothing to report. The refusal comes from the loop's held borrow, which is
+   `checkBorrowConflict` (`:714-735`). A real trace needs an instrumented Nimony build from source, which this pass
+   did not make.
+5. Closing pass: `establishesBorrow` enforcement is measured (row 35) and the manual's `forward` example was run
+   (rows 26 and 28). The `sink` mechanism is not a claim of the chapter (en.md says it is not the chapter's subject);
+   the observable shape it does claim was re-run under c and n (`c14_sink_string`). **Prose notes for the owner:**
+   en.md line 213 says the `forward` example is one "this edition does not re-run", and the `establishesBorrow`
+   paragraph (line 258 on) says the borrow across the caller's mutations is not tested. Both are now measured. The
+   prose was not changed here.
 6. `ERRATA.md` is outside this writer's scope and was not edited. Two rows may need a change: the two-`int` example
    (row 19) and the `var T` message wording (row 25).
 7. The manual's `owned` section (`:958-1041`) does not say that the annotation is ungated. That is now measured

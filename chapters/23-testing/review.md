@@ -6,7 +6,9 @@ Pin: nimony 6.0.0, commit `a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff`, toolchain 
 `lib/` and `src/` citation was re-located against the clone `~/.local/opt/nimony/src-6.0.0` (not the archive). Probe
 logs and sources: `/tmp/nimony6-swarm/g6/probes/probes.log` and `/tmp/nimony6-swarm/g6/probes/c23-*/`. The verifier
 (`tools/verify-samples.sh`, 129 lines) was read, not run, in this pass; its behaviour below is from the script
-source, and `tools/verify-samples.log` was not regenerated.
+source, and `tools/verify-samples.log` was not regenerated. The closing pass probes are named `c23-*` and
+`nim2/n23*.nim` (host Nim 2.4.4, Homebrew) and lived in a scratch directory under `/tmp/chapv-c.*`, not in the
+repository.
 
 ### Claim table (verdict at 6.0.0)
 
@@ -22,7 +24,7 @@ source, and `tools/verify-samples.log` was not regenerated.
 | Mutable global touched in a proc gives `unsynchronized access to global variable 'checks'` | HOLDS | `c23-unsync` (exit 1); `contracts_fir.nim:4588` |
 | `{.cast(assumeSync).}:` block around `inc checks` compiles | HOLDS | `c23-assumesync-block` (exit 0, prints `1`) |
 | `{.cast(assumeSync).}` on the declaration is `too many arguments for pragma` | HOLDS | `c23-var-pragma` (exit 1) |
-| Declaring the harness routine `{.sync.}` does not make the direct global access legal | NOT PROBED in this pass; kept as the chapter's claim | open item |
+| Declaring the harness routine `{.sync.}` does not make the direct global access legal | HOLDS | `c23-sync-routine` (exit 1, ``main.nim(4, 7) Error: unsynchronized access to global variable 'checks'; pass it to a `.sync` routine or use `{.cast(assumeSync).}` ``); `c23-sync-varparam` (the `var` parameter route prints `1`); `contracts_fir.nim:4558-4568` (only a `var`/`ptr` parameter of a `.sync` routine counts), `:4582-4590` (the check) |
 | Module-level `{.feature: "assumeSync".}` compiles | HOLDS | the passive sample compiles under c and n with it (`samples/24-passive-procs/passive.nim`); `programs.nim:9` |
 | `static: assert 1 + 1 == 3` is `unsupported statement: staticstmt` | HOLDS | `c23-static` (exit 1); `sem.nim:7092` |
 | `when 1 + 1 != 3: {.error: "arithmetic broke".}` prints `main.nim(3, 5) Error: arithmetic broke` | HOLDS | `c23-error-pragma` (exit 1, position `(3, 5)`) |
@@ -39,7 +41,7 @@ source, and `tools/verify-samples.log` was not regenerated.
 | Verifier refuses a missing binary, a wrong `nimony --version`, a missing `NIGHTLY.txt`, or a wrong `nimony-commit:` with exit 2 | HOLDS from source | `verify-samples.sh:25-27`, `:33-38`, `:40-47`, `:49-52`, `:54-58` |
 | Verifier runs `nimony c -r` and `nimony n -r` on every `samples/*/*.nim`; only `numbers.nim` is exempt under n | HOLDS from source | `verify-samples.sh:62`, `:97`, `:114`, `:13-17`, `:108-111` |
 | CI `book` job has `timeout-minutes: 15`; `./task check` runs the verifier | HOLDS from source | `ci.yml:63`, `:122`; `task:67` |
-| Nim 2 side of the delta (`assert`/`doAssert` in `system`, `static:` runs, `std/unittest` present) | NOT RE-RUN: no Nim 2.4.0 in this pass | open item |
+| Nim 2 side of the delta (`assert`/`doAssert` in `system`, `static:` runs, `std/unittest` present) | HOLDS on Nim 2.4.4 (2.4.0 not installed): with only `import std/unittest`, `assert` and `doAssert` resolve, `static:` prints `static ran` during compilation, `suite`/`test`/`check` print `[Suite] s` and `[OK] t`, and a proc doing `inc checks` on a module `var` builds and prints `1`; exit 0 | `nim c -r` of nim2/n23a.nim |
 
 ### Sample verification (`samples/23-testing/testing.nim`, scratch copy)
 
@@ -76,11 +78,17 @@ and verifier lines `:7-10`, `:13-17`, `:20`, `:25-27`, `:54-58`, `:108-111`. Not
 
 ### Open items
 
-- `{.sync.}` on the harness routine does not make the direct global access legal: not probed. Test before the
-  tech review, or drop the sentence.
-- `tests/nimony/contracts/tassertpragma.nim` was not run.
-- The Nim 2 column of the delta (what Nim 2.4.0 did) was not re-run.
-- The verifier was not run; `tools/verify-samples.log` was not regenerated, so its blocks are from an earlier run.
+- Closed: `{.sync.}` on the harness routine is refused (see the `{.sync.}` row). The sentence holds.
+- Closed: `tests/nimony/contracts/tassertpragma.nim` (34 lines) was copied to scratch and built under c and n, exit 0.
+  Its companion `tests/nimony/errmsgs/tassertpragma.nim` gives exit 1 with the three lines of
+  `tests/nimony/errmsgs/tassertpragma.msgs` (`(9, 7) assertion violated: x < 3`, `(12, 5) cannot prove assertion:
+  0 <= i and i < len(s)`, `(17, 5) cannot prove assertion: 1 < i`), which differ only in the path prefix. The removal of
+  the 0.6.3 sentence was right: the contracts test also proves assertions after `{.assume: ...}` (`assumedLength`,
+  `assumptionFeedsAnAssertion`), not only behind a guard.
+- Closed on host Nim 2.4.4, not 2.4.0 (see the Nim 2 row).
+- Not closable by this pass: the verifier and `./task` write into the repository (`tools/verify-samples.log`), and the
+  closing pass was told not to run them. Its behaviour stays "HOLDS from source", and the log blocks are from an
+  earlier run.
 
 ## Edisi 0.6.3 (tag v0.1.29)
 

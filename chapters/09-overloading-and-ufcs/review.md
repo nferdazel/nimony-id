@@ -6,7 +6,8 @@ Pin: nimony 6.0.0, tag `v6.0.0`, commit `a02d1c5c4f8c112b0e773eeb8a0ff89e59a216f
 Source lines were re-located in a clone of that tag (`~/.local/opt/nimony/src-6.0.0`). The archive
 `~/.local/opt/nimony/6.0.0` ships no compiler sources. Probes ran with `nimony c -r` on macOS arm64. Each probe is
 labelled `probes/ch09/<name>.nim`; the sources are reproduced in the last section because the probe files are not
-committed. Nim 2 behaviour was not re-run: no Nim 2 host compiler is installed (`~/.local/opt/nim-2.4.0` is absent).
+committed. Nim 2 behaviour was re-run in a later closing pass under Homebrew Nim 2.4.4 (`nim c -r --hints:off`).
+Nim 2.4.0 (`~/.local/opt/nim-2.4.0`) is still absent. See open item 3.
 
 ### Sample verification
 
@@ -119,8 +120,20 @@ Not re-locatable: none in this chapter.
 
 1. Confirm the `import std/syncio` line added to the excerpts. At 6.0.0 the excerpts fail without it (row 26).
 2. Confirm that `lent` parameters being rejected (`typeallowed.nim:87`) is the intended 6.0.0 rule. The chapter now teaches `var` parameters and indirection only.
-3. The Nim 2 side of the delta (the Nim 2 pair, the "what Nim 2 did" bullet, and the `var T` overload behaviour) is carried from 0.6.3. It was not re-measured.
-4. The 32-bit `int` case is not probed; the chapter scopes the identity claim to 64-bit targets.
+3. VERIFIED (closing pass, Nim 2.4.4, not 2.4.0). The Nim 2 side of the delta holds. The `differences.md` pair
+   (`[]` on `var Container` returning `var int`, `[]` on `Container` returning `lent int`) builds; `c[0] = 9` with no
+   `[]=` writes through the `var` overload, and `echo c[0]`, `echo d[1]` on a `let` copy print `9`, `2`, exit 0. The
+   `get` pair from row 17 (`var Box` / `Box`) builds under Nim 2: `get(b, 0)` prints `7`, `get(lb, 0)` on a `let`
+   prints `3`, and `get(b, 0) = 11` then `b.v` prints `11`, exit 0. The `once(int)` / `once(int64)` pair from row 8
+   builds under Nim 2 and prints `int`, exit 0, so "Nim 2 code that overloaded on both widths" exists as the
+   chapter says.
+4. VERIFIED (front end only). `nimony check --bits:32` accepts both probes that fail at 64 bits: `once.nim`
+   (`int` / `int64` pair) gives exit 0, where `--bits:64` gives `ambiguous call: 'once'`, exit 1. `show2.nim`
+   (`int32` parameter, `int` argument) gives exit 0, where `--bits:64` gives the `int32 but got: int64` mismatch.
+   So on a 32-bit target the pair is distinct, as the chapter says (`src/nimony/builtintypes.nim:183-187` builds
+   `int` from `configBits`; `:221` builds `int64` at 64). A 32-bit program was not run: `nimony c --bits:32 -r`
+   stops in the host C compiler with the static assertion `Pointer size mismatch between Nim and C/C++ backend`,
+   because this host has no 32-bit C target set up.
 5. The module-of-origin paragraph states the guide's model. The probe checks only the local-wins and imported-fallback results.
 6. Probe sources are reproduced below, not committed. Decide whether a `probes/ch09/` directory should be committed.
 7. The `Chapter checklist` heading was removed from the chapter text. The template still lists it; this conflicts with the owner's removal (see the Chapter 10 review sheet).

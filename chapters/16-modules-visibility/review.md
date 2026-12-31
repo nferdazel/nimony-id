@@ -20,7 +20,7 @@ en.md Samples block vs c and vs n:          identical (diff empty)
 ### Claim table (50 rows)
 
 Verdicts: HOLDS (same behaviour; a citation may have moved), CHANGED (wording or claim differs at 6.0.0), NEW (added in this edition), CARRIED (not re-measured here).
-Totals: 38 HOLDS, 9 NEW, 2 CHANGED, 1 CARRIED.
+Totals: 39 HOLDS, 9 NEW, 2 CHANGED, 0 CARRIED (row 12 moved from CARRIED to HOLDS in the closing pass).
 
 | # | Claim in en.md at 6.0.0 | Verdict | Probe label or source | Result |
 | --- | --- | --- | --- | --- |
@@ -35,7 +35,7 @@ Totals: 38 HOLDS, 9 NEW, 2 CHANGED, 1 CARRIED.
 | 9 | A private routine gives `undeclared identifier: 'secret'`, with no "private" wording | HOLDS | `c16_private` (main.nim(3,1)) | the message as written |
 | 10 | A private field is refused: `undeclared field: 'x' for type Point`; the exported field works | HOLDS | `c16_field` | `p.y` passes; `p.x` refused at (5,7) |
 | 11 | `Point(y: 2)` compiles and the private `x` takes 0 | HOLDS | `c16_ctor_default` | prints `2`, then `x 0` |
-| 12 | An enum exports all members or none | CARRIED | manual only | not re-measured in this pass |
+| 12 | An enum exports all members or none | HOLDS | `enum_pub`, `enum_priv`, `enum_member_star` (closing pass) | exported `Color*`: `green`, `blue`, `Color.red` all usable from the importer; private `Color`: `show(pick())` works but `red` is `undeclared identifier: red` (4,11); `red*` in the member list is a parse error, `identifier expected, but got '*'`. Same under c and n |
 | 13 | A private type returned by an exported routine can be held and passed back | HOLDS | `c16_hidden` | prints `hidden 5`, exit 0 |
 | 14 | `var x: Hidden` in the importer is refused | HOLDS | `c16_hidden_name` (2,8) | `undeclared identifier: Hidden` |
 | 15 | `import util as u`: `u.greet` works, `greet` unqualified works, `util.greet` is refused | HOLDS | `c16_as` | line 4 only: `undeclared identifier: util` |
@@ -67,7 +67,7 @@ Totals: 38 HOLDS, 9 NEW, 2 CHANGED, 1 CARRIED.
 | 41 | A routine body that writes an exported global is refused | HOLDS | `c16_glob_write` (2,20) | same message |
 | 42 | Module-level `counter = 9` compiles and runs | HOLDS | `c16_glob_module` | prints `counter 9` |
 | 43 | `{.cast(assumeSync).}:` around the access builds | HOLDS | `c16_glob_cast` | prints `1`, exit 0 |
-| 44 | A `.sync` routine that takes `var int` can receive the global (`own(counter)`) | HOLDS (build only) | `c16_sync_routine` | `bump` passes; `show` is refused on its read. The value was not printed |
+| 44 | A `.sync` routine that takes `var int` can receive the global (`own(counter)`) | HOLDS | `c16_sync_routine`; `sync_print` (closing pass) | `own(counter)` from a routine body and from module level, then a `show` that reads under `{.cast(assumeSync).}`: prints `2`, exit 0, under c and n |
 | 45 | `{.feature: "assumeSync".}` at module level lets its routines read the global | NEW | `c16_own_sync` | prints `0`, then `4` |
 | 46 | `import util` inside a routine body builds and takes effect for the whole module | HOLDS | `c16_import_proc` | prints `hello x`, `hello y` |
 | 47 | The manual says `import` is top-level only (`doc/language.md:5096`) | HOLDS (doc) | doc read | the compiler accepts the routine-body form (row 46) |
@@ -75,7 +75,7 @@ Totals: 38 HOLDS, 9 NEW, 2 CHANGED, 1 CARRIED.
 | 49 | Nim 2.4.4: `show(Thing(v: 3))` with only `from inner import Thing` is refused | NEW | Nim 2.4.4 scratch run | `undeclared identifier: 'show'` |
 | 50 | Sample `modules.nim` prints the six book lines under both backends | HOLDS | sample | matches the book block |
 
-The NEW rows are 4, 27, 28, 29, 38, 39, 45, 48 and 49. Row 44 is HOLDS for the build only. The CHANGED rows are 2 and 40.
+The NEW rows are 4, 27, 28, 29, 38, 39, 45, 48 and 49. Row 44 now has a printed value (closing pass). The CHANGED rows are 2 and 40.
 
 ### Claims changed or removed
 
@@ -97,9 +97,9 @@ New citations in the chapter: `doc/language.md:5096` (import at top level), `doc
 
 ### Open items for the human technical review
 
-1. The enum rule (row 12) was not re-measured. Decide whether to probe it or to keep the manual's statement as a carried claim.
-2. Row 44 checks that `own(counter)` builds. It does not print the value. A `show` that reads the global outside a cast would have to be wrapped first.
-3. Probes ran under `nimony c` only. The sample ran under `c` and `n`. The export hang tests ran under `c` only.
+1. The enum rule (row 12) is VERIFIED by the closing-pass probes: the members follow the type's export, and a member cannot carry its own `*`.
+2. Row 44 is VERIFIED with a value: two `own(counter)` calls (`inc p`), then a cast-wrapped read, print `2`. **Prose note for the owner:** en.md line 308 says "the value was not printed in this pass". That is now out of date. The prose was not changed here.
+3. Probes ran under `nimony c` only, except the closing-pass probes for rows 12 and 44, which ran under both backends with the same result. The sample ran under `c` and `n`. The export hang tests ran under `c` only.
 4. Import in a routine body (row 46) is accepted and affects the whole module. The manual says top-level only (row 47). Decide whether to file this as a manual gap. `ERRATA.md` was not edited, as instructed.
 5. The export operand hang (rows 31 and 32) has no message. Both runs hit the 60-second limit.
 6. Nim 2 checks (rows 48 and 49) ran under Nim 2.4.4 only.

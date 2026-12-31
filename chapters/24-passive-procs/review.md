@@ -5,7 +5,8 @@
 Pin: nimony 6.0.0, commit `a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff`, toolchain `~/.local/opt/nimony/6.0.0`. Every
 `lib/` and `src/` citation was re-located against the clone `~/.local/opt/nimony/src-6.0.0` (not the archive). Probe
 logs and sources: `/tmp/nimony6-swarm/g6/probes/probes.log` and `/tmp/nimony6-swarm/g6/probes/c24-*/`. The sample
-`samples/24-passive-procs/passive.nim` gained the rendezvous section and the `both tasks met` line in this pass.
+`samples/24-passive-procs/passive.nim` gained the rendezvous section and the `both tasks met` line in this pass. The closing pass probes are named `c24-*` and `nim2/n24*.nim` (host Nim 2.4.4,
+Homebrew) and lived in a scratch directory under `/tmp/chapv-c.*`, not in the repository.
 
 ### Claim table (verdict at 6.0.0)
 
@@ -32,8 +33,8 @@ logs and sources: `/tmp/nimony6-swarm/g6/probes/probes.log` and `/tmp/nimony6-sw
 | Rendezvous with `initPool(1)`: `both tasks met: false` | HOLDS (new section) | `c24-rendezvous-1` (c and n logs); scratch re-run under c and n: `false` |
 | 0.6.3 pool-overlap claims: two submitted coroutines finish one after the other; two `sleep(200)` tasks finish together | REMOVED from the chapter: not probed; the rendezvous verdict replaces them | `c24-swap`; rendezvous section |
 | 0.6.3 warning that a scheduler must not dispatch unrelated continuations inside a trampoline (`doc/passive_procs.md:149-161`) | NO LONGER CITED in the threadpool paragraph; the page text exists in the clone | source read, `doc/passive_procs.md:149-161` |
-| Hold the continuation in a `ref object` in real code | DESIGN INTENT, not probed | open item |
-| Generated C names `workerX60Qcoro`, `workerX60Qs0`, `workerX60Qs1` | CARRIED from phase 1, not re-run; the names depend on the compiler's hashing | open item |
+| Hold the continuation in a `ref object` in real code | HOLDS (probed): a `Holder = ref object` with a `c: Continuation` field, written by `h.c = delay()` inside a `.passive` proc and resumed by the driver, builds with no `assumeSync` feature or cast and prints `start`, `parked`, `end`, `done` under c and n. Whether it is the better design stays a judgment | `c24-refholder` (exit 0, c and n) |
+| Generated C names `workerX60Qcoro`, `workerX60Qs0`, `workerX60Qs1` | HOLDS (re-run): a file `main.nim` with one suspending passive proc `worker` emits `workerX60Qcoro_0_mai3r4ykk`, `workerX60Qs0_0_mai3r4ykk`, `workerX60Qs1_0_mai3r4ykk` (and `workerX60Qinit_0_mai3r4ykk`). The struct starts `typedef struct workerX60Qcoro_0_mai3r4ykk{` and `CoroutineBase_0_sysvq0asl Q;`, as in the chapter's block. The `mai3r4ykk` suffix comes from the file name `main.nim` | `c24-cnames` (`nimcache/c/mai3r4ykk/mai3r4ykk.c:498-500`) |
 
 ### Sample verification (`samples/24-passive-procs/passive.nim`, scratch copy)
 
@@ -71,10 +72,12 @@ New (4): `ioring.nim:195`, `threadpool.nim:224`, `:442`, `:484`. Not re-locatabl
 
 ### Open items
 
-- Nim 2 side of the delta boxes was not re-run (no Nim 2.4.0 in this pass).
-- `ref object` continuation holding (real code) is design intent, not probed.
-- Generated C names are hash- and compiler-specific; carried from phase 1.
-- Non-blocking overlap (two non-blocking coroutines on two workers) was not probed; the chapter no longer claims it.
+- Closed on host Nim 2.4.4 (2.4.0 not installed): HOLDS. `import std/asyncdispatch`, an `{.async.}` proc returning
+  `Future[int]` with `await sleepAsync(10)`, and `waitFor` print `7` (`nim2/n24a.nim`).
+- Closed: the `ref object` holding is probed (see its row).
+- Closed: the generated C names are re-run at 6.0.0 and match (see its row). They depend on the file name.
+- Not a chapter claim: non-blocking overlap (two non-blocking coroutines on two workers) is not in the chapter, so
+  nothing is open. The rendezvous rows carry the overlap claim the chapter makes.
 - The park-with-no-resumer probe needs a flush to show the pre-park line through a pipe. An earlier probe note of
   exit 142 at 15 s could not be reproduced: the current probe source has no alarm, and the run is killed by `timeout`.
 

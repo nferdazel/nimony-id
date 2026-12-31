@@ -41,10 +41,10 @@ row below. They are not committed, so each row names the construct it tests.
 | Check 1: pass `g` as a parameter, or copy at module level, compiles | HOLDS | c13-check1-param, c13-check1-modcopy | 0, 0 | `ok`, `ok2` |
 | Check 3: uninitialised `h` | HOLDS | c13-holder-uninit | 1 | first error `cannot prove that h has been initialized` |
 | Check 4: `total(nil)` rejected at the call | HOLDS, message added | c13-check4-body | 1 | `expected non-nil value`; body not reached |
-| Nim 2 delta: `lenientnils` module global deref | CHANGED in scope (see below) | c13-lenient-mod | build 0, run 139 | no output flushed before the fault |
+| Nim 2 delta: `lenientnils` module global deref | CHANGED in scope (see below) | c13-lenient-mod2 (`var x: ref int`, `echo "before"`, `echo x[]`) | build 0, run 139 | closing pass: 139 on 3 of 3 runs under `c` and 3 of 3 under `n`; `before` is not flushed |
 | Nim 2 delta: "old code compiles again" for a local | CHANGED | c13-lenient-local | 1 | `cannot prove that p has been initialized` |
 | `src/nimony/...` line citations | RE-LOCATED (below) | source reads | n/a | 17 citations |
-| `[]` does the same for indexed access (old sentence) | REMOVED from prose (not re-verified) | n/a | n/a | n/a |
+| `[]` does the same for indexed access (old sentence) | REMOVED from prose; the removal is right at 6.0.0 | c13-index-ref-implicit-p, c13-index-ref-explicit-p | 1, 0 | `r[1]` on `ref array[3, int]`: `Type mismatch at [position]`, `ref array[0..2, int64] not nil does not match constraint T` (`system.nim(26, 1)`); `r[][1]` prints `7`. `doc/language.md:859-861` still claims the implicit deref for `[]` |
 | "Maybe this needs a better solution" quote | REMOVED (not in the 6.0.0 source) | n/a | n/a | n/a |
 
 Result: 32 rows HOLDS (one of them adds a second error and one adds a message), 2 CHANGED, 1 REMOVED comment
@@ -85,20 +85,27 @@ file that the 6.0.0 pipeline does not compile (`contracts.nim`), so the claim no
   been initialized`.
 - The "Maybe this needs a better solution" quote came from the non-compiled file. The live comment states the
   same rule as an assumption about threads (`contracts_fir.nim:3611`).
-- The indexed-access clause for `[]` was removed. It was not re-verified.
+- The indexed-access clause for `[]` was removed. The closing pass confirmed the removal: `r[1]` on a `ref array` is a
+  type mismatch at 6.0.0, and only `r[][1]` works (table row on `[]`).
 
 ### Open items for the human technical review
 
-1. The Nim 2 side of the delta box (zeroed storage and the SIGSEGV text) was not re-measured. The host compiler
-   on this machine is Nim 2.4.4, not the 2.4.0 the book cited.
-2. Exit 139 for the lenientnils fault is one measurement on macOS arm64. Its output lines are lost because
-   stdout is not flushed before the fault.
+1. VERIFIED under Nim 2.4.4 (closing pass; 2.4.0 is not installed). A module-level `var x: ref int` with no
+   initial value compiles, and `echo x[]` dies with `SIGSEGV: Illegal storage access. (Attempt to read from nil?)`,
+   binary exit 139, after `before` is printed (`n2_ch13_nil.nim`). The box's zeroed-storage and SIGSEGV text hold.
+2. Exit 139 for the lenientnils fault was re-measured in the closing pass: 139 on 3 of 3 runs under `nimony c` and
+   3 of 3 under `nimony n`, macOS arm64. The `before` line is still lost, because stdout is not flushed before the
+   fault. The probe uses `var x: ref int`. With `var x: nil ref int` the build is refused instead,
+   `cannot analyze expression is not nil: x`, because the global rule still applies to a declared-nilable type.
 3. The rule that a global is assumed shared between threads (`contracts_fir.nim:3611`) is a source assumption.
    The reader should know it is not a proof.
 4. Glossary: no new term in this chapter.
-5. Scratch state. The interruption cleared the probe outputs and the probe sources from the first run. The
-   rows above keep the results recorded at that time. They were not re-run in the second pass. Only the sample
-   block (line 53) was re-verified under both backends.
+5. Scratch state. The interruption cleared the probe outputs and the probe sources from the first run. In the
+   closing pass every probe row was written again from the en.md text and re-run with `nimony c -r` (40 probes).
+   Every row gives the exit and key output recorded above. Two first drafts needed `result = 0` before the loop
+   (`c13-while-ok`, `c13-list-mutate-param`) to get past the `result` init check; with it they print `3` and give
+   `cannot mutate expression list` at (8, 5). `c13-global-analyze` reports at `syncio.nim(516, 5)` with
+   `[in code expanded from ...(6, 8)]`, because the guarded read is inside `echo`; the message text is as quoted.
 
 ## Edisi 0.6.3 (tag v0.1.29)
 

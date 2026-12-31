@@ -5,8 +5,8 @@
 Pin: nimony 6.0.0, tag `v6.0.0`, commit `a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff`. Toolchain `~/.local/opt/nimony/6.0.0`.
 Source lines were re-located in a clone of that tag (`~/.local/opt/nimony/src-6.0.0`); the archive `~/.local/opt/nimony/6.0.0`
 ships no compiler sources. Probes ran with `nimony c -r`, each in its own directory. Each probe is labelled
-`probes/ch12/<label>`; sources and raw output are in the appendix of this section. Nim 2 behaviour was not re-run: no Nim 2
-host compiler is installed. The phase-1 probe sources were lost from scratch, so the ch12 probes were written again from
+`probes/ch12/<label>`; sources and raw output are in the appendix of this section. Nim 2 behaviour was re-run in a later
+closing pass under Homebrew Nim 2.4.4 (`nim c -r --hints:off`); Nim 2.4.0 is not installed. The phase-1 probe sources were lost from scratch, so the ch12 probes were written again from
 the book text (and from the 0.6.3 probe names where the text named them) and checked against it.
 
 ### Sample verification
@@ -96,7 +96,7 @@ supported by the source or the manual, not by a probe.
 | 38 | A variable of the type with no construction takes the first branch | prints `Circle`, `0.0`, `0.0`, `Circle` | `default-value` | New |
 | 39 | Without a discriminator, the branch names construct and match; the default is the first branch | prints `2.0`, `0.0` | `sum-decl`; `doc/differences.md:7` | New |
 | 40 | A qualified branch name in a pattern is refused: `identifier expected for sum type branch name` | exit 1, four lines | `sum-qualified`; `src/nimony/sem.nim:3600` | New |
-| 41 | Nim 2: reading the inactive branch raised `FieldDefect`; assigning the discriminator raised `FieldDefect` | not re-run | 0.6.3 edition | Carried |
+| 41 | Nim 2: reading the inactive branch raised `FieldDefect`; assigning the discriminator raised `FieldDefect` | Nim 2.4.4: `field 'width' is not accessible for type 'Shape' using 'kind = Circle' [FieldDefect]`; `assignment to discriminant changes object branch; compile with -d:nimOldCaseObjects for a transition period [FieldDefect]`, after a compile-time `Warning: Potential object case transition` at (8, 2); each exit 1 | closing-pass `n2_ch12_read.nim`, `n2_ch12_disc.nim` | Holds (Nim 2.4.4); the second message has a tail the box does not quote |
 | 42 | The sample `sumtypes.nim` runs under `c` and `n` and prints the 19 lines of the book | exit 0 both; identical | sample verification above | Holds |
 
 ### Citations re-located (old → new)
@@ -105,7 +105,7 @@ About 25 doc or source citations were re-located, replaced or removed, and 46 re
 `rv17.nim`, and so on, counted in the 0.6.3 text) were replaced by `probes/ch12/<label>`. Two source citations could not be
 kept as written, because the code they named changed: the `const` restriction (`sem.nim:4601-4612`) is gone, and the
 `checkExhaustiveness` call that the 0.6.3 text placed for the object section is now only the `case` path (see below).
-The Nim 2 facts (row 41) cannot be re-located, because no Nim 2 source or host compiler is in this environment.
+The Nim 2 facts (row 41) have no source citation; they were re-measured under Nim 2.4.4 in the closing pass instead.
 
 | Old citation (0.6.3 text) | New citation (6.0.0) | Note |
 | --- | --- | --- |
@@ -146,7 +146,8 @@ The Nim 2 facts (row 41) cannot be re-located, because no Nim 2 source or host c
 8. Added: the default value of the discriminated `Shape` (row 38), the discriminator-less sum type section (rows 39-40), and
    the loop-discard form (row 34).
 9. The Samples section shows `nimony c -r` and `nimony n -r`. The `verify-samples.sh` lines and the dated toolchain path were
-   removed. This worker did not run `tools/verify-samples.sh`.
+   removed. This worker did not run `tools/verify-samples.sh`, and the closing pass did not either: the script writes
+   into the repository, which the brief forbids. The sample itself was run under both backends (sample verification above).
 10. The dated "Chapter checklist" line and its heading were removed, as the brief asked (see open item 1).
 11. The `echo` blocks now start with `import std/syncio`, which 6.0.0 requires.
 
@@ -165,8 +166,12 @@ The Nim 2 facts (row 41) cannot be re-located, because no Nim 2 source or host c
      stated in the chapter.
    - Row 225 says the inactive-branch read and write are not checked. That still holds at 6.0.0 (rows 25-27 above).
    - Row 194 is about `match`. Nothing in the chapter depends on it.
-3. **Nim 2 facts not re-measured.** The field-check delta (`FieldDefect` on a read and on a discriminator assignment,
-   `nim2/n1.nim` and `nim2/n2.nim`) is carried from 0.6.3. No Nim 2 host compiler is installed here.
+3. **Nim 2 facts re-measured under Nim 2.4.4 (closing pass).** Both hold (row 41). The read message matches the box
+   word for word. The discriminator message matches up to `changes object branch`; Nim 2.4.4 adds `; compile with
+   -d:nimOldCaseObjects for a transition period` and a compile-time `CaseTransition` warning. Nim 2.4.0 is not
+   installed, so the `nim2/n1.nim`, `nim2/n2.nim` runs on 2.4.0 were not repeated. **Prose note for the owner:** en.md
+   lines 820-821 say these facts "were not re-measured at 6.0.0, because no Nim 2 host compiler is installed". That is
+   now false. The prose was not changed here.
 4. **Is a `const` discriminator intended?** At 6.0.0 it builds, and the value follows the constant. The text now teaches that as
    the behaviour at this pin. The reviewer should decide whether the manual should say so, since `doc/language.md:692-694` does
    not mention it.
@@ -175,8 +180,11 @@ The Nim 2 facts (row 41) cannot be re-located, because no Nim 2 source or host c
 6. **An unlisted crash.** A qualified-looking branch in a sum type, `of Circle.x:` in the discriminator-less form, crashes the
    compiler with an assertion at `src/lib/nifcore.nim:1294` (`c.rem != 0`). It is not in the chapter. It is a candidate for
    the ERRATA owner.
-7. **Dropped claim.** The 0.6.3 sentence "an `else` is not needed to trigger it: `of false` does the same (rv8.nim)" was not
-   re-probed and is removed.
+7. **Dropped claim, now re-probed.** The 0.6.3 sentence "an `else` is not needed to trigger it: `of false` does the same
+   (rv8.nim)" holds at 6.0.0. Closing-pass probe `of-false` (the `xelim-crash` source with `else:` replaced by
+   `of false:`) exits 1 with ``xelim.nim(122, 3) `result.typeKind != AutoT` cannot compute type of: (expr (for ...``
+   and `[AssertionDefect]`, the same as `xelim-crash` (`src/hexer/xelim.nim:122` is that `assert`). The sentence can
+   return to the chapter if the owner wants it.
 8. **Indonesian edition.** `id.md` is a first pass with the same code blocks as en.md. The Nim 2 box and the new section need a
    glossary check in the editorial pass.
 9. **Glossary.** The `glossary_added` terms (`sum type`, `discriminator`, `exhaustive case`) are unchanged. `GLOSSARY.md` was not

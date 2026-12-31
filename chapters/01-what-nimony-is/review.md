@@ -21,13 +21,13 @@ Samples: none (`samples: []`), so there is no sample block for this chapter.
 | 10 | `proc f[T: Concept](x: T)`; the constraint is checked at declaration | HOLDS | `p01n2_concept` exit 0; `p01n3_concept_bad` exit 0; `p01r_generic_decl_check` exit 1 ("undeclared field: 'bogusField' for type T"); `doc/differences.md:6` |
 | 11 | `async` becomes `passive`; `await` disappears | HOLDS | `probes/ch01/p01g_passive` exit 0 ("passive ran"); `doc/passive_procs.md:226`; `doc/differences.md:8-11` |
 | 12 | `func`, `iterator`, `converter` are side-effect free by default; `proc` is not; no inference | HOLDS | `p01c_func_echo` exit 1 ("cannot call a routine with side effects from a `.noSideEffect` context"); `p01c2_proc_echo` exit 0; `doc/differences.md:31-35`; `src/nimony/derefs.nim:801` |
-| 13 | Accessors are polymorphic: one `func []` returning `var Element`, with writes tracked by the type system | UNVERIFIED for writes; now marked design intent | A read-only accessor works (`p01r2_read_accessor` exit 0). Every var-returning form failed (`p01m`, `p01m2` to `p01m7`, all exit 1): "a `var` result must be derived from the first parameter", "Type mismatch", "cannot return ... as `var` through a ref/ptr in a `.noSideEffect` context". `doc/differences.md:36-51` |
+| 13 | Accessors are polymorphic: one `func []` returning `var Element`, with writes tracked by the type system | CHANGED: VERIFIED 2026-12-31 for writes; the en.md "design intent, not shipped" paragraph is now out of date | Re-probe in `/tmp/chapv-a.ePz05f/p/`, c and n. ``func `[]`(x: Container; i: int): var int = x.items[i]`` with `Container = object items: seq[int]`: `acc_paren` (`(c[1]) = 5`, `inc c[2]` on a `var`, then `echo d[0]` on a `let`) exit 0, prints `5 4`, `7`; `acc_paren_let` (`(d[0]) = 9` on a `let`) exit 1, `cannot mutate expression d[0]`; `acc_bracket_call` (`` `[]`(c, 1) = 5 ``) exit 0, `5`; `acc_get_let` (`get(d, 0) = 9`) exit 1, `cannot mutate expression get(d, 0)`. Caveat: the bare form `c[1] = 5` fails (`acc_func` exit 1, `Type mismatch at [position]`): it resolves to `[]=`, which `lib/std/system.nim:34-45` defines only for built-in containers. A plain-value container (no `seq`/`ptr`/`ref`) cannot return `var`: `tests/nimony/mut/tvarresult_plain_param.nim:1-3`. The earlier `p01m*` failures used such forms. `doc/differences.md:36-51` |
 | 14 | `string` lost its terminating zero; a `string` in `var`/`let` does not convert to `cstring` | HOLDS | `p01b_string_cstring` exit 1 ("type mismatch: got: string but wanted: cstring not nil"); `doc/language.md:367`; `doc/differences.md:16-19` |
 | 15 | Identifiers are case-sensitive by default | HOLDS | `p03d_undeclared` exit 1; `p03c_block_shadow` exit 0; `doc/language.md:7`; `doc/differences.md:23` |
 | 16 | An unlabelled `break` leaves a loop, never a block | HOLDS | `p01a2_anonblock_plain` exit 1 (message at `src/nimony/sem.nim:1629`); `doc/differences.md:25` |
 | 17 | Signed overflow wraps instead of raising `OverflowDefect` | HOLDS | `numbers.nim` under c exit 0 (`-128`, `true`); `p04q_wrap_int` exit 0; `doc/language.md:77-89` |
 | 18 | `{.feature: "ignoreStyle".}` and `{.feature: "anonBlockBreaks".}` restore Nim 2 behaviour per module | HOLDS | `p03e_ignorestyle` exit 0 (prints `1`, `1`); `p01a3_anonblock_feature` exit 0; `src/nimony/identstyle.nim:9`; `src/nimony/sem.nim:1584` |
-| 19 | `{.feature: "v2".}` enables all Nim 2 switches | HOLDS (source only, not probed) | `src/nimony/features.nim:121`; `doc/differences.md:53` |
+| 19 | `{.feature: "v2".}` enables all Nim 2 switches | HOLDS (probed 2026-12-31) | `/tmp/chapv-a.ePz05f/p/v2feat.nim`, c and n, exit 0: `{.feature: "v2".}` lets `myValue` read `my_value` (`1`), makes an unlabelled `break` leave the `block` (`23`), and accepts `x: SomeInteger` (`6`). Without the pragma `v2nofeat.nim` exit 1, `undeclared identifier: myValue`. `src/nimony/features.nim:121-125`; `doc/differences.md:53` |
 | 20 | `{.keepOverflowFlag.}` detects a wrap; it does not restore Nim 2 | HOLDS | `doc/differences.md:26`; `numbers.nim` output lines 25-26 |
 | 21 | Exceptions are `ErrorCode` values or one `ref` type; `IOError` is a value, not a type | HOLDS | `probes/ch01/p01k_raise_errorcode` exit 1 (the error is only "cannot call a routine marked as .raises outside of a try..except"); `doc/differences.md:64-66` |
 | 22 | Effect system: `tags` and `gcsafe` ignored; `raises: []` accepted; a `raises` list rejected | CHANGED (0.6.3 text said a list maps to `{.raises.}`) | `p01j_tags_gcsafe` exit 0; `p01i2_raises_empty` exit 0; `p01i_raises_list` exit 1 ("not a type"); `doc/differences.md:65-68` |
@@ -60,12 +60,16 @@ Not re-locatable: 0.
 
 ### Open items for the human tech review
 
-1. Accessors (row 13). No write through a `var`-returning accessor compiled in any probed form. Chapter 9 must re-prove the
-   claim. Decide whether the design-intent paragraph stays as written.
+1. Accessors (row 13). Closed 2026-12-31: a write through one `var`-returning `func []` compiles for a `var` container and
+   is refused for a `let` (`cannot mutate expression d[0]`), under c and n. The bare `c[i] = v` form still fails, because it
+   looks for `[]=`; `(c[i]) = v` and `inc c[i]` work. The en.md paragraph ("did not show a write ... design intent") is now
+   out of date. The prose owner decides the new wording; en.md was not edited. Chapter 9 should show the working form.
 2. Sum types (row 9). `doc/differences.md:7` shows `Value(val: 42)`, which does not compile at 6.0.0. The working form is
    `Value.Int(val: 42)`. Chapter 12 must use the working form, and the doc gap goes to errata.
 3. Plugins (row 26). The `untyped` form is not tested, and the cited passage does not describe it.
-4. Backends. `nimony --help` lists `c`, `l`, `n`, `w` and `j`. This chapter names only `c` and `n`. `l`, `w` and `j` were not probed.
+4. Backends. `nimony --help` lists `c`, `l`, `n`, `w` and `j`. This chapter names only `c` and `n`. Probed 2026-12-31 with a
+   hello program (`/tmp/chapv-a.ePz05f/p/hello.nim`): `nimony l -r`, `nimony w -r` and `nimony j -r` each exit 0 and print
+   `hello, world` (`l` also prints a clang `-Woverride-module` warning). The chapter makes no claim about them.
 5. Macros (row 25). `macro` compiles, but a macro using `newLit` fails at plugin compile. Chapter 19 needs to know.
 6. Web sources (rows 3 and 6). The design page and the site are not repo sources. The FAQ page could not be located, so no
    claim relies on it.

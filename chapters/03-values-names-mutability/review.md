@@ -1,7 +1,7 @@
 ## Re-pin to nimony 6.0.0 (2026-12-31, status drafting, tech_review pending)
 
 Pin: `a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff` (nimony `6.0.0`, tag `v6.0.0`). Toolchain: `~/.local/opt/nimony/6.0.0`.
-Citations resolve against the clone `~/.local/opt/nimony/src-6.0.0`. Probe labels `probes/ch03/...` name scratch probes that were not kept: the scratch area was lost when the session was interrupted, so the exit codes were recorded at run time. The sample runs were repeated in a fresh scratch copy and match. Nothing is committed. The verifier was not run.
+Citations resolve against the clone `~/.local/opt/nimony/src-6.0.0`. Probe labels `probes/ch03/...` name scratch probes that were not kept: the scratch area was lost when the session was interrupted, so the exit codes were recorded at run time. The sample runs were repeated in a fresh scratch copy and match. Nothing is committed. The repo verifier was not run; a scratch copy was run on 2026-12-31 (sample block below).
 
 ### Claim table
 
@@ -13,7 +13,7 @@ Citations resolve against the clone `~/.local/opt/nimony/src-6.0.0`. Probe label
 | 4 | Reassigning a `let`: `Error: invalid reassignment to \`let\` variable`, reported at the assignment | HOLDS | `probes/ch03/p03a_let_reassign` exit 1, `(3, 3)`; `src/nimony/contracts_fir.nim:5532` |
 | 5 | A `let` cannot be passed to a `var` parameter | HOLDS | `probes/ch03/p03m_let_varparam` exit 1 ("cannot pass x to var/out T parameter"); `src/nimony/derefs.nim:1192` |
 | 6 | A `let` variable's address cannot be taken | BROKEN in the doc; chapter now states the conflict | `probes/ch03/p03n_let_addr` exit 0 (`let p = addr x` compiles; `p[]` prints `1`); `p03n2_let_addr_read` exit 0; `p03n3_let_addr_local` exit 0. `doc/language.md:1760-1761` says no; `doc/language.md:2315-2317` says allowed |
-| 7 | A `let` must have an initializer, except `importc`-style | CHANGED; the compiler does not enforce it as written | `probes/ch03/p03l_let_noinit` exit 0 (module-level `let x: int` prints `0`); `p03t_let_chosen_both` exit 0 (local, all paths assign, prints `2`); `p03l2_local_let_noinit` exit 1 ("cannot prove that x has been initialized"); doc conflict `doc/language.md:1765-1768` vs `:2497-2499`. The `importc` exception was not re-tested |
+| 7 | A `let` must have an initializer, except `importc`-style | CHANGED; the compiler does not enforce it as written | `probes/ch03/p03l_let_noinit` exit 0 (module-level `let x: int` prints `0`); `p03t_let_chosen_both` exit 0 (local, all paths assign, prints `2`); `p03l2_local_let_noinit` exit 1 ("cannot prove that x has been initialized"); doc conflict `doc/language.md:1765-1768` vs `:2497-2499`. The `importc` exception, probed 2026-12-31 (`/tmp/chapv-a.ePz05f/p/`): a module-level ``let maxPath {.importc: "PATH_MAX", header: "<limits.h>".}: cint`` with no value compiles under c and n (exit 0), but `c` prints `1024` and `n` prints `0` (NEW: the native backend does not take the value from the C header). Inside a proc the same `let` is refused: ``an importc/exportc variable must be global: declare it at module level or as a `let` with `{.global.}` `` (`src/nimony/semdecls.nim:602-603`), exit 1 under c and n |
 | 8 | A module-level `var` starts at its type's zero value | HOLDS | `probes/ch03/p03p_module_zero` exit 0 (prints `0`, empty line, `0`) |
 | 9 | A local `var` must be proven written; `Error: cannot prove that chosen has been initialized` | HOLDS | `probes/ch03/p03g_chosen_uninit` exit 1 at `(4, 8)`; `src/nimony/contracts_fir.nim:4668` |
 | 10 | Writing in both branches satisfies the check; one branch fails | HOLDS | `probes/ch03/p03h_chosen_both` exit 0 (prints `2`); `p03i_chosen_one_branch` exit 1 at `(6, 8)` |
@@ -43,8 +43,9 @@ nimony n -r samples/03-values-names-mutability/values.nim   -> exit 0, 8 lines
 ```
 
 Output under `c` and `n` is byte-identical. It equals the chapter's expected list (banner, `8`, `6`, `2`, `5`, `100`, `2`, `1`),
-so the book text is identical to the run. The verifier was not run, so no `PASS` lines are claimed from it. `values.nim` was
-not edited.
+so the book text is identical to the run. The repo verifier was not run. A byte-identical copy run in scratch on 2026-12-31
+(chapter 2 review, row 17) printed `PASS c` and `PASS n` for `samples/03-values-names-mutability/values.nim`, exit 0.
+`values.nim` was not edited.
 
 ### Citations re-located (old -> new)
 
@@ -68,9 +69,15 @@ Re-located: 6 of 7 old cites moved. Not re-locatable: 0.
 1. `let` address (row 6). The language guide contradicts itself: `doc/language.md:1760-1761` forbids it, and `:2315-2317` allows
    it. The compiler allows it. The doc needs an owner decision and possibly an errata entry.
 2. `let` initializer (row 7). `doc/language.md:1765-1768` requires a value, and `:2497-2499` allows none. The compiler accepts
-   both forms as described. The `importc` exception was not re-tested.
+   both forms as described. The `importc` exception was re-tested on 2026-12-31: it holds at module level only, and the
+   native backend reads `0` where the C backend reads the header's `1024`. en.md still says the exception "is not re-tested
+   in this edition"; that sentence is now out of date. en.md was not edited.
 3. Global rule (row 23). The rule is stated at first use in this chapter. The `.sync` and `{.cast(assumeSync).}` routes are not
-   taught here. Chapter 24 must cover them. The `{.global.}` pragma was not probed (`p03w` was created but not run).
+   taught here. Chapter 24 must cover them. The `{.global.}` pragma was probed on 2026-12-31 (`/tmp/chapv-a.ePz05f/p/glob.nim`):
+   the guide's own example (`doc/language.md:5513-5526`, expected `12`) fails under c and n with exit 1 and
+   `unsynchronized access to global variable 'calls'` at `(4, 7)` and `(5, 12)`. Wrapping the two lines in
+   `{.cast(assumeSync).}:` (`glob2.nim`) builds and prints `12` under both. The chapter does not teach `{.global.}`; the guide
+   example is a doc gap for ERRATA.
 4. `noinit` (row 13). The read returns an uninitialised value. The value varies between runs, so the book text does not print it.
 5. Glossary. `glossary_added` lists `let variable`, `case-sensitive identifier`, `scope (of a name)`, `zero value`. A new term
    `global variable` may be needed for row 23. GLOSSARY.md was not edited.

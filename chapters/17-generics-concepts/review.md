@@ -4,8 +4,9 @@
 
 Pin: `a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff` (nimony 6.0.0, tag v6.0.0). Toolchain: `~/.local/opt/nimony/6.0.0`.
 Source for every citation: the clone `~/.local/opt/nimony/src-6.0.0`. Probe labels `probes/g5/...` name the probe
-files of the g5 pass. Those files are not in the repository. Host Nim 2.4.0 is not installed, so no Nim 2 claim was
-run.
+files of the g5 pass. Those files are not in the repository. Host Nim 2.4.0 is not installed. The closing pass ran the
+Nim 2 side on host Nim 2.4.4 (Homebrew) instead. Closing-pass probes are named `c17-*` and `nim2/n17*.nim`; they lived in
+a scratch directory under `/tmp/chapv-c.*` and are not in the repository.
 
 ### Claim table
 
@@ -91,11 +92,23 @@ has no line number and needed no change.
    whether to file this against the manual or the compiler.
 2. `doc/language.md:4762` says `Self` stands for "the currently defined concept itself". The text cites the rule at
    `:4768` instead. Confirm the wording.
-3. The trace and `[N]` candidate description in "When a type does not satisfy it" was not probed beyond the message
-   shape (row 11). The rule that a two-argument call reports `[2]` is not separately tested.
-4. The `implicitGenerics` feature was probed only with a module-top pragma. The `v2` path was not probed.
-5. "What Nim 2 did" (the paste-and-try description) is a gap. Host Nim 2.4.0 is not installed at
-   `~/.local/opt/nim-2.4.0`, so the Nim 2 side was not re-run.
+3. Closed: HOLDS. `both[T: Addable; U: Addable](a: T; b: U)` called as `both(3, n)` with `n: NoAdd` gives
+   `main.nim(7, 1) Trace: instantiation from here`, `main.nim(7, 10) Error: Type mismatch at [position]` and
+   `[2] NoAdd does not match constraint Addable (declared in main.nim(5, 1))`, exit 1 (probe `c17-two-arg`). Detail for
+   the reviewer: `declared in` points at the generic routine's line (5, the `proc both` line), not at the concept's line
+   (2). The one-argument probe `c17-one-arg` shows the same (`declared in main.nim(7, 1)`, the `proc twice` line). The
+   prose says "where the constraint was declared", which is true for the `[T: Addable]` constraint but not for the
+   concept itself.
+4. Closed: HOLDS. `{.feature: "v2".}` at module top level enables `implicitGenerics` (`src/nimony/features.nim:121-125`;
+   `doc/differences.md:69` says "(or `v2`)"). Probe `c17-v2`: `proc f(x: Addable)` builds and `f(3)`, `f(4.5)` print
+   `took it` twice; `twice(x: SomeInteger): int = int(x) + int(x)` prints `6`; exit 0 under c and n. Inside a routine
+   body the pragma is refused: ``main.nim(3, 5) Error: `feature` pragma is only allowed at module top level`` (probe
+   `c17-v2-in-body`, exit 1).
+5. Closed on host Nim 2.4.4, not 2.4.0: HOLDS. `nim c -r` of `nim2/n17a.nim`: `proc f(x: Addable)` with a `Self`
+   concept compiles and prints `took it 6` and `took it 9.0`; `proc g[T](x: T) = echo x.nonexistent` compiles when it is
+   never called. `nim2/n17b.nim`: `g(P(nonexistent: 7))` is accepted and `g(3)` fails only at its instantiation,
+   `n17b.nim(3, 25) Error: undeclared field: 'nonexistent' for type system.int`. This is the paste-and-try behaviour the
+   text describes.
 6. The object subtype section is new text. Confirm that it fits the chapter's scope.
 
 ## Edisi 0.6.3 (tag v0.1.29)

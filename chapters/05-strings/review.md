@@ -41,7 +41,9 @@ scratch copy: /tmp/nimony6-swarm/g2/s3/samples
 nimony c -r samples/05-strings/strings.nim   exit=0   stdout=31 lines
 nimony n -r samples/05-strings/strings.nim   exit=0   stdout=31 lines
 stdout of c and n: identical (cmp, no difference)
-tools/verify-samples.sh: not run (writer rule)
+tools/verify-samples.sh: repo copy not run (writer rule); byte-identical scratch copy, 2026-12-31:
+  PASS c samples/05-strings/strings.nim exit=0
+  PASS n samples/05-strings/strings.nim exit=0
 ```
 
 The sample's 31 lines are the list in `en.md` and `id.md` (adds `HEllo`, `Halo`, and `hi`). The old 28-line list
@@ -56,10 +58,18 @@ listed in the claim table with its verdict.
 ### Open items for human tech review
 
 1. The chapter now says a variable index past the end stops with `AssertionDefect`, and a literal index is a
-   compile error. Confirm the `-d:danger` description. The claim rests on `nimony --help` and one probe.
+   compile error. Confirm the `-d:danger` description. Re-checked 2026-12-31 against source and a second probe
+   (`/tmp/chapv-a.ePz05f/p/sidx.nim`, `s[i]` with `i = five()` on `"hello"`): default and `-d:release` exit 1 with
+   `stringimpl.nim(697, 37): i < len(s) [AssertionDefect]` under c and n; `-d:danger` exit 0, prints `before`, `0`,
+   `after` under both. Source: `src/nimony/nimony.nim:275-276` (`danger` clears every check mode); `lib/std/system/stringimpl.nim:697`
+   (the check is the `requires` contract); `doc/language.md:3421-3423` (an undecided contract keeps a run-time guard that
+   `-d:danger` removes). The description holds.
 2. A `cstring` read past the end is undefined: for `cstring"hi"` at index 5, `c` gives `72` and `n` gives `123`.
    The chapter now says the value is not defined. Confirm that wording.
-3. The 6.0.0 `"removed by -d:danger"` statement is verified by behaviour, not by reading the emitted IR.
+3. The 6.0.0 `"removed by -d:danger"` statement. Closed 2026-12-31 by reading the emitted C for `sidx.nim` under `nimony c`:
+   the default build's `nimcache/c/sid8zcmgu1/sysvq0asl.c:835` holds the guard's message string
+   `stringimpl.nim(697, 37): i < len(s) [AssertionDefect]`; the `-d:danger` build's same file has no such string (`grep -c`
+   gives `0`). The guard is gone from the output, not only silent at run time.
 4. The Nim 2 box cites Nim 2.4.4 (Homebrew). The 0.6.3 frontmatter named Nim 2.4.0, which is not installed here.
    Confirm the host version to record.
 5. The 0.6.3 "Ruled 2026-11-12" notes below are historical. They do not apply to 6.0.0 without a new ruling.

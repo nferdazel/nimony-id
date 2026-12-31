@@ -40,11 +40,11 @@ Host Nim probes for the Nim 2 delta: `/tmp/nimony6-swarm/g2/nim2/` (Nim 2.4.4, H
 | 26 | Unguarded `clamped(n)` fails with `cannot prove 'n' is in range 0..9` | `src/nimony/contracts_fir.nim:2780-2781` (was `:2386-2387`); `checkInRange` at `:2516` | `range_noguard.nim` (exit 1, c and n) | HOLDS (re-cited) |
 | 27 | `n in 0..9` does not prove a parameter in range | `doc/differences.md:28` (the guide's example uses two comparisons, not `in`; was `:64-65`) | `range_in.nim` (exit 1, c and n) | CHANGED (guide example changed form) |
 | 28 | `n in 0..9` is accepted for a local `var` or `let` | none (behaviour) | `in_local.nim`, `in_let.nim` (`digit 7`, c and n) | HOLDS (local) |
-| 29 | `n in 0..9` is accepted for a module-level `var` | none | not probed | UNVERIFIED |
+| 29 | `n in 0..9` is accepted for a module-level `var` | none (behaviour) | `/tmp/chapv-a.ePz05f/p/in_module.nim` (2026-12-31): module-level `var n = 7`, then `if n in 0..9: clamped(n)` prints `digit 7`, exit 0, c and n; `in_let_module.nim` (module-level `let`) and `in_module_cmp.nim` (two comparisons) also print `digit 7` | HOLDS (en.md makes no module-level claim) |
 | 30 | `clamped(n + 1)` fails with `stays in range`; `clamped(n + 0)` passes; a guard of `n <= 8` makes `n + 1` pass | `src/nimony/contracts_fir.nim:2780-2781`, `:2881-2882` | `range_plus1.nim` (exit 1), `range_plus0.nim`, `range_plus1_fix.nim` (`digit 8`), c and n | HOLDS |
 | 31 | Assigning an unproven `int` variable to `range[0..4]` fails with the proof message | `src/nimony/contracts_fir.nim:2780-2781` | `range_assign.nim` (exit 1, c and n) | HOLDS |
 | 32 | A literal outside `range[0..4]` is `value out of range: 7 notin 0..4` | `doc/differences.md:28` (was `:63-64`) | `range_lit7.nim` (exit 1, c and n) | HOLDS (re-cited) |
-| 33 | No runtime check is emitted for a `range` | `doc/differences.md:28` (was `:58-62`) | not inspected at IR | UNVERIFIED |
+| 33 | No runtime check is emitted for a `range` | `doc/differences.md:28` (was `:58-62`): "checked at compile time by the contracts engine, never at run time"; no `RangeDefect` is declared under `lib/` (grep, no match) | `/tmp/chapv-a.ePz05f/p/rng_param.nim` (2026-12-31; guarded `clamped(n)` called with `7` and `70`), prints `digit 7`, `not a digit` under c. The emitted C `showDigit_0_rngz8njov` holds only the user's two tests (`!(IL64(0) <= n_0)`, `!(n_0 <= IL64(9))`) before the inlined `clamped` body; the module's C has no range test, no panic call and no `Defect` string | HOLDS (C output inspected; NIF/native output not inspected) |
 | 34 | Nim 2.4.4 host: a runtime `7` assigned to `range[0..4]` gives `RangeDefect`; a runtime `70` to `range[0..9]` gives `RangeDefect`; a literal `7` is a compile error (`cannot convert 7 to range 0..4(int)`) | none (host Nim) | `nim2/n2.nim`, `nim2/n3.nim`, `nim2/n1.nim` | CHANGED (host was recorded as 2.4.0; now 2.4.4; literal case is compile-time) |
 | 35 | Sample `loops.nim` prints 30 lines, exit 0, identical under `c` and `n` | sample | `/tmp/nimony6-swarm/g2/s3/samples/07-loops-ranges/loops.nim` | HOLDS |
 
@@ -56,7 +56,9 @@ scratch copy: /tmp/nimony6-swarm/g2/s3/samples
 nimony c -r samples/07-loops-ranges/loops.nim   exit=0   stdout=30 lines
 nimony n -r samples/07-loops-ranges/loops.nim   exit=0   stdout=30 lines
 stdout of c and n: identical (cmp, no difference)
-tools/verify-samples.sh: not run (writer rule)
+tools/verify-samples.sh: repo copy not run (writer rule); byte-identical scratch copy, 2026-12-31:
+  PASS c samples/07-loops-ranges/loops.nim exit=0
+  PASS n samples/07-loops-ranges/loops.nim exit=0
 ```
 
 ### Citations re-located
@@ -67,9 +69,10 @@ point at `lib/std/system/iterators.nim`, which is the path in the clone. The `..
 
 ### Open items for human tech review
 
-1. Row 29 (module-level `var` with `in`) is not probed. The chapter does not claim it. Confirm or drop the wording
-   "accepted for a local `var` or `let`" to match.
-2. Row 33 ("no runtime check is emitted") is not inspected at IR. The claim rests on `doc/differences.md:28`.
+1. Row 29 (module-level `var` with `in`) was probed on 2026-12-31: accepted (`digit 7`, c and n). The chapter's wording
+   "accepted for a local `var` or `let`" is true but narrower than the compiler; the owner may keep it.
+2. Row 33 ("no runtime check is emitted") was checked on 2026-12-31 in the C output of a guarded range call: no range test
+   or panic is emitted beyond the user's own comparisons. The native backend's output was not inspected.
 3. Row 19 (Nim 2.4.4 rejects the loop-variable write) is a Nim 2 contrast. Decide whether to keep it in the Nim 2 box.
 4. The host Nim version for the Nim 2 box changed from 2.4.0 to 2.4.4 (Homebrew, the only Nim 2 installed). The
    0.6.3 frontmatter named 2.4.0, which is not installed here.

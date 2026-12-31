@@ -5,8 +5,8 @@
 Pin: nimony 6.0.0, tag `v6.0.0`, commit `a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff`. Toolchain `~/.local/opt/nimony/6.0.0`.
 Source lines were re-located in a clone of that tag (`~/.local/opt/nimony/src-6.0.0`); the archive `~/.local/opt/nimony/6.0.0`
 ships no compiler sources. Probes ran with `nimony c -r`, each in its own directory. Each probe is labelled
-`probes/ch11/<label>`; sources and raw output are in the last part of this section. Nim 2 behaviour was not re-run:
-no Nim 2 host compiler is installed. The phase-1 probe sources were lost from scratch, so the ch11 probes were
+`probes/ch11/<label>`; sources and raw output are in the last part of this section. Nim 2 behaviour was re-run in a
+later closing pass under Homebrew Nim 2.4.4 (`nim c -r --hints:off`); Nim 2.4.0 is not installed. The phase-1 probe sources were lost from scratch, so the ch11 probes were
 written again from the book text and checked against it.
 
 ### Sample verification
@@ -75,7 +75,7 @@ Verdicts: *Holds* = the 6.0.0 result matches the text; *Changed* = the text was 
 | --- | --- | --- | --- | --- |
 | 1 | An object is a named set of fields, each with its own type; declaring one names a new type | holds | `doc/language.md:541-544`; `defaults` | Holds |
 | 2 | An omitted `int` field takes `0` | prints 0 | `defaults` | Holds |
-| 3 | An omitted `bool` field is `false`; an omitted `string` is empty | not measured | none | Removed |
+| 3 | An omitted `bool` field is `false`; an omitted `string` is empty | `Q()` prints `false`, `0` (`q.name.len`), `[]`; exit 0 | closing-pass probe `zero-bool-string` (object with `flag: bool`, `name: string`, `n: int`) | Removed from the text; holds at 6.0.0 and can return |
 | 4 | A field default (`label: string = "new"`) applies to `Badge()` and to fields the constructor leaves out | prints `new`, `4`, `new`, `x` | `defaults`; `doc/language.md:717-731` | Holds |
 | 5 | A field the type does not have is rejected: `undeclared field: 'z' for type P` | exit 1 | `undeclared-field` | Holds |
 | 6 | An unmarked field read from another module: `undeclared field: 'hidden' for type Widget` | exit 1 | `hidden-field` (with `widget.nim`); `doc/language.md:612-613` | Holds |
@@ -89,7 +89,7 @@ Verdicts: *Holds* = the 6.0.0 result matches the text; *Changed* = the text was 
 | 14 | `echo $p` with a user `$` prints `(11, 9)` | prints `(11, 9)` | `echo-dollar` | Holds |
 | 15 | `echo p` still fails after a `$` is defined | exit 1 | `echo-plain-after-dollar` | Holds |
 | 16 | For a distinct type with `$`, `echo $m` prints and `echo m` fails | prints `4m`; exit 1 | `distinct-dollar-echo`, `distinct-echo-plain` | Holds |
-| 17 | Nim 2: `echo p` applied the user `$` and printed `P1` | not re-run | `nim2check.nim`, 0.6.3 edition | Carried |
+| 17 | Nim 2: `echo p` applied the user `$` and printed `P1` | Nim 2.4.4: prints `P1`, exit 0 | closing-pass `n2_ch11_echo.nim` (object `P`, `proc $(p: P) = "P" & $p.x`, `echo P(x: 1)`) | Holds (Nim 2.4.4; the text cites 2.4.0) |
 | 18 | Enum: `ord`, comparison, qualified name, `for`, array index | `0`, `2`, `true`, `green`, `3`, `red`, `green`, `blue` | `enum-basic`; `doc/language.md:197-201` | Holds |
 | 19 | Explicit ordinals keep their values; `$` prints the string of a pair | `2`, `89`, `word` | `enum-explicit`; `doc/language.md:243-258` | Holds |
 | 20 | Descending explicit ordinals (`a = 5, b = 3, c`) compile | rejected: `enum field values must be in ascending order` at (3, 14) | `enum-descending`; `src/nimony/semdecls.nim:946-949` | Changed: now rejected |
@@ -100,8 +100,8 @@ Verdicts: *Holds* = the 6.0.0 result matches the text; *Changed* = the text was 
 | 25 | `ord(Level.low)` is `0` | prints `0` | `enum-low-qualified` | Holds |
 | 26 | `Color(7)` on a three-value enum builds and prints an empty line | exit 0; empty line | `enum-literal-7` | Holds (ERRATA row 63 says it prints `7`; see open items) |
 | 27 | `Color(-1)` built from a variable builds and prints an empty line | exit 0; empty line | `enum-computed-neg` | Holds |
-| 28 | No runtime check for enum conversion, because the checks key on range types | the probes show no check | `src/nimony/contracts_fir.nim:879-890` (`staticRangeBounds` returns bounds only for `RangetypeT`) | Source reading |
-| 29 | Nim 2: literal `Color(7)` refused at compile time; computed value raises `RangeDefect`; `inc blue` raises `OverflowDefect` | not re-run | 0.6.3 edition | Carried |
+| 28 | No runtime check for enum conversion, because the checks key on range types | the probes show no check; a range conversion is checked: `Small(n)` with `Small = range[0..2]`, `n = 7` gives `cannot prove 'n' is in range 0..2` at (4, 15), exit 1 | `src/nimony/contracts_fir.nim:879-890` (`staticRangeBounds` returns bounds only for `RangetypeT`, test at line 890); the message text is built at `:2780-2781` and at four similar sites; closing-pass probe `range-conv` | Source reading, supported by a probe |
+| 29 | Nim 2: literal `Color(7)` refused at compile time; computed value raises `RangeDefect`; `inc blue` raises `OverflowDefect` | Nim 2.4.4: `Error: 7 can't be converted to Color` at (2, 11); `value out of range: 7 notin 0 .. 2 [RangeDefect]`; `over- or underflow [OverflowDefect]`; each exit 1 | closing-pass `n2_ch11_lit7.nim`, `n2_ch11_comp.nim`, `n2_ch11_inc.nim` | Holds (Nim 2.4.4; the text says "not re-measured") |
 | 30 | `Meters(4)`: `int(m)` is 4; `sizeof` gives 8 and 8 | `4`, `8`, `8` | `distinct-basic`; `doc/language.md:1123-1131` | Holds |
 | 31 | `var m: Meters = 5` is refused: `got: int64 but wanted: Meters` | exit 1, at (3, 17) | `distinct-literal` | Holds |
 | 32 | `var i: int = Meters(4)` is refused: `got: Meters but wanted: int64` | exit 1, at (2, 20) | `distinct-to-int` | Holds |
@@ -109,8 +109,8 @@ Verdicts: *Holds* = the 6.0.0 result matches the text; *Changed* = the text was 
 | 34 | `Meters(2) + Meters(3)` and `Meters(2) == Meters(2)` are type errors until operators are written | exit 1; 17 and 24 candidate lines | `distinct-plus-none`, `distinct-eq-none` | Holds |
 | 35 | With hand-written `+` and `$`: `5`, `4m` | prints `5`, `4m` | `distinct-with-bodies` | Holds |
 | 36 | `{{.borrow.}}` on `+` works | prints `5` | `distinct-borrow` | Holds |
-| 37 | A borrowed operator does not carry `noSideEffect`, so an operator that should be pure is a `func` | not probed | `doc/porting.md:61-77` (line 68) | Doc reading |
-| 38 | `$` is not borrowed automatically for a distinct type | not probed | `doc/porting.md:390` | Doc reading |
+| 37 | A borrowed operator does not carry `noSideEffect`, so an operator that should be pure is a `func` | `proc == {.borrow.}` called from a `func`: `cannot call a routine with side effects from a .noSideEffect context` at (4, 35), exit 1; the same with `func == {.borrow.}` prints `true`, exit 0 | `doc/porting.md:61-77` (line 68); closing-pass probes `borrow-proc-from-func`, `borrow-func-from-func` | Holds |
+| 38 | `$` is not borrowed automatically for a distinct type | `echo $m` for `Meters = distinct int` with no `$`: `Type mismatch at [position]` at (4, 6), exit 1; `echo $int(m)` prints `4` | `doc/porting.md:390`; closing-pass probes `dollar-distinct`, `dollar-distinct-base` | Holds |
 | 39 | `echo` needs `import std/syncio` | every echo block now imports it | `doc/porting.md:386`; chapter 9 and 10 probes | Holds |
 | 40 | Sample `objects.nim` runs under `c` and `n`, 36 lines, equal to the book block | exit 0 both; identical | sample verification above | Holds |
 
@@ -118,7 +118,7 @@ Verdicts: *Holds* = the 6.0.0 result matches the text; *Changed* = the text was 
 
 25 doc or source citations were re-located or replaced, and 20 references to phase-1 probe files (`ch11-probes/*.nim`)
 were replaced by `probes/ch11/<label>`. No doc or source citation was left unlocated. The Nim 2 facts (row 17 and 29)
-cannot be re-located, because no Nim 2 source or host compiler is in this environment.
+have no source citation; they were re-measured under Nim 2.4.4 in the closing pass instead.
 
 | Old citation (0.6.3 text) | New citation (6.0.0) | Note |
 | --- | --- | --- |
@@ -158,19 +158,19 @@ cannot be re-located, because no Nim 2 source or host compiler is in this enviro
 5. The zero values of `bool` and `string` were removed. Only the `int` value was measured (row 3).
 6. The `echo` blocks now start with `import std/syncio`, which 6.0.0 requires. The `Reading` block in the distinct section has the import too.
 7. The `distinct-to-int` block no longer calls `echo`; its output is one error line.
-8. The Samples section shows `nimony c -r` and `nimony n -r`. The `verify-samples.sh` lines and the dated toolchain path were removed. This worker did not run `tools/verify-samples.sh`.
+8. The Samples section shows `nimony c -r` and `nimony n -r`. The `verify-samples.sh` lines and the dated toolchain path were removed. This worker did not run `tools/verify-samples.sh`, and the closing pass did not either: the script writes into the repository, which the brief forbids. The sample itself was run under both backends (sample verification above).
 9. The dated "Chapter checklist" line and its heading were removed, as the brief asked (see open item 1).
-10. The Nim 2 box keeps its three-line shape. Its facts are carried, not re-measured (open item 2).
+10. The Nim 2 box keeps its three-line shape. Its facts were re-measured under Nim 2.4.4 in the closing pass (open item 2).
 
 ### Open items for the human tech review
 
 1. **Template conflict.** `CHAPTER_TEMPLATE.md` says the dated checklist line "stays in the source as the record of the process" and keeps its `## Chapter checklist` heading (lines 41-46 and 106-116). The brief asked for both to be removed. This draft follows the brief. The owner should decide, and the template may need a change.
-2. **Nim 2 facts not re-measured.** The `echo` delta (`~/.local/opt/nim-2.4.0`, probe `nim2check.nim`) and the enum conversion facts (`RangeDefect` for `Color(7)` computed, `OverflowDefect` on `inc blue`) are carried from 0.6.3. No Nim 2 host compiler is installed in this environment.
+2. **Nim 2 facts re-measured under Nim 2.4.4 (closing pass).** All hold (rows 17 and 29): `echo p` prints `P1`; literal `Color(7)` gives `7 can't be converted to Color`; a computed `Color(n)` raises `RangeDefect`; `inc` past `blue` raises `OverflowDefect`. Nim 2.4.0 is not installed, so the 2.4.0 path in the box (`~/.local/opt/nim-2.4.0`) was not re-run. **Prose note for the owner:** en.md lines 436-438 say these facts "were not re-measured at 6.0.0, because no Nim 2 host compiler is installed". That is now false: Nim 2.4.4 is installed and the facts were measured. The prose was not changed here.
 3. **ERRATA.md rows for the ERRATA owner (not edited here).** Row 224 ("explicit ordinals are not required to ascend") is stale at 6.0.0: they are rejected (row 20 above). Row 63 says `Color(7)` "builds and prints `7`", but the 6.0.0 probe prints an empty line (row 26). The old 0.6.3 text also said empty. Row 222 (the enum watch row) still holds at 6.0.0. Row 223 (object equality, documentation gap) still holds.
 4. **Sentence "That is documented, not a bug."** It rests on `doc/porting.md:393-394` and `lib/std/syncio.nim:513-516`. The reviewer should confirm that the manual or the porting guide makes this a documented behaviour, not only a note.
-5. **Range mechanism (row 28).** The sentence about range-only checks is a reading of `src/nimony/contracts_fir.nim:879-890`. It is not a probe result. Keep it or cut it.
+5. **Range mechanism (row 28).** VERIFIED in part by a probe. A conversion to a range type is checked (`cannot prove 'n' is in range 0..2`, probe `range-conv`), and the enum conversions are not (rows 26-27). That matches the reading of `src/nimony/contracts_fir.nim:879-890`. The probe does not show which routine skips the enum; that part stays a source reading.
 6. **`hidden-field` needs two files.** The reader needs a `widget.nim` next to the main file, with the content shown in the appendix. The probe directory has both.
-7. **Dropped claims.** The zero values of `bool` and `string` were removed. They can come back once they are measured.
+7. **Dropped claims.** The zero values of `bool` and `string` were removed. They are now measured (row 3: `false` and an empty string) and can come back.
 8. **Indonesian edition.** `id.md` is a first pass with the same code blocks as en.md. The Nim 2 box and the phrase "Dua sisi kasar" need a glossary check in the editorial pass.
 9. **Glossary.** The `glossary_added` terms (`nominal type`, `enum type`, `borrow`) are unchanged. `GLOSSARY.md` was not edited.
 

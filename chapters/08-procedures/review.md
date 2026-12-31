@@ -58,7 +58,9 @@ scratch copy: /tmp/nimony6-swarm/g2/s3/samples
 nimony c -r samples/08-procedures/procedures.nim   exit=0   stdout=21 lines
 nimony n -r samples/08-procedures/procedures.nim   exit=0   stdout=21 lines
 stdout of c and n: identical (cmp, no difference)
-tools/verify-samples.sh: not run (writer rule)
+tools/verify-samples.sh: repo copy not run (writer rule); byte-identical scratch copy, 2026-12-31:
+  PASS c samples/08-procedures/procedures.nim exit=0
+  PASS n samples/08-procedures/procedures.nim exit=0
 ```
 
 ### Citations re-located

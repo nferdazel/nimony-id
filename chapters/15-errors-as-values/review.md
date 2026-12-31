@@ -48,9 +48,9 @@ Totals: 42 HOLDS, 6 NEW, 3 CHANGED, 1 REMOVED.
 | 18 | A bare `except:` as the last arm catches a code | HOLDS | `w15_bare_last` | prints `code SyntaxError` |
 | 19 | Reading the second `except ErrorCode as` binding in its body stops the build with a `[Bug]` | HOLDS | `c15_two_arms_read` | exit 1: `[Bug] could not find symbol: e2.0`; reported at the back end |
 | 20 | Adding a `ref` arm lets the same chain build and read the second binding | HOLDS | `c15_refarm_read` | exit 0; prints `one SyntaxError` |
-| 21 | A chain with a `ref` arm is lowered by `emitDispatcher` | HOLDS (source only) | source | `derefs.nim:1739`, called at `:1924`; the causal reading was not traced |
+| 21 | A chain with a `ref` arm is lowered by `emitDispatcher` | HOLDS | source; `c15_refarm_read`, `c15_two_arms_read` (closing pass) | `derefs.nim:1739`, called at `:1924`. Traced through the build output: the dispatcher's temporary `` `err.1 `` (named at `derefs.nim:1760`) is in 3 `nimcache` NIF files of the ref-arm chain (c) and in none of the code-only chain, which stops with `[Bug] could not find symbol: e2.0` under c and n |
 | 22 | An unused second `except ErrorCode as e2` binding is a type-check error | REMOVED | `c15_arms_unused_e2` | compiles, prints `one SyntaxError`; the error seen in an earlier run was not reproduced |
-| 23 | `finally` runs on both paths, before the error leaves the routine | HOLDS | sample `errors.nim` | `inside guarded: SyntaxError`, `finally ran`, `guarded -1`; the snippet's own message text differs from the sample line |
+| 23 | `finally` runs on both paths, before the error leaves the routine | HOLDS | sample `errors.nim`; `c15_guarded_as_written` (closing pass) | the snippet as written, with `digitValue` and `echo guarded()`: `handled SyntaxError`, `finally ran`, `-1`, exit 0, under c and n. The sample's own line is `inside guarded: SyntaxError` |
 | 24 | `defer` runs when the error is not caught in the routine, before the caller's `except` arm | HOLDS | `c15_defer_uncaught` | `cleanup`, then `caught SyntaxError` |
 | 25 | A `try` with only `finally` does not satisfy the raising-call rule | HOLDS | `c15_finally_only` (5,6) | refused |
 | 26 | A `try` expression gives a fallback value | HOLDS | `c15_tryexpr_z` | `defaulted after SyntaxError`, then `-1` |
@@ -86,11 +86,11 @@ Totals: 42 HOLDS, 6 NEW, 3 CHANGED, 1 REMOVED.
 - Row 22. The unused second binding is no longer claimed as a type-check error. The earlier run that showed it used a probe whose source was lost. The re-created shape compiles. The chapter keeps only the `[Bug]` case (row 19).
 - Row 34. The porting table's catch row is now correct at 6.0.0. The chapter says so, and the old "one row is wrong" text is gone.
 - Row 38. The `canraise` example no longer says it builds on both backends. On C it fails, and on native it returns early.
-- Row 42. The `quit` message goes to standard error. The 0.6.3 text said standard output. The 0.6.3 binary was not re-run to see whether it behaved differently.
+- Row 42. The `quit` message goes to standard error. The 0.6.3 text said standard output. The 0.6.3 binary cannot be re-run here: only `~/.local/opt/nimony/6.0.0` and the 6.0.0 source are installed. The closing pass re-ran `c15_quit` under c and n: stdout empty, stderr `fatal: SyntaxError`, exit 1 on both. Nim 2.4.4 `quit "fatal: x"` also writes to stderr, exit 1.
 - Rows 31 and 32. The messages for `except T` and for `.raises` on an `object of Exception` are quoted with their 6.0.0 wording.
-- The superlative "the single most common build break" for the init-checking case is removed (not measured).
+- The superlative "the single most common build break" for the init-checking case is removed. A frequency claim of that kind cannot be measured with probes, so removal is the closing state.
 - The claim that a `{.raises.}` routine with no failing body needs `try` now has a probe (row 10).
-- The `ErrorCode` count of nine `Reserved` slots was removed (not verified).
+- The `ErrorCode` count of nine `Reserved` slots was removed. The closing pass checked it: `lib/std/errorcodes/errorcodes.nim:59-67` declares `Reserved1` to `Reserved9`, so the count holds and could return.
 - Check 3 and check 5 have new answer keys (back-end stage; both backends).
 - New section: `std/result` and `?`, with the sample `result.nim` (rows 45-50).
 
@@ -122,14 +122,14 @@ New citations: `src/nimony/sem.nim:762`, `src/nimony/sem.nim:6308` (undeclared f
 ### Open items for the human technical review
 
 1. Scratch state. The interruption cleared the earlier `p/` and `out/` directories. The ch15 probes were recreated from their sources and re-run in this pass. The ch13 and ch14 probe sources were also lost. Their review tables keep the recorded results. Their samples were re-verified this session.
-2. Backend coverage. Probes ran under `nimony c` only, except the `canraise` program and the two samples, which ran under both backends. Run the rest under `n` if the review needs both backends for every claim.
-3. Row 22. The unused-binding diagnostic from the earlier run is not reproduced. If it should stay in the chapter, the original probe is needed.
-4. Row 23. The guarded snippet's output (`handled SyntaxError`) was not run as written. The sample's version prints `inside guarded: SyntaxError`.
-5. Row 21. The `emitDispatcher` explanation comes from the source. It was not traced.
+2. Backend coverage. The closing pass ran `c15_guarded_as_written`, `c15_defer_uncaught`, `c15_quit`, `c15_refarm_read` and `c15_two_arms_read` under both backends. Results agree: `cleanup`, `caught SyntaxError`; stderr `fatal: SyntaxError`, exit 1; the `[Bug]` on both. The other probes ran under `nimony c` only.
+3. Row 22. The unused-binding diagnostic from the earlier run is not reproduced. Not closable here: the earlier probe source is lost, and the re-created shape compiles. The claim stays out of the chapter.
+4. Row 23. VERIFIED: the guarded snippet, run as written in the closing pass, prints `handled SyntaxError`, `finally ran`, `-1`, exit 0, under c and n. The en.md sentence holds.
+5. Row 21. VERIFIED through the build output (row 21): only the ref-arm chain carries the dispatcher's `` `err.1 `` temporary. **Prose note for the owner:** en.md line 141 says "That reading comes from the source and was not traced." That is now out of date. The prose was not changed here.
 6. Row 49. The `?` mismatch message (`could not infer type for T`, reported at the template) names the wrong place. Decide whether to report it upstream or to state it as it is.
 7. `ERRATA.md` was not edited, as instructed. The porting catch-row entry (row 34) and the `canraise` entry (row 38) may need updating there.
 8. `GLOSSARY.md` was not edited. The new terms `Result` and `?` are not in `glossary_added`. Add them only if the glossary owner agrees.
-9. Nim 2 side: only the `newException` shape was re-run under Nim 2.4.4 (row 44). The Nim 2 claims in the 0.6.3 text were not re-measured.
+9. Nim 2 side, re-measured under Nim 2.4.4 in the closing pass (2.4.0 is not installed). The Nim 2 claims in the 6.0.0 text hold. `raise newException(IOError, "msg")` in a `{.raises: [].}` proc is refused: `can raise an unlisted exception: ref IOError`. With no pragma, the caught `e.msg` prints `msg`, `e.name` prints `IOError`, and `e.getStackTrace().len > 0` is `true`, exit 0. Row 44 is unchanged.
 
 ## Edisi 0.6.3 (tag v0.1.29)
 

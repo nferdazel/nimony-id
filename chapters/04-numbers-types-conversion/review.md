@@ -1,7 +1,7 @@
 ## Re-pin to nimony 6.0.0 (2026-12-31, status drafting, tech_review pending)
 
 Pin: `a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff` (nimony `6.0.0`, tag `v6.0.0`). Toolchain: `~/.local/opt/nimony/6.0.0`.
-Citations resolve against the clone `~/.local/opt/nimony/src-6.0.0`. Probe labels `probes/ch04/...` name scratch probes that were not kept: the scratch area was lost when the session was interrupted, so the exit codes were recorded at run time. The sample runs were repeated in a fresh scratch copy and match. Nothing is committed. The verifier was not run.
+Citations resolve against the clone `~/.local/opt/nimony/src-6.0.0`. Probe labels `probes/ch04/...` name scratch probes that were not kept: the scratch area was lost when the session was interrupted, so the exit codes were recorded at run time. The sample runs were repeated in a fresh scratch copy and match. Nothing is committed. The repo verifier was not run; a scratch copy was run on 2026-12-31 (sample block below).
 
 ### Claim table
 
@@ -37,11 +37,11 @@ Citations resolve against the clone `~/.local/opt/nimony/src-6.0.0`. Probe label
 | 28 | Unproven conversion: `Error: cannot prove 'step' is in range 0..9` | HOLDS | `probes/ch04/p04j_range_conv` exit 1 at `(4, 22)`, exact text; `src/nimony/contracts_fir.nim:2781` |
 | 29 | A guard makes the conversion compile | HOLDS | `probes/ch04/p04k_range_guard` exit 0 (`0`) |
 | 30 | Nim 2 delta: `try`/`except OverflowDefect` around arithmetic is "dead code that still compiles" | BROKEN: the habit fails at build time | `probes/ch04/p04o_overflowdefect` exit 1: `(5, 8) Error: undeclared identifier: OverflowDefect`. No `OverflowDefect` is declared in `lib/` or `src/`. Box rewritten |
-| 31 | `sizeof(int)` is `4` on a 32-bit target | UNVERIFIED | No 32-bit build was run. `nimony --help` lists `--bits:32`. The chapter marks the value as unverified |
+| 31 | `sizeof(int)` is `4` on a 32-bit target | HOLDS in the front end (2026-12-31); no 32-bit run is possible here | `nimony c --bits:32` on `/tmp/chapv-a.ePz05f/p/sz32.nim`: the generated C has `write_3_...(stdout, ((NI32)4))` for `const S = sizeof(int)`, `sizeof(NI32)` for `sizeof(int)`, and `((NI32)2147483647)` for `high(int)`. The C compile then stops (exit 1): `static assertion failed ... 'sizeof(int) == sizeof(void *)': Pointer size mismatch between Nim and C/C++ backend`, because this host has only a 64-bit arm64 C compiler. `nimony n --bits:32` stops with `arkham a64n: keepovf for sub-64-bit type not yet supported (width 32)`. No 32-bit target or cross toolchain is installed, so a printed `4` was not observed. `nimony --help` lists `--bits:N` (64, 32, 16) |
 | 32 | `numbers.nim` under c: 21 output lines, identical to the chapter list | HOLDS | Sample block below. (The G1 findings file said 23 lines; the actual count is 21.) |
 | 33 | NEW: integer `div`/`mod` by a run-time zero writes `division by zero` and terminates; not catchable | HOLDS | `probes/ch04/p04n_div_zero_runtime` exit 1; `lib/std/system/panics.nim:124-129`; `doc/differences.md:27` |
 | 34 | NEW: a constant zero divisor is a compile error: `division by zero: '0' is 0` | HOLDS | `probes/ch04/p04v_div0_const` exit 1, exact text; `src/nimony/contracts_fir.nim:4553`; `doc/language.md:104-116` |
-| 35 | NEW: `-d:danger` removes the run-time divisor check | UNVERIFIED (doc only) | `doc/language.md:104-116` describes it; the chapter says the build was not tested |
+| 35 | NEW: `-d:danger` removes the run-time divisor check | HOLDS (probed 2026-12-31); en.md still says "This edition did not test that build" | `/tmp/chapv-a.ePz05f/p/danger_div.nim` (`7 div z`, `z` zero at run time), c and n: default and `-d:release` exit 1, stdout `before` only, stderr `division by zero`; `-d:danger` exit 0 and prints `before`, `0`, `after`. Source: `src/nimony/nimony.nim:275-276` (`danger` sets `c.checkModes = {}`); `lib/std/system/panics.nim:124-129` (`nimCheckDiv`); `doc/language.md:115-116` |
 
 ### Sample verification
 
@@ -58,7 +58,9 @@ nimony n -r samples/04-numbers-types-conversion/numbers.nim   -> exit 1, 4 lines
   then `nifmake: command failed (exit code 1): ~/.local/opt/nimony/6.0.0/bin/arkham ...` and a `FAILURE:` line. This matches
   the exemption. The book's claim for this sample is made under `c`.
 
-The verifier was not run, so no `PASS`/`SKIP` lines are claimed from it. `numbers.nim` was not edited.
+The repo verifier was not run. A byte-identical copy run in scratch on 2026-12-31 (chapter 2 review, row 17) printed
+`PASS c samples/04-numbers-types-conversion/numbers.nim exit=0` and
+`SKIP n samples/04-numbers-types-conversion/numbers.nim (exempt, see NATIVE_EXEMPT)`. `numbers.nim` was not edited.
 
 ### Citations re-located (old -> new)
 
@@ -89,8 +91,13 @@ Re-located: 17 of 19 old cites (every moved cite resolved). Not re-locatable: 0.
 2. Conversion doc (row 17). `doc/language.md:2255-2258` says a failing conversion raises. At 6.0.0 signed narrowing is silent.
    The chapter states the behaviour. The doc needs an owner decision.
 3. ERRATA.md row for `toInt`/`toFloat` (Chapter 4 row, doc gap) is still true at 6.0.0 (`doc/language.md:2261-2262`).
-4. 32-bit width (row 31) is unverified. The sample line `8` is this 64-bit host only.
-5. `-d:danger` (row 35) and the bool operator list beyond `and`/`or` (`not`, `xor`, comparisons) come from the doc and were not probed.
+4. 32-bit width (row 31). The front end computes `4` under `--bits:32` (generated C), but the program cannot be built or run
+   on this 64-bit host. The sample line `8` is this 64-bit host only. The chapter's "not verified" wording stays accurate for
+   a run; the owner may cite the front-end result.
+5. `-d:danger` (row 35) was probed on 2026-12-31 and holds; en.md says the build was not tested, which is now out of date
+   (en.md not edited). The bool operators beyond `and`/`or` were probed too (`/tmp/chapv-a.ePz05f/p/boolops.nim`, c and n,
+   exit 0): `not true`, `true xor false`, `true xor true`, `false < true`, `true == true`, `true != false`, `false <= false`
+   print `false true false true true true true`, matching `doc/language.md:176-177` (operator list at `:176`).
 6. Row 22 is a real limitation. The chapter now says so. The owner should confirm the wording.
 7. The clang `-Winteger-overflow` warning (row 3) appears in the C compiler's output for constant wrapping. Decide whether the
    chapter mentions it.
