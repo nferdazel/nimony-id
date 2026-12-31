@@ -64,9 +64,9 @@ func total(v: openArray[int]): int =
 echo total([1, 2, 3])
 echo total(xs)
 
-# An array has no slice operator; `toOpenArray` makes a view instead.
+# An array has no slice operator; `toMutOpenArray` makes a writable view instead.
 var letters = [10, 20, 30, 40]
-let view = letters.toOpenArray(1, 2)
+let view = letters.toMutOpenArray(1, 2)
 view[0] = 99
 echo view.len
 echo letters[1]

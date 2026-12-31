@@ -46,6 +46,12 @@ var buffer = "hello"
 buffer[0] = 'H'
 echo buffer               # Hello
 
+# A slice assignment replaces a range. The length may change.
+buffer[0..1] = "HE"
+echo buffer               # HEllo
+buffer[1..2] = "a"
+echo buffer               # Halo
+
 # A slice that runs past the end is clamped, not an error.
 echo "clamped"[0..20]     # clamped
 
@@ -61,10 +67,12 @@ echo "alpha".find("zzz")  # -1
 var mutable = "cstring"
 let c = toCString(mutable)
 echo len(c)               # 7, strlen stops at the written zero
-echo $c                   # cstring, the `$` comes from strutils
+echo $c                   # cstring, `$` is defined in system
 echo fromCString(c)       # cstring
 
+# A cstring literal prints directly with echo.
 let lit = cstring"hi"
+echo lit                  # hi
 case lit
 of "hi": echo "cstring case"
 else: echo "no"
