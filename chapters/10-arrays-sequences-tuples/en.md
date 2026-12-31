@@ -2,13 +2,12 @@
 chapter: 10
 title: Arrays, Sequences, and Tuples
 job: Choose between fixed-size `array`, growable `seq` and heterogeneous `tuple`, with their slicing and unpacking rules.
-nimony_version: 0.6.3
-nimony_commit: 4ba90a781b0b22d0821efaa153c129c37cef6143
-toolchain: ~/.local/opt/nimony/4ba90a7
-host_compiler: ~/.local/opt/nim-2.4.0
-status: frozen
-tech_review: Momo 2026-11-12
-editorial_pass: 2026-11-12
+nimony_version: 6.0.0
+nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
+toolchain: ~/.local/opt/nimony/6.0.0
+status: drafting
+tech_review:
+editorial_pass:
 samples: ["samples/10-arrays-sequences-tuples/collections.nim"]
 glossary_added: ["openArray", "view", "place", "tuple unpacking", "value semantics"]
 ---
@@ -35,11 +34,12 @@ permission, not speed: which one can grow, what may index it, and what a slice h
 | `seq[T]` | grows while the program runs | one, all `T` | position from 0, plus `add` and `pop` |
 | `tuple` | fixed, one slot per field | one per field, and they may differ | field name or position |
 
-`doc/language.md:344-355` defines the array, `:376-408` the sequence, and `:476-495` the tuple. The line that
+`doc/language.md:372-403` defines the array, `:404-437` the sequence, and `:541-589` the tuple. The line that
 separates the first two from the third is homogeneity: an `array` and a `seq` hold one element type, while a
 tuple is heterogeneous storage. A tuple may mix the types:
 
 ```
+import std/syncio
 let mixed = (1, "a", true)
 echo mixed[0]
 echo mixed[1]
@@ -55,9 +55,10 @@ true
 ## Arrays: the length is part of the type
 
 An array constructor is a pair of brackets. The element type comes from the first element, and every other
-element has to convert to it (`doc/language.md:356-358`):
+element has to convert to it (`doc/language.md:384-387`):
 
 ```
+import std/syncio
 let a = [10, 20, 30]
 echo a.len
 echo a.low
@@ -81,18 +82,21 @@ The length must be known before the program runs. Writing it from a variable is 
 names the variable rather than saying "not constant":
 
 ```
+import std/syncio
 var n = 3
 var a: array[n, int]
 ```
 
 ```
-Error: invalid array index type: n
+a2.nim(3, 14) Error: invalid array index type: n
 ```
 
-The check is in `src/nimony/semtypes.nim:776`; a constant length works (`const N = 3; var a: array[N, int]`,
-probed). The syntax has two forms, and they do not mean the same thing (`doc/language.md:353-355`):
+The check is in `src/nimony/semtypes.nim:875` (and `:881` for a value that does not evaluate). A constant length
+works (`const N = 3; var a: array[N, int]`, probe `const-length`). The syntax has two forms, and they do not mean the same
+thing (`doc/language.md:381-382`):
 
 ```
+import std/syncio
 var five: array[5, int]
 var six: array[0..5, int]
 echo five.len
@@ -106,12 +110,13 @@ echo six.len
 
 `array[5, T]` is a length: five elements, indexed `0..4`. `array[0..5, T]` is a range: its lower bound is 0
 and its upper bound is 5, so it holds six. The length form is turned into an index range `0 .. length-1` in
-`src/nimony/semtypes.nim:779-791`. If you want a count, write the count; if you want explicit bounds, write
+`src/nimony/semtypes.nim:886-893`. If you want a count, write the count; if you want explicit bounds, write
 the bounds and expect one more element than the difference.
 
 A range with a different lower bound moves the valid indexes and keeps the length:
 
 ```
+import std/syncio
 type Row = array[1..3, int]
 var row: Row = [5, 6, 7]
 echo row[1]
@@ -134,19 +139,22 @@ The constructor still fills from the array's first position, not from index 1, a
 the elements in order. Indexing by 0 is a compile error, because the compiler knows the value is out of range:
 
 ```
+import std/syncio
 type Row = array[1..3, int]
 var row: Row = [5, 6, 7]
 echo row[0]
 ```
 
 ```
-value out of range: 0 notin 1..3
+~/.local/opt/nimony/6.0.0/lib/std/syncio.nim(516, 5) Error: value out of range: 0 notin 1..3 [in code expanded from a6.nim(4, 10)] [pass --verbose for the Final IR]
 ```
 
-That message is a static check on the literal index. With a variable index the same mistake is caught at
-runtime instead, and the program exits with a message from `lib/std/system/panics.nim:86`:
+The error points into the `echo` template, and the note `[in code expanded from a6.nim(4, 10)]` gives the index
+expression. That message is a static check on the literal index. With a variable index the same mistake is caught at
+runtime instead, and the program exits with a message from `lib/std/system/panics.nim:75-84`:
 
 ```
+import std/syncio
 let a = [10, 20, 30]
 var i = 5
 echo a[i]
@@ -162,9 +170,10 @@ Three shapes at this pin escape the check — a read in an `except` handler afte
 a store that runs a side-effecting hook, and a call that passes a value to a `sink` parameter — and
 `ERRATA.md` records them under `nim-lang/nimony#3001`.
 
-Any ordinal type can index an array (`doc/language.md:351`), an enum included:
+Any ordinal type can index an array (`doc/language.md:379`), an enum included:
 
 ```
+import std/syncio
 type Color = enum red, green, blue
 var counts: array[Color, int]
 counts[green] = 5
@@ -187,22 +196,24 @@ reads its zero value, the same defaulting a module-level `var` gets (Chapter 3);
 `0` for exactly that reason.
 
 An array is writable at an index only when the array itself is writable. The built-in `[]` returns `var T`
-(`lib/std/system.nim:25`), so a `var` array can be written through it; a `let` array cannot:
+(`lib/std/system.nim:27`), so a `var` array can be written through it; a `let` array cannot:
 
 ```
+import std/syncio
 let a = [1, 2, 3]
 a[0] = 9
 ```
 
 ```
-/.../lib/std/system.nim(37, 4) Error: cannot mutate expression a[0]
+~/.local/opt/nimony/6.0.0/lib/std/system.nim(39, 4) Error: cannot mutate expression a[0]
 ```
 
-The rejection comes from one of the array `[]=` templates at `lib/std/system.nim:34-37` — the message points
-at the second of the two, `:37` — so the write never reaches storage. And an array copies on assignment, so the
-copy is independent:
+The rejection comes from the array `[]=` templates at `lib/std/system.nim:36-39`. The message points at `:39`, the
+variant that takes any `SomeInteger` index, so the write never reaches storage. An array copies on assignment, so
+the copy is independent:
 
 ```
+import std/syncio
 var a = [1, 2]
 var b = a
 b[0] = 9
@@ -220,9 +231,10 @@ it in two indexing steps.
 
 ## Sequences: storage that grows
 
-A sequence is written with the same array constructor plus `@` (`doc/language.md:376-380`):
+A sequence is written with the same array constructor plus `@` (`doc/language.md:406-408`):
 
 ```
+import std/syncio
 var xs = @[1, 2, 3]
 xs.add 4
 echo xs.len
@@ -240,16 +252,50 @@ echo xs.high
 2
 ```
 
-`add` appends one element (`lib/std/system/seqimpl.nim:213`), `pop` removes and returns the last one and
-requires the sequence to be non-empty (`lib/std/system/seqimpl.nim:363`). There is no concatenation operator
-at this pin: `xs & ys` has no candidate for `seq`, and `xs.add ys` fails because `add` takes a single `sink T`,
-not a sequence. The only `&` overloads are the string and char ones (`lib/std/system/stringimpl.nim:1034-1063`).
-To grow by another sequence, add its elements in a loop.
+`add` appends one element (`lib/std/system/seqimpl.nim:219`), and `pop` removes and returns the last one and
+requires the sequence to be non-empty (`lib/std/system/seqimpl.nim:381`).
 
-The other way to get storage is `newSeq`, which default-initialises its elements (`0` for `int`,
-`lib/std/system/seqimpl.nim:76-77`):
+`&` joins sequences at this pin. `xs & ys` concatenates two sequences, and `xs & 9` and `0 & ys` add one element
+on either side (`lib/std/system/seqimpl.nim:413`, `:419`, `:425`):
 
 ```
+import std/syncio
+var xs = @[1, 2, 3]
+var ys = @[4, 5]
+var zs = xs & ys
+echo zs.len
+```
+
+```
+5
+```
+
+`add` still takes one element. `xs.add ys` fails, because a sequence is not an element of `xs`:
+
+```
+import std/syncio
+var xs = @[1, 2, 3]
+var ys = @[4, 5]
+xs.add ys
+```
+
+```
+b5.nim(4, 3) Error: Type mismatch at [position]
+xs. add, ys
+[2] expected: int64 but got: seq[int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/seqimpl.nim(219, 1))
+[1] expected: string but got: seq[int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/stringimpl.nim(567, 1))
+[1] expected: string but got: seq[int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/stringimpl.nim(593, 1))
+[1] expected: string but got: seq[int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/stringimpl.nim(1078, 1))
+```
+
+To grow a sequence by another, use `&` to build a new sequence, or add the elements one by one. The string and char
+overloads of `&` are at `lib/std/system/stringimpl.nim:1047`, `:1075`, and `:1076`.
+
+The other way to get storage is `newSeq`, which default-initialises its elements (`0` for `int`,
+`lib/std/system/seqimpl.nim:76`):
+
+```
+import std/syncio
 var ys = newSeq[int](4)
 echo ys.len
 echo ys[3]
@@ -263,23 +309,40 @@ echo ys[3]
 An empty literal has no element type to infer, so it needs the annotation on the left:
 
 ```
+import std/syncio
 let e = @[]
+echo e.len
 ```
 
 ```
-Error: could not infer type for T.141.sysvq0asl
+b6.nim(2, 9) Error: could not infer type for T
+b6.nim(3, 1) Trace: instantiation from here
+b6.nim(3, 7) Error: undeclared field: 'len' for type auto
 ```
 
-The digits and letters after `T.` are a mangled name for that instantiation. It is an internal name that is not
-stable across releases, so do not match on the suffix; the part to read is `could not infer type`.
+The first line names the type the compiler could not infer, `T`. The next two lines are the follow-on error at the
+use of `e`, which has no type. Put the annotation on the declaration to fix it.
 
 `let e: seq[int] = @[]` builds. The length of the empty sequence is `0` and its `high` is `-1`
-(`lib/std/system/seqimpl.nim:354-358`); unlike an array, an empty sequence is a normal value you can grow.
+(`lib/std/system/seqimpl.nim:372`); unlike an array, an empty sequence is a normal value you can grow:
+
+```
+import std/syncio
+let e: seq[int] = @[]
+echo e.len
+echo e.high
+```
+
+```
+0
+-1
+```
 
 A sequence copies like every other value: assignment copies the elements, and a routine that takes the
 sequence by value cannot change the caller's sequence at all. Growing the copy leaves the original alone:
 
 ```
+import std/syncio
 var a = @[1, 2]
 var b = a
 b.add 3
@@ -296,19 +359,21 @@ Across a call the rule is stricter than "the copy is independent": a sequence pa
 wants a `var`, so growing the parameter itself is rejected.
 
 ```
+import std/syncio
 proc grow(xs: seq[int]): int =
   xs.add 3
   result = xs.len
 ```
 
 ```
-Error: cannot pass xs to var/out T parameter
+b8.nim(3, 3) Error: cannot pass xs to var/out T parameter
 ```
 
 Copy it into a local `var` first. Then the routine returns the longer length and the caller's sequence is
 unchanged:
 
 ```
+import std/syncio
 proc grow(xs: seq[int]): int =
   var copy = xs
   copy.add 3
@@ -328,17 +393,18 @@ This is the same `var`-parameter rule Chapter 8 states, seen from the container 
 must be a place, and a by-value parameter is not one.
 
 Indexing a sequence is checked differently from an array. The `[]` for `seq` carries a `requires` clause,
-`i < s.len and i >= 0` (`lib/std/system/seqimpl.nim:239`), and a bad index trips that as an assertion rather
+`i < s.len and i >= 0` (`lib/std/system/seqimpl.nim:245`), and a bad index trips that as an assertion rather
 than printing an "index out of bounds" line:
 
 ```
+import std/syncio
 var xs = @[1, 2, 3, 4]
 var i = 9
 echo xs[i]
 ```
 
 ```
-/.../lib/std/system/seqimpl.nim(239, 41): i < s.len [AssertionDefect]
+~/.local/opt/nimony/6.0.0/lib/std/system/seqimpl.nim(245, 41): i < s.len [AssertionDefect]
 ```
 
 Exit code 1. The two containers reject the same mistake in two different ways; neither returns a value.
@@ -346,6 +412,7 @@ Exit code 1. The two containers reject the same mistake in two different ways; n
 `@` also converts an array into a sequence, and the conversion copies:
 
 ```
+import std/syncio
 let fixed = [7, 8]
 var grown = @fixed
 grown.add 9
@@ -361,9 +428,10 @@ echo fixed.len
 ## Slicing: a copy for a seq, a view for an array
 
 A slice is written with `..` or `..<` inside the brackets. For a sequence the result is a fresh sequence with
-copies of the elements (`lib/std/system.nim:658-668`), so growing it does not touch the source:
+copies of the elements (`lib/std/system.nim:715-719`), so growing it does not touch the source:
 
 ```
+import std/syncio
 var xs = @[1, 2, 3, 4]
 var mid = xs[1..2]
 mid.add 99
@@ -378,9 +446,11 @@ echo xs.len
 
 The bounds are clamped rather than checked: `xs[2..10]` keeps whatever the source has from index 2, and a
 lower bound above the upper one yields an empty sequence, not an error. The implementation clamps with
-`max(x.a, 0)` and `min(x.b, s.len - 1)` and computes the length only when `b >= a`.
+`max(x.a, 0)` and `min(x.b, s.len - 1)`, and it sets the length to `(b - a) + 1` only when `b >= a`
+(`lib/std/system.nim:715-719`):
 
 ```
+import std/syncio
 let xs = @[1, 2, 3, 4]
 echo xs[2..10].len
 echo xs[5..1].len
@@ -396,42 +466,65 @@ echo xs[0..<2].len
 ```
 
 `^1` is the last index, so `xs[1..^1]` drops the first element; `..<` excludes its upper bound
-(`lib/std/system.nim:610-616`, `:626`, `:672-673`).
+(`lib/std/system.nim:641`, `:653`, `:669-673`).
 
 An array has no slice operator. `a[1..2]` fails, because the slice overloads are declared for `string` and
-`seq` only (`lib/std/system.nim:649`, `:658`, `:672`) and an array has no candidate:
+`seq` only (`lib/std/system.nim:706`, `:715`, `:730`) and an array has no candidate:
 
 ```
+import std/syncio
 let a = [1, 2, 3, 4]
 let sl = a[1..2]
 ```
 
 ```
-Type mismatch at [position]
+d3.nim(3, 10) Error: Type mismatch at [position]
 a[1 .. 2]
-[1] array[0..3, int64] does not match constraint T (declared in .../lib/std/system.nim(24, 1))
-[2] expected: int64 but got: HSlice[int64,int64] (declared in .../lib/std/system.nim(25, 1))
-...
-[2] expected: BackwardsIndex but got: HSlice[int64,int64] (declared in .../lib/std/system.nim(632, 1))
+[1] array[0..3, int64] does not match constraint T (declared in .../lib/std/system.nim(26, 1))
+[2] expected: int64 but got: HSlice[int64,int64] (declared in .../lib/std/system.nim(27, 1))
+[2] HSlice[int64,int64] does not match constraint J (declared in .../lib/std/system.nim(28, 1))
+... 18 more candidate lines
+[2] expected: int64 but got: HSlice[int64,int64] (declared in .../lib/std/system/openarrays.nim(20, 1))
+[2] expected: BackwardsIndex but got: HSlice[int64,int64] (declared in .../lib/std/system.nim(676, 1))
 ```
 
-That listing is 21 candidate lines, every `[]` and slice overload the compiler could try; the `...` stands for the
-18 in the middle, so the block prints three and the compiler prints all 21. The `seq` slice this
-call actually needed is in the middle of it (`lib/std/system.nim:658`); the last two lines are the compiler
-trying the `^` form, `BackwardsIndex`, which the argument is not. The point is the first line — the array's own
-`[]` takes an integer index, and no overload takes an array plus a range.
+That listing has 23 candidate lines, every `[]` and slice overload the compiler could try. The block prints the
+first three and the last two; the `...` stands for the 18 in the middle. The `seq` slice that this call would need
+is in the middle (`lib/std/system.nim:715`). The last line is the compiler trying the `^` form, `BackwardsIndex`,
+which the argument is not. The point is the first line: the array's own `[]` takes an integer index, and no
+overload takes an array plus a range.
 
 Expect follow-on noise: the failed binding leaves `sl` with no type, so `sl.len` and `sl[0]` each produce their
-own error with their own candidate lists. That is where 59 lines comes from if you count them all — three
-listings, not one.
+own error with their own candidate lists. The three statements together print 50 lines (the probe is `probes/ch10/slice-followon`
+in the review sheet), so read the first error and ignore the rest.
 
-The array route is `toOpenArray`, a converter that builds an `openArray` (`lib/std/system/openarrays.nim:25`).
-That is not a copy; it is a view over the array's storage, declared `{.view.}` at
-`lib/std/system/openarrays.nim:6-9`:
+The array route is `toOpenArray`, a view over the array's storage rather than a copy
+(`lib/std/system/openarrays.nim:157`, `:161`). The view is read-only. A write through it is rejected, even when the
+array is `var`:
 
 ```
+import std/syncio
 var letters = [10, 20, 30, 40]
 let view = letters.toOpenArray(1, 2)
+view[0] = 99
+echo view.len
+echo letters[1]
+```
+
+```
+d5.nim(4, 1) Error: Type mismatch at [position]
+view[0] = 99
+[1] openArray[int64] does not match constraint T (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(34, 1))
+[1] expected: array[I, T] but got: openArray[int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(36, 1))
+... 16 more candidate lines
+```
+
+A writable view is `toMutOpenArray` (`lib/std/system/openarrays.nim:183`), and it needs a `var` array. The sample uses it:
+
+```
+import std/syncio
+var letters = [10, 20, 30, 40]
+let view = letters.toMutOpenArray(1, 2)
 view[0] = 99
 echo view.len
 echo letters[1]
@@ -442,18 +535,44 @@ echo letters[1]
 99
 ```
 
-Writing through the view changed the array. The `let` binds the view, not the storage: the view is a pointer
-plus a length (`lib/std/system/openarrays.nim:6-9`), and its `[]` returns `var T`
-(`lib/std/system/openarrays.nim:10`). Read-only checking agrees, by a dedicated rule: a `let` is readonly
-unless its type is a view, where the compiler re-checks what the view was built from
-(`src/nimony/derefs.nim:399-407`, comment at `:406`). So this works over `var` storage and is rejected over a
-`let` array. This is the one place in the chapter where a `let` name still leads to a write, and it is the point
-of a view.
-
-The same type is what a routine uses to accept either container without a conversion
-(`doc/language.md:412-425`):
+Writing through the view changed the array. The `let` binds the view, not the storage: the view is a pointer plus
+a length (`lib/std/system/openarrays.nim:6`, `:10`, both `{.view.}`), and its `[]` returns `lent T` for an
+`openArray` (`lib/std/system/openarrays.nim:17`) and `var T` for a `MutOpenArray` (`:20`). A `let` array cannot
+give a writable view:
 
 ```
+import std/syncio
+let letters = [10, 20, 30, 40]
+let view = letters.toMutOpenArray(1, 2)
+view[0] = 99
+```
+
+```
+d10.nim(3, 12) Error: cannot pass letters to var/out T parameter
+```
+
+Reading through a `let` view is fine. `toOpenArray` over a `let` array builds, and `view[0]` prints `20`:
+
+```
+import std/syncio
+let letters = [10, 20, 30, 40]
+let view = letters.toOpenArray(1, 2)
+echo view[0]
+```
+
+```
+20
+```
+
+Read-only checking for views is in `borrowsFromReadonly` (`src/nimony/derefs.nim:490-520`); the view case at
+`:513` checks the local the view was built from. Writes through a view therefore need a `var` array and
+`toMutOpenArray`. The sample ends with that combination.
+
+The same type is what a routine uses to accept either container without a conversion
+(`doc/language.md:449`):
+
+```
+import std/syncio
 func total(v: openArray[int]): int =
   result = 0
   for x in v:
@@ -475,6 +594,7 @@ echo total([6, 7, 8])
 A `var openArray` parameter writes back to the caller, whether the caller passed an array or a sequence:
 
 ```
+import std/syncio
 proc bump(v: var openArray[int]) =
   v[0] = v[0] + 100
 
@@ -487,12 +607,12 @@ echo a[0]
 101
 ```
 
-Without the `var`, the write is rejected: `v[0] = 0` becomes a call to `[]=`, whose first parameter is
-`var openArray[T]` (`lib/std/system/openarrays.nim:13`), and the error is `cannot pass v to var/out T
-parameter`. Pass the view as `var` when the routine is meant to change it.
+Without the `var`, the write is rejected. `v[0] = 0` on a plain `openArray` parameter fails at the assignment with
+`Type mismatch at [position]`, not with a `var` error (probe `openarray-noframe`, exit 1). Declare the parameter `var openArray[int]`
+when the routine is meant to change it.
 
 One rule from Chapter 9 applies here, and this chapter does not restate it: the built-in `[]` for an array
-and for a sequence returns `var T` (`lib/std/system.nim:25`, `lib/std/system/seqimpl.nim:239`), which is why
+and for a sequence returns `var T` (`lib/std/system.nim:27`, `lib/std/system/seqimpl.nim:245`), which is why
 these two containers are writable without declaring a `[]=`. A container you write yourself follows the rule
 in Chapter 9, not a copy of it here.
 
@@ -500,9 +620,10 @@ in Chapter 9, not a copy of it here.
 
 A tuple is an ordered product: a fixed sequence of fields, each with its own type. Two tuple types are the
 same type when they specify the same fields in the same order, and the guide adds that the names have to match
-too (`doc/language.md:482-487`). Construct one with parentheses, in field order (`doc/language.md:478-482`):
+too (`doc/language.md:547-550`). Construct one with parentheses, in field order (`doc/language.md:541-550`):
 
 ```
+import std/syncio
 type Person = tuple[name: string, age: int]
 var p: Person = (name: "Ada", age: 36)
 var q: Person = ("Bob", 20)
@@ -526,7 +647,14 @@ mismatch that prints both tuples, `got: tuple[int64, string] but wanted: tuple[n
 What does not work is object-constructor syntax. `Person(name: "Ada", age: 36)` is refused:
 
 ```
-Error: expected type symbol for object constructor
+import std/syncio
+type Person = tuple[name: string, age: int]
+var p = Person(name: "Ada", age: 36)
+echo p.name
+```
+
+```
+e6.nim(3, 15) Error: expected type symbol for object constructor
 ```
 
 A tuple gets the parentheses form; the named-field call syntax belongs to `object`, which Chapter 11 covers.
@@ -535,18 +663,21 @@ Names live in the type, not in the literal. A tuple written without an expected 
 only, so asking for a name fails:
 
 ```
+import std/syncio
 let q = ("Bob", 20)
 echo q.name
 ```
 
 ```
-Error: undeclared field: 'name' for type tuple[string, int64]
+e7.nim(3, 1) Trace: instantiation from here
+e7.nim(3, 7) Error: undeclared field: 'name' for type tuple[string, int64]
 ```
 
 The reverse also holds at this pin, and the guide disagrees with it. Two tuple types with the same field types
 in the same order but different field names are assignable:
 
 ```
+import std/syncio
 type P = tuple[name: string, age: int]
 type Q = tuple[label: string, years: int]
 var p: P = ("Ada", 36)
@@ -558,28 +689,45 @@ echo q.label, q.years
 Ada36
 ```
 
-`doc/language.md:485` says the names also have to be the same; the pin compares field types and order only,
-which the source states outright — "only the type of the field is important" (`src/nimony/sigmatch.nim:2435`).
-That is intended by construction, not a defect, so the book teaches the pin and records `doc/language.md:485` as
+`doc/language.md:547-550` says the names also have to be the same; the pin compares field types and order only,
+which the source states outright — "only the type of the field is important" (`src/nimony/sigmatch.nim:2748`).
+That is intended by construction, not a defect, so the book teaches the pin and records `doc/language.md:547-550` as
 a documentation gap in `ERRATA.md`. Do not use it as a rename — nothing promises the two names stay
 interchangeable — and do not assume the compiler will reject it either.
 
 Types still have to agree. Changing one field's type fails, and the message shows both sides:
 
 ```
+import std/syncio
+type P = tuple[name: string, age: int]
 type R = tuple[label: string, years: string]
+var p: P = ("Ada", 36)
 var r: R = p
 ```
 
 ```
-Error: type mismatch: got: tuple[name: string, age: int64] but wanted: tuple[label: string, years: string]
+e9.nim(5, 12) Error: type mismatch: got: tuple[name: string, age: int64] but wanted: tuple[label: string, years: string]
 ```
 
-A tuple copies field by field on assignment (`doc/language.md:564`). A routine that takes one by value cannot
-write it: a field write on the parameter is rejected by the read-only `[]=` template
-(`lib/std/system.nim:24`, `:32-33`).
+A tuple copies field by field on assignment (`doc/language.md:629`). A routine that takes one by value cannot
+write it. The write goes through the tuple `[]=` template (`lib/std/system.nim:34-35`), and a by-value parameter
+is not a place, so the compiler rejects it:
 
 ```
+import std/syncio
+type Person = tuple[name: string, age: int]
+proc setAge(p: Person) =
+  p.age = 37
+```
+
+```
+e12.nim(4, 4) Error: cannot mutate expression p[1]
+```
+
+A copy is independent. Changing the copy leaves the original alone:
+
+```
+import std/syncio
 type Person = tuple[name: string, age: int]
 var person: Person = ("Ada", 36)
 var other = person
@@ -594,22 +742,25 @@ echo other.age
 ```
 
 A `let` tuple is not writable, and the message names the field by position rather than by name, because field
-access lowers to `[]` (`lib/std/system.nim:24`) and the write goes through the `[]=` template:
+access lowers to `[]` (`lib/std/system.nim:26`) and the write goes through the `[]=` template:
 
 ```
+import std/syncio
+type Person = tuple[name: string, age: int]
 let p: Person = ("Ada", 36)
 p.age = 37
 ```
 
 ```
-Error: cannot mutate expression p[1]
+e11.nim(4, 2) Error: cannot mutate expression p[1]
 ```
 
 Unpacking is the reason a tuple is often the return type for several values. It works in `var`, `let` and
-`const` statements (`doc/language.md:1669-1671`), `_` skips a field (`:1672-1678`), and the pattern nests
-(`:1702-1708`):
+`const` statements (`doc/language.md:1786`), `_` skips a field (`:1787-1795`), and the pattern nests
+(`:1817-1823`):
 
 ```
+import std/syncio
 proc pair(): (int, int) = (4, 2)
 let (a, b) = pair()
 echo a
@@ -633,13 +784,13 @@ echo o
 3
 ```
 
-When the value is a tuple literal, each name is assigned directly with no temporary (`doc/language.md:1689-1699`);
-when it is a call, the tuple is built once and read by position (`doc/language.md:1680-1688`), which matters
+When the value is a tuple literal, each name is assigned directly with no temporary (`doc/language.md:1804-1811`);
+when it is a call, the tuple is built once and read by position (`doc/language.md:1795-1802`), which matters
 if the call has effects.
 
 Two small shapes complete the type. A one-field tuple is written with a trailing comma, `(1,)`, and the comma
-is allowed in any tuple construction (`doc/language.md:499-510`); the type can also be written in the
-`type` section with indentation instead of a field list (`:515-523`).
+is allowed in any tuple construction (`doc/language.md:564-575`); the type can also be written in the
+`type` section with indentation instead of a field list (`:580-588`).
 
 ## Choosing
 
@@ -654,10 +805,11 @@ is allowed in any tuple construction (`doc/language.md:499-510`); the type can a
 ## Samples
 
 `samples/10-arrays-sequences-tuples/collections.nim` — the three shapes, slicing both ways, and unpacking, at
-the pinned commit:
+the pinned commit. Run it through both backends; the output is the same under each:
 
 ```
 $ nimony c -r samples/10-arrays-sequences-tuples/collections.nim
+$ nimony n -r samples/10-arrays-sequences-tuples/collections.nim
 2
 3
 5
@@ -720,13 +872,13 @@ for the named field, positional access and the copy, then the three unpackings.
 6. Index a three-element array with a variable holding `5`. Expected: `index out of bounds: 5 notin 0..2`,
    exit code 1.
 7. Write `var xs = @[1, 2, 3]; xs.add 4; echo xs.pop`. Expected: `4`, and `xs.len` is `3` afterwards.
-8. Write `let e = @[]`. Expected: `could not infer type`. Add `: seq[int]`. Expected: it builds and `high` is
+8. Write `let e = @[]`. Expected: `could not infer type for T`. Add `: seq[int]`. Expected: it builds and `high` is
    `-1`.
 9. Write `var a = @[1, 2]; var b = a; b.add 3`. Expected: `a.len` is `2`, `b.len` is `3`.
 10. Slice `@[1, 2, 3, 4]` with `[2..10]`, `[5..1]` and `[1..^1]`. Expected lengths `2`, `0`, `3`.
-11. Slice `[1, 2, 3, 4]` with `[1..2]`. Expected: a 21-line candidate list; the `seq` slice it needed is in
-    the middle of it. Replace it with `toOpenArray(1, 2)` and write `view[0] = 99`. Expected:
-    the array's element 1 becomes `99`.
+11. Slice `[1, 2, 3, 4]` with `[1..2]`. Expected: a 23-candidate list; the `seq` slice it needed is in the
+    middle of it. Declare `var a = [10, 20, 30, 40]`, replace the slice with `toMutOpenArray(1, 2)` and write
+    `view[0] = 99`. Expected: `2` and `99`.
 12. Write `func total(v: openArray[int])` and call it with an array, a sequence and a literal. Expected: the
     same values the sample prints, from all three.
 13. Declare `type P = tuple[name: string, age: int]` and two values `("Ada", 36)` and `(name: "Bob", age: 20)`.
@@ -735,7 +887,3 @@ for the named field, positional access and the copy, then the three unpackings.
     constructor`.
 15. Unpack `(1, (2, 3))` as `let (m, (n, o)) = ...` and print the three. Expected: `1`, `2`, `3`. Replace `n`
     with `_`. Expected: it still builds.
-
-## Chapter checklist
-
-draft 2026-11-12 · tech_review Momo 2026-11-12 · editorial_pass 2026-11-12 · frozen 2026-11-12

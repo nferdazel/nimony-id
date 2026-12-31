@@ -1,137 +1,138 @@
 ---
 chapter: 2
 title: The Pinned Toolchain
-job: Build the pinned commit from source with the official Nim 2.4.0 tarball, compile and run a first program with `nimony c`, and recognize why Homebrew Nim and `nimony n` are both dead ends here.
-nimony_version: 0.6.3
-nimony_commit: 4ba90a781b0b22d0821efaa153c129c37cef6143
-toolchain: ~/.local/opt/nimony/4ba90a7
-host_compiler: ~/.local/opt/nim-2.4.0
-status: frozen
-tech_review: Momo 2026-11-12
-editorial_pass: 2026-11-12
+job: Install the pinned release from its official archive, check the archive against the checksum in `tools/nimony-6.0.0.sha256`, compile and run a first program with `nimony c` and with `nimony n`, and say which backend each later sample uses.
+nimony_version: 6.0.0
+nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
+toolchain: ~/.local/opt/nimony/6.0.0
+status: drafting
+tech_review:
+editorial_pass:
 samples: ["samples/02-pinned-toolchain/hello.nim"]
 glossary_added: ["pinned toolchain"]
 ---
 
 # Toolchain yang Disematkan
 
-## Untuk apa bab ini
-
 Nimony sedang aktif dikembangkan, dan bahasa yang berubah tiap minggu akan diam-diam membatalkan buku mana pun
-yang menyebut "Nimony" tanpa menyebut yang mana. Jadi buku ini menamai satu commit — `4ba90a781b0b`, yang
-dilaporkan compiler sebagai `0.6.3` — dan setiap pernyataan di dalamnya benar untuk commit itu atau ditandai
-sebagai niat desain.
+yang menyebut "Nimony" tanpa menyebut yang mana. Jadi buku ini menamai satu rilis dan satu commit — `6.0.0`,
+commit `a02d1c5c4f8c`, dilaporkan compiler sebagai `6.0.0` — dan setiap pernyataan di dalamnya benar untuk rilis
+itu, atau ditandai sebagai niat desain atau belum diverifikasi.
 
-Bab ini memberimu compiler persis itu, dari source, lalu membuat satu program berjalan lewat compiler
-tersebut. Ada juga satu halaman untuk dua jalan pintas yang terlihat masuk akal dan tidak bekerja: memasang Nim
-dari package manager sistem, dan meminta backend native dari Nimony. Keduanya menghasilkan toolchain yang
-kelihatan terpasang dan tidak mengompilasi apa pun.
+Bab ini memberimu compiler persis itu dari arsip resmi, lalu membuat satu program berjalan lewat kedua backend.
+Bab ini juga menjelaskan satu jalan pintas yang terlihat masuk akal tetapi merusak build: mengompilasi Nimony dari
+source dengan Nim dari package manager.
 
-Lakukan bab ini sekali. Bab-bab berikutnya mengasumsikan path-nya sudah ada dan verifier mencetak
-`SUMMARY n/n passed`.
+Lakukan bab ini sekali. Bab-bab berikutnya mengasumsikan path-nya sudah ada dan verifier melaporkan tidak ada
+sample yang gagal.
 
-## Pin adalah commit, bukan rilis
+## Pin adalah rilis dan commit
 
-Tidak ada unduhan untuk ini. Repositori punya tag tapi tidak punya binary rilis, dan tag terbaru tertinggal
-dari master: di pin, `master` melaporkan `0.6.3` sementara tag terbaru adalah `v0.6.2` (catatan toolchain
-Engineering, 2026-11-12). Pakai tag di sini dan kamu sudah menggambarkan compiler yang tidak dipakai siapa pun
-untuk membangun.
+Arsip resmi untuk 6.0.0 ada di halaman rilis `nim-lang/nimony-website`. Rilisnya bernama
+`nightly-6.0.0-a02d1c5c4`, dan daftar rilis menandainya sebagai yang terbaru. Repositori `nim-lang/nimony` punya
+tag tetapi tidak punya rilis GitHub. Tag terbarunya adalah `v6.0.0`, tag beranotasi pada commit `a02d1c5c4f8c`.
 
-Dua angka mengidentifikasi pin, dan keduanya sebaiknya kamu periksa setelah build:
+Lima nilai mengidentifikasi pin, dan kamu sebaiknya memeriksanya setelah memasang:
 
 | Apa | Nilai |
 |---|---|
-| commit | `4ba90a781b0b22d0821efaa153c129c37cef6143` |
-| versi yang dilaporkan | `0.6.3 [macosx; arm64]` |
-| host compiler | Nim 2.4.0 resmi, `nim-2.4.0-macosx_arm64.tar.xz` |
-| sha256 tarball | `93a1e638289077b972b684e6e71cb11b2029602ccac4f8fd8dfa70f193fac7df` |
-| diverifikasi di | macOS arm64 saja |
+| rilis | `nightly-6.0.0-a02d1c5c4` di `nim-lang/nimony-website` |
+| commit | `a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff` (tag `v6.0.0`) |
+| versi yang dilaporkan | `6.0.0 [macosx; arm64]` |
+| arsip | `nimony-6.0.0-a02d1c5c4-macos_arm64.tar.xz` |
+| sha256 arsip | `08e64da75fade440039fde60fe0bb4b3046e095478db871d307567ea5fed093f` |
 
-String versi adalah yang lebih lemah dari keduanya. Ia berasal dari source tree, jadi branch di dekat pin bisa
-melaporkan `0.6.3` sambil berperilaku lain. Perlakukan commit sebagai identitas dan versi sebagai pemeriksaan
-kewajaran.
+Arsip dipublikasikan untuk macOS arm64, dan itulah satu-satunya build macOS yang diperiksa buku ini.
 
-## Build
+String versi adalah yang lebih lemah dari keduanya. Ia berasal dari source tree, jadi build tetangga bisa
+melaporkan `6.0.0` sambil berperilaku berbeda. Arsip memberimu pengecekan yang lebih kuat: `NIGHTLY.txt`-nya
+menyebut commit pada baris `nimony-commit:`. Anggap baris itu sebagai identitas, dan versi sebagai pemeriksaan
+kewarasan.
 
-Kamu butuh Nim host untuk membangun build tool Nimony, `hastur`. Pakai tarball resmi, bukan salinan dari
-package manager:
+## Pasang arsipnya
 
-```
-curl -LO https://nim-lang.org/download/nim-2.4.0-macosx_arm64.tar.xz
-shasum -a 256 nim-2.4.0-macosx_arm64.tar.xz
-# harap 93a1e638289077b972b684e6e71cb11b2029602ccac4f8fd8dfa70f193fac7df
-tar xf nim-2.4.0-macosx_arm64.tar.xz
-```
-
-Lalu compiler-nya sendiri:
+Unduh arsip ke folder baru yang kosong, lalu periksa checksum-nya:
 
 ```
-git clone https://github.com/nim-lang/nimony.git
-cd nimony
-git checkout 4ba90a781b0b22d0821efaa153c129c37cef6143
-export PATH=/path/to/nim-2.4.0/bin:$PATH
-nim c -r src/hastur/hastur build all
+mkdir -p ~/Downloads/nimony-6.0.0 && cd ~/Downloads/nimony-6.0.0
+curl -LO https://github.com/nim-lang/nimony-website/releases/download/nightly-6.0.0-a02d1c5c4/nimony-6.0.0-a02d1c5c4-macos_arm64.tar.xz
+shasum -a 256 nimony-6.0.0-a02d1c5c4-macos_arm64.tar.xz
+# expect 08e64da75fade440039fde60fe0bb4b3046e095478db871d307567ea5fed093f
 ```
 
-`build all` memakan waktu 1m02s di mesin macOS arm64 tempat buku ini dipaku. Exit `0` mengisi `bin/` dengan
-pipeline: `nifler`, `nimsem`, `lengc`, `nifmake`, `niflink`, `nimony`, `hastur` dan sisanya. Nama-nama itu
-kembali ke model mental Bab 1 — NIF masuk, NIF keluar, tahap demi tahap — dan sekarang kamu punya satu
-salinan tiap tahap di disk.
+Berkas `tools/nimony-6.0.0.sha256` di repositori memuat nilai yang sama. Jika hash-nya berbeda, berhenti dan unduh
+ulang.
 
-Pasang di tempat yang tetap. Build di bawah direktori temp sistem memang jalan dan itu sebuah kesalahan: macOS
-menghapus folder temp menurut jadwalnya sendiri, dan toolchain yang hilang di tengah bab membawa serta
-verifikasimu. Taruh di path tetap seperti `~/.local/opt/nimony/4ba90a7`, dinamai menurut commit.
+Arsip itu membuka menjadi satu direktori `nimony/`. Buka ke folder baru, lalu pindahkan direktori itu ke path
+pemasangan yang tetap. Path tujuan belum boleh ada:
+
+```
+mkdir unpacked && tar -xJf nimony-6.0.0-a02d1c5c4-macos_arm64.tar.xz -C unpacked
+mkdir -p ~/.local/opt/nimony && mv unpacked/nimony ~/.local/opt/nimony/6.0.0
+```
+
+Pasang di tempat yang stabil. Toolchain di bawah direktori temp sistem tetap bekerja sampai macOS membersihkan
+folder itu menurut jadwalnya sendiri, dan setelah itu verifikasimu ikut hilang. Path tetapnya adalah
+`~/.local/opt/nimony/6.0.0`, dinamai sesuai rilis. Tambahkan direktori `bin`-nya ke `PATH`; contoh di buku ini
+memanggil `nimony` dengan nama itu.
 
 Periksa:
 
 ```
 $ nimony --version
-0.6.3 [macosx; arm64]
+6.0.0 [macosx; arm64]
+$ grep '^nimony-commit:' ~/.local/opt/nimony/6.0.0/NIGHTLY.txt
+nimony-commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 ```
 
-## Jebakan: jangan build dengan Nim dari package manager
+## Build dari source (belum diverifikasi ulang di pin ini)
 
-Homebrew `nim 2.4.0` mengompilasi binary Nimony sendiri lalu gagal di `nifler`:
+Arsip adalah jalur yang dipakai buku ini. Repositori source menjelaskan jalur lain. `doc/install.md:3` menyatakan
+Nimony "must be built from source" dan meminta Nim 2.0 atau yang lebih baru, dan README membangun dengan `hastur`
+(`README.md:23-28`). Edisi ini tidak menjalankan build source, jadi langkah-langkah di bawah adalah langkah yang
+terdokumentasi. Langkah itu belum diverifikasi di 6.0.0:
+
+```
+git clone https://github.com/nim-lang/nimony.git
+cd nimony
+git checkout v6.0.0
+nim c -r src/hastur/hastur build all
+```
+
+Jalur arsip tidak membutuhkan Nim di host dan tidak membutuhkan build. Hanya jalur source yang membutuhkannya.
+
+## Jebakan: Nim dari package manager dalam build source
+
+Pada pin sebelumnya, `4ba90a7`, `nim 2.4.0` dari Homebrew mengompilasi build tool Nimony lalu gagal di `nifler`:
 
 ```
 compiler/ast2nif.nim(19, 42) Error: cannot open file: ../dist/checksums/src/checksums/sha1
 FAILURE nim c ... -o:bin/nifler src/nifler/nifler.nim
 ```
 
-Sebabnya pengemasan, bukan ketidakcocokan versi. `nifler` mengimpor `ast2nif.nim` dari host compiler, dan
-modul itu butuh pohon `dist/checksums` di sebelahnya. Formula Homebrew tidak menyertakannya; tarball resmi
-menyertakannya, bersama `dist/nimony` yang di-vendor.
+Pada pin itu penyebabnya adalah packaging, bukan ketidakcocokan versi. `nifler` mengimpor `ast2nif.nim` dari
+compiler host, dan modul itu membutuhkan pohon `dist/checksums` yang bersebelahan. Tarball Nim resmi menyertakan
+pohon itu, sedangkan formula Homebrew tidak. Kegagalan ini belum dijalankan ulang di 6.0.0, jadi anggap penyebabnya
+yang lama, bukan diagnosis yang berlaku sekarang.
 
-Kenapa ini lebih penting dari kelihatannya: `build all` berhenti di tool pertama yang gagal, dan parser
-cadangan `nifler2` dibangun paling akhir, jadi build yang mati di `nifler` tidak punya parser sama sekali.
-Build-nya terlihat hampir lengkap — kamu punya executable `nimony` dan ia menjawab `--version` — dan setiap
-compile tetap mati di front end. Kalau kamu melihat `FAILURE: nifler --portablePaths --deps parse hello.nim`,
-inilah masalahnya, dan obatnya tarball, bukan flag.
+Mengapa ini penting: `build all` berhenti di tool pertama yang gagal (`src/hastur/builders.nim:259-262`), dan parser
+`nifler2` dibangun setelah tool host, paling akhir (`src/hastur/builders.nim:263`). Build yang mati lebih awal tidak
+punya parser yang bekerja. Perbaikannya pada pin lama adalah tarball resmi, bukan sebuah flag.
 
-## `nimony n` tidak tersedia di pin ini
+## `nimony n` berfungsi di pin ini
 
-Nimony didokumentasikan dengan dua backend, dan mudah menganggap yang native adalah yang menarik. Di commit ini
-backend itu tidak ada. Build-nya mengatakan begitu, sambil lewat, dan itu layak dibaca alih-alih dilewati:
-
-```
-[build] ../nativenif not found — skipping arkham + nifasm; `nimony n` and a native boot need it (clone nim-lang/nativenif next to this repo)
-```
-
-Backend yang dirujuk nama-nama itu tinggal di repositori lain. Tanpanya tidak ada backend native untuk dipanggil,
-dan menjalankan `nimony n` memberimu ini, bukan diagnostik compiler:
+Nimony didokumentasikan dengan dua backend, dan backend native adalah yang dikira orang tidak ada. Di 6.0.0 pada
+macOS arm64, backend itu ada. Arsip menyertakan `arkham` dan `nifasm` di `bin/`, dan backend native mengompilasi
+serta menjalankan program hello di bawah ini:
 
 ```
-/bin/sh: arkham: command not found
-nifmake: command failed (exit code 127): arkham --os:MacOSX --cpu:arm64 -o:…asm.nif …c.nif
-FAILURE: …/bin/nifmake --rerun -j run --progress:50:100 nimcache/….final.build.nif
+$ nimony n -r hello.nim
+hello, world
 ```
 
-`arkham` adalah generator kode native, dan ia dikirim di repositori terpisah `nim-lang/nativenif`. Backend C
-tidak pernah terlibat, jadi tidak ada yang perlu kamu perbaiki di sisimu.
-
-Jadi: setiap sample di buku ini lewat `nimony c`, backend C, yang butuh `nifler` dan compiler C dan tidak butuh
-apa pun lagi. `nimony n` muncul di buku ini nol kali sebagai instruksi. Ketika backend native kapal dan pin
-bergerak, itu pin baru dan entri errata, bukan catatan kaki yang menjanjikan nanti.
+Buku ini menjalankan setiap sample lewat kedua backend. Satu-satunya pengecualian adalah
+`samples/04-numbers-types-conversion/numbers.nim` di bawah `nimony n`, yang gagal dengan assertion arkham. Bab 4
+menjelaskan kasus itu.
 
 ## Program pertamamu
 
@@ -144,59 +145,63 @@ echo "hello, world"
 ```
 $ nimony c -r hello.nim
 hello, world
+$ nimony n -r hello.nim
+hello, world
 ```
 
-Itulah seluruh loop yang dipakai sisa buku ini: `c` mengompilasi, `-r` menjalankan hasilnya. Dua detail layak
-diketahui sekarang, karena keduanya menjelaskan kejutan-kejutan berikutnya. `std/syncio` diimpor secara
-eksplisit — Nimony tidak menaruh `echo` di scope secara gratis. Dan `echo` menulis satu baris; Bab 4 sampai
-ke pertanyaan apa itu `string` di pin ini, yang bukan seperti yang diasumsikan kode Nim 2.
+Itulah seluruh alur yang dijalankan sisa buku: `c` mengompilasi, `-r` menjalankan hasilnya, dan perintah kedua
+memberi jawaban yang sama lewat backend native. Dua detail patut diketahui sekarang, karena keduanya menjelaskan
+kejutan di bab-bab berikutnya. `std/syncio` diimpor secara eksplisit, karena Nimony tidak memasukkan `echo` ke dalam
+scope secara gratis. Dan `echo` menulis satu baris; Bab 4 membahas apa itu `string` pada pin ini, yang tidak seperti
+yang diasumsikan kode Nim 2.
 
 ## Verifikasi seluruh buku, bukan hanya bab-mu
 
-Buku ini menyimpan sample di `samples/NN-slug/` dan membuktikannya dengan satu skrip, supaya klaim di Bab
-14 tidak bergantung pada bab mana yang kebetulan kamu baca:
+Buku menyimpan sample-nya di `samples/NN-slug/` dan membuktikannya dengan satu skrip, sehingga klaim di Bab 14 tidak
+bergantung pada bab mana yang kebetulan kamu baca:
 
 ```
 $ ./tools/verify-samples.sh
-toolchain ~/.local/opt/nimony/4ba90a7/bin/nimony 0.6.3 pin 4ba90a7
-PASS samples/02-pinned-toolchain/hello.nim exit=0
-...
-SUMMARY 23/23 passed, 0 failed
 ```
 
-Path disingkat jadi `~`, dan baris per sample tidak semuanya ditampilkan. Ringkasannya menghitung semua sample
-di buku, jadi angkamu dan angka yang tercetak di bagian Samples sebuah bab akan beda; yang harus sama adalah
-`0 failed`.
+Skrip itu lebih dulu memeriksa toolchain. Ia membutuhkan binary di `~/.local/opt/nimony/6.0.0/bin/nimony`, versi
+`6.0.0`, dan baris `nimony-commit:` di `NIGHTLY.txt` yang cocok dengan pin. Lalu ia mengompilasi dan menjalankan
+setiap sample lewat `nimony c -r`, dan menjalankan setiap sample kecuali yang dikecualikan lewat `nimony n -r`. Ia
+mencetak satu baris untuk setiap run:
 
-Skrip memeriksa commit sebelum mengompilasi apa pun, mengompilasi dan menjalankan setiap sample lewat
-`nimony c -r`, mencetak satu baris per berkas, dan keluar non-nol kalau ada sample yang gagal — `0` semua lulus,
-`1` ada sample gagal, `2` toolchain tidak ada atau bukan pin. Jalankan setelah setiap perubahan pada
-pemasanganmu; ringkasan hijau adalah satu-satunya bukti yang diterima buku ini bahwa sebuah sample bekerja.
+```
+PASS c samples/02-pinned-toolchain/hello.nim exit=0
+PASS n samples/02-pinned-toolchain/hello.nim exit=0
+```
 
-Satu batas yang jujur: verifier membuktikan compile, run, dan exit code. Ia tidak membandingkan stdout. Di
-tempat sebuah bab mengajarkan output yang bisa diamati, babnya menyebutkan output yang diharapkan dan
-pemeriksaan yang membuktikannya.
+Ia diakhiri dengan satu baris ringkasan untuk tiap backend:
 
-## Samples
+```
+SUMMARY c 24/24 passed, 0 failed
+SUMMARY n 23/23 passed, 0 failed, 1 exempt
+```
 
-- `samples/02-pinned-toolchain/hello.nim` — dibuktikan oleh `tools/verify-samples.sh`:
+Jumlahnya dihitung untuk seluruh buku, jadi angkamu hanya cocok dengan ini jika checkout-mu memiliki sample yang
+sama. Yang harus cocok adalah `0 failed`. Kode keluarnya `0` jika semua run lulus, `1` jika ada sample yang gagal,
+dan `2` jika toolchain hilang atau bukan pin. Skrip menulis transkrip lengkap ke `tools/verify-samples.log`.
 
-  ```
-  PASS samples/02-pinned-toolchain/hello.nim exit=0
-  ```
+Satu batas yang jujur: verifier hanya membuktikan compile, run, dan exit code. Ia tidak membandingkan stdout. Jika
+sebuah bab mengajarkan output yang bisa diamati, bab itu menyatakan output yang diharapkan dan pemeriksaan yang
+membuktikannya.
+
+## Sample
+
+- `samples/02-pinned-toolchain/hello.nim` — dibuktikan oleh `tools/verify-samples.sh` di bawah `nimony c` dan
+  `nimony n`.
 
 ## Cek
 
-1. Build pin di path tetap lalu jalankan `nimony --version`. Harapan: `0.6.3 [macosx; arm64]`. Kalau versinya
-   lain, kamu checkout commit yang lain — jalankan `git rev-parse HEAD` dan bandingkan.
-2. Coba sekali build dengan Nim dari package manager, kalau kamu ingin melihat kegagalannya sendiri. Harapan:
-   build `nifler` gagal dan menyebut `../dist/checksums/...`, lalu setiap compile berikutnya mati di tahap
-   parse. Setelah itu buang build tersebut.
-3. Jalankan `nimony n hello.nim`. Harapan: `/bin/sh: arkham: command not found`, satu baris `nifmake` dengan
-   exit code 127, dan `FAILURE` di akhir. Itu jawaban di pin ini, bukan kesalahan pemasangan di sisimu.
-4. Jalankan verifier sample dari direktori yang bukan folder buku. Harapan: tiga baris yang sama, ringkasan yang
-   sama — skripnya mencari path-nya sendiri.
-
-## Checklist chapter
-
-draft 2026-11-12 · tech_review Momo 2026-11-12 · editorial_pass 2026-11-12 · frozen 2026-11-12
+1. Jalankan `nimony --version`. Diharapkan: `6.0.0 [macosx; arm64]`. Lalu jalankan
+   `grep '^nimony-commit:' ~/.local/opt/nimony/6.0.0/NIGHTLY.txt`. Diharapkan:
+   `nimony-commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff`. Jika salah satu baris berbeda, arsipmu bukan yang benar.
+   Unduh ulang dan bandingkan checksum-nya.
+2. Jalankan `nimony c -r hello.nim`. Diharapkan: `hello, world`, exit `0`.
+3. Jalankan `nimony n -r hello.nim`. Diharapkan: `hello, world`, exit `0`. Jika gagal dengan
+   `arkham: command not found`, pemasanganmu belum lengkap; arsip memuat `bin/arkham`.
+4. Jalankan `tools/verify-samples.sh` dari direktori selain folder buku, dengan path lengkapnya. Diharapkan: dua
+   baris ringkasan yang sama seperti di atas.

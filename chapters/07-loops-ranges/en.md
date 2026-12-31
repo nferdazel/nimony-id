@@ -2,13 +2,12 @@
 chapter: 7
 title: Loops and Ranges
 job: Iterate ordinals with `for`, control repetition with `while` and `continue`, and prove a `range` only in the local form the compiler accepts.
-nimony_version: 0.6.3
-nimony_commit: 4ba90a781b0b22d0821efaa153c129c37cef6143
-toolchain: ~/.local/opt/nimony/4ba90a7
-host_compiler: ~/.local/opt/nim-2.4.0
-status: frozen
-tech_review: Momo 2026-11-12
-editorial_pass: 2026-11-12
+nimony_version: 6.0.0
+nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
+toolchain: ~/.local/opt/nimony/6.0.0
+status: drafting
+tech_review:
+editorial_pass:
 samples: ["samples/07-loops-ranges/loops.nim"]
 glossary_added: ["for loop", "loop variable", "iterator", "countup", "countdown", "range proof"]
 ---
@@ -22,7 +21,7 @@ way to walk a span of numbers or characters. `while` runs a body while a conditi
 when the number of rounds is not known in advance.
 
 The second half of the chapter is about `range`, the type Chapter 4 introduced. A loop is where a range usually
-appears: an index bound, a loop bound, a small number passed to a routine that only accepts digits. At this pin
+appears: an index bound, a loop bound, a small number passed to a routine that only accepts digits. At 6.0.0
 the compiler defends a range by proof rather than by a runtime check, and that proof has a scope — it must be
 visible where the value is used, and it does not follow the value into another routine.
 
@@ -42,7 +41,7 @@ for i in 0..3:
 
 `0..3` is an iterator, not a container (`lib/std/system/iterators.nim:14-44`). It counts up and includes both
 ends. The loop declares its own variable, its type is the type the iterator yields (`int` here), and its scope
-ends with the body (`doc/language.md:4041-4056`). Trying to use `i` after the loop is an error: `undeclared
+ends with the body (`doc/language.md:4495-4497`). Trying to use `i` after the loop is an error: `undeclared
 identifier: i`.
 
 The bounds do not have to be literals:
@@ -53,7 +52,7 @@ for i in 0..n:
   echo i
 ```
 
-A descending pair is empty rather than reversed, because `..` only counts up (`iterators.nim:14-44`):
+A descending pair is empty rather than reversed, because `..` only counts up (`lib/std/system/iterators.nim:14-44`):
 
 ```
 var seen = 0
@@ -77,9 +76,9 @@ Error: contract violated: b < 9223372036854775807'i64 or sizeof(int64) == 1 and 
 The ellipsis is not hiding a second rule: the full line repeats the same bound for the other `sizeof` cases and
 ends with `[pass --verbose for the Final IR]`.
 
-The reason is in the iterator's own comment (`iterators.nim:15-32`): the loop ends by incrementing past `b`, and
-at `high(T)` there is no such value — `inc` wraps, and the loop would never end. So the inclusive iterator
-requires a bound below `high(T)`, or a type with bits to spare.
+The reason is in the iterator's own comment (`lib/std/system/iterators.nim:15-31`): the loop ends when `inc` takes
+`i` past `b`, and at `high(T)` there is no such value — `inc` wraps, and the loop would never end. So the inclusive
+iterator requires a bound below `high(T)`, or a type with bits to spare.
 
 A range stored in a variable is not a loop bound:
 
@@ -96,7 +95,7 @@ items(r)
 ```
 
 In a `for` statement `a..b` resolves to the iterator. `let r = 0..3` builds the slice value instead
-(`lib/std/system.nim:610-616`), and no `items` overload accepts it. Write the bounds at the loop.
+(`lib/std/system.nim:641-651`), and no `items` overload accepts it. Write the bounds at the loop.
 
 ## The half-open form: `..<`
 
@@ -111,9 +110,9 @@ for i in 0..<3:
 2
 ```
 
-`a..<b` is the same span with the upper bound excluded; as a value it is `a..pred(b)` (`system.nim:610-616`), and
-as a loop it counts up and stops before `b` (`iterators.nim:1-12`). Equal bounds give nothing: `for i in 3..<3`
-never runs.
+`a..<b` is the same span with the upper bound excluded; as a value it is `a..pred(b)` (`lib/std/system.nim:653-659`),
+and as a loop it counts up and stops before `b` (`lib/std/system/iterators.nim:1-12`). Equal bounds give nothing:
+`for i in 3..<3` never runs.
 
 The form earns its place with a length:
 
@@ -130,9 +129,9 @@ for i in 0..<len(word):
 ```
 
 The compiler accepts `word[i]` because the iterator declares `ensures: (a <= result and result < b)`
-(`iterators.nim:1-12`). That clause is what makes the range of the loop variable provable at the index, and the
-comment above the iterator says so in as many words: an inline iterator is not inlined until long after contract
-analysis, so the range has to be stated rather than derived.
+(`lib/std/system/iterators.nim:1-12`). That clause is what makes the range of the loop variable provable at the
+index, and the comment above the iterator says so in as many words: an inline iterator is not inlined until hexer,
+long after contract analysis, so the range has to be stated rather than derived.
 
 The inclusive version builds and then dies:
 
@@ -142,7 +141,7 @@ for i in 0..len(word):
 ```
 
 ```
-…/stringimpl.nim(686, 37): i < len(s) [AssertionDefect]
+…/stringimpl.nim(697, 37): i < len(s) [AssertionDefect]
 a
 b
 c
@@ -151,12 +150,12 @@ c
 The loop ran three times and printed `a`, `b`, `c` before it died at the last index; on this build the abort line
 is the first one you see, so both are shown here in that order. The loop's range
 promises `i <= len(word)`, which is one value more than the index allows, so the assertion in
-`[]` (`lib/std/system/stringimpl.nim:686`) stops the program at `i == len(word)`. Half-open is not a style
+`[]` (`lib/std/system/stringimpl.nim:697`) stops the program at `i == len(word)`. Half-open is not a style
 preference in this pattern; it is the difference between provable and crashing.
 
 ## Counting down, and stepping
 
-Three ways to descend at the pin:
+Three ways to descend at 6.0.0:
 
 ```
 for i in countdown(3, 1):
@@ -165,13 +164,14 @@ for i in countdown(3, 1):
 
 ```
 for i in 3 >.. 0:
-  echo i          # 3 2 1
+  echo i          # 3 2 1 0
 ```
 
-`countdown` counts from `a` down to `b`, inclusive (`iterators.nim:59-74`). The `>..` iterator is the descending
-sibling of `..`, written with the larger value on the left (`iterators.nim:46-53`).
+`countdown` counts from `a` down to `b`, inclusive (`lib/std/system/iterators.nim:63-80`). The `>..` iterator is
+the descending sibling of `..`, written with the larger value on the left, and it includes both ends
+(`lib/std/system/iterators.nim:46-53`). So `3 >.. 0` prints four lines, and `countdown(3, 1)` prints three.
 
-`countup` takes a step, and so does `countdown`:
+`countup` and `countdown` both take a step:
 
 ```
 for i in countup(0, 6, 2):
@@ -181,12 +181,15 @@ for i in countdown(5, 1, 2):
   echo i          # 5 3 1
 ```
 
-`countup` takes `step: Positive` (`iterators.nim:76`), so a negative step does not compile: `countup(0, 6, -2)`
-fails with `value out of range: -2 notin 1..9223372036854775807`. `countdown` takes an ordinary ordinal step
-(`V: Ordinal`, `:59`); only its comment says the step may be positive (`:64`), and a negative one compiles and
-climbs away from `b` instead of descending — `countdown(5, 1, -1)` prints `5 6 7 8 …` and never stops. `countup`
-also carries the `b < high(T)` requirement `..` has (`:77-82`); `countdown` has no such `requires`, only the note
-that it fails when `a >= b and b + step > high(T)` (`:66-67`).
+The step is a `Positive` (`lib/std/system/iterators.nim:63` and `:82`), so a zero or negative step does not compile.
+`countdown(5, 1, -1)` fails with the range message:
+
+```
+Error: value out of range: -1 notin 1..9223372036854775807
+```
+
+`countup(0, 6, -2)` fails the same way with `-2`. The `countup` iterator also has a `requires` clause that bounds `b`
+below `high(T)` (`lib/std/system/iterators.nim:83-87`). `countdown` has no such clause; it only has an `ensures`.
 
 ## `char` is an ordinal too
 
@@ -209,7 +212,7 @@ Descending needs the same help as `int`: `countdown('c', 'a')` and `'c' >.. 'a'`
 
 ## The loop variable is a variable
 
-Its scope ends with the body, but at this pin it is not read-only. Writing it moves the loop:
+Its scope ends with the body, but at 6.0.0 it is not read-only. Writing it moves the loop:
 
 ```
 for i in 0..5:
@@ -228,13 +231,15 @@ for i in 0..5:
 The write set the counter to `3`, and the next round continued from `4`. Writing past the bound ends the loop
 instead: `for i in 0..2: i = 5; echo i` prints `5` once and stops.
 
+Nim 2.4.4 rejects the same write at compile time (`'i' cannot be assigned to`). Nimony 6.0.0 accepts it.
+
 The book's rule is to read the loop variable and not write it. Nothing in the samples here writes it, and no
 later chapter relies on it — the behaviour is recorded in `ERRATA.md` as a pin observation, not taught as a
 technique.
 
 ## `continue`
 
-`continue` jumps to the next iteration of the surrounding loop (`doc/language.md:2010-2015`):
+`continue` jumps to the next iteration of the surrounding loop (`doc/language.md:2125-2148`):
 
 ```
 for i in 0..5:
@@ -283,7 +288,7 @@ echo "after"
 after
 ```
 
-Endless loops are no error at the pin (`doc/language.md:1992-2006`). The way out is `break`, which works because
+Endless loops are no error at 6.0.0 (`doc/language.md:2121-2122`). The way out is `break`, which works because
 a `while` opens an implicit block. `continue` re-tests the condition rather than skipping it:
 
 ```
@@ -327,26 +332,26 @@ That compiles and prints `digit 7` for `showDigit(7)`. Remove the `if` and the c
 Error: cannot prove 'n' is in range 0..9
 ```
 
-(`src/nimony/contracts_fir.nim:2386-2387`.) No runtime check is emitted, in either direction
-(`doc/differences.md:58-62`): a value that reaches a `range` parameter is either proven before the call or the
-program does not build.
+(`src/nimony/contracts_fir.nim:2780-2781`; the symbol form is at `:2881-2882`.) No runtime check is emitted, in
+either direction (`doc/differences.md:28`): a value that reaches a `range` parameter is either proven before the
+call or the program does not build.
 
 Four details decide whether the proof is accepted.
 
 1. **It must be visible where the value is used.** A caller that guards `n`, then calls a routine that calls
    `clamped` without guarding again, fails at the inner call. The proof does not travel.
 2. **Two comparisons work everywhere**, including on a parameter: `n >= 0 and n <= 9`, or `0 <= n and n <= 9`.
-3. **`n in 0..9` is not the same proof.** It is accepted for a local or a module-level `var`, but not for a
-   procedure parameter, where the same call still fails with `cannot prove 'n' is in range 0..9`. The guide's
-   example is written with `in` (`doc/differences.md:64-65`); on a parameter, write the comparisons.
+3. **`n in 0..9` is not the same proof.** It is accepted for a local `var` or `let`, but not for a procedure
+   parameter, where the same call still fails with `cannot prove 'n' is in range 0..9`. The guide's example uses
+   two comparisons (`doc/differences.md:28`); on a parameter, write the comparisons.
 4. **A computed value needs a proof that covers the computation.** The engine follows a constant offset: with
    `n >= 0 and n <= 9` guarded, `clamped(n + 0)` passes, and `clamped(n + 1)` fails with `cannot prove 'n'
    stays in range 0..9` because the guard promised `n <= 9`, not `n <= 8`. Narrow the guard to `n <= 8` and
    `n + 1` passes. The verb changes from "is" to "stays"; the obligation does not.
 
 Assignment to a range variable is a conversion, so the same rule applies from the other side. A literal outside
-the bounds is rejected at the declaration (`value out of range: 7 notin 0..4`, `doc/differences.md:63-64`), and a
-value of another type is rejected with the proof message:
+the bounds is rejected at the declaration (`value out of range: 7 notin 0..4`), and a variable that the engine
+cannot prove is rejected with the proof message:
 
 ```
 var r: range[0..4] = 3
@@ -362,12 +367,13 @@ re-prove a computed value against the bound the guard actually promised.
 
 > **What Nim 2 did.** A `range` was defended at runtime when the value reached the type, so a value that was
 > correct at the moment of use was accepted however far it had travelled to get there. Checked on the host
-> compiler, Nim 2.4.0: assigning `7` to a `var r: range[0..4]` stops with `RangeDefect`, and so does `70` passed
-> to a `range[0..9]` parameter.
+> compiler, Nim 2.4.4: a runtime value of `7` assigned to a `var r: range[0..4]` stops with `RangeDefect`, and so
+> does a runtime `70` passed to a `range[0..9]` parameter. A literal `7` is refused at compile time instead, with
+> `cannot convert 7 to range 0..4(int)`.
 >
 > **What Nimony does.** The obligation `lo <= value <= hi` goes to the contracts engine at compile time and no
-> runtime check is emitted (`doc/differences.md:58-62`). Whatever the engine cannot prove is a compile error,
-> even when the value is in range when the program runs.
+> runtime check is emitted (`doc/differences.md:28`). Whatever the engine cannot prove is a compile error, even
+> when the value is in range when the program runs.
 >
 > **What breaks if you keep the habit.** The "validate once, pass it on" shape stops compiling: the guard has to
 > be visible in the routine where the range type is required. A guard written as `x in a..b` on a parameter does
@@ -377,10 +383,16 @@ re-prove a computed value against the bound the guard actually promised.
 
 ## Samples
 
-`samples/07-loops-ranges/loops.nim` — every construct in this chapter, in order, at the pinned commit:
+`samples/07-loops-ranges/loops.nim` — every construct in this chapter, in order. Run it with both backends:
 
 ```
-$ nimony c -r samples/07-loops-ranges/loops.nim
+nimony c -r samples/07-loops-ranges/loops.nim
+nimony n -r samples/07-loops-ranges/loops.nim
+```
+
+Both runs exit 0 and print the same 30 lines:
+
+```
 incl 0
 incl 1
 incl 2
@@ -421,9 +433,10 @@ guard and refusing `70` in the `else`.
 
 1. Write `for i in 0..3: echo i`. Expected: `0 1 2 3`, four lines. Change it to `0..<3`. Expected: three lines.
 2. Count the rounds of `for i in 3..0`. Expected: `0`. Replace the header with `countdown(3, 1)`. Expected:
-   `3 2 1`. Try `3 >.. 0`. Expected: the same.
+   `3 2 1`. Try `3 >.. 0`. Expected: `3 2 1 0`.
 3. Write `for i in countup(0, 6, 2)`. Expected: `0 2 4 6`. Try `countdown(5, 1, 2)`. Expected: `5 3 1`. Try
-   `countup(0, 6, -2)`. Expected: `value out of range: -2 notin 1..9223372036854775807`.
+   `countdown(5, 1, -1)`. Expected: `value out of range: -1 notin 1..9223372036854775807`. Try `countup(0, 6, -2)`.
+   Expected: the same message with `-2`.
 4. Write `for c in 'a'..'c': echo c`. Expected: `a b c`. Change the header to `'c'..'a'`. Expected: nothing.
 5. Write `for i in 0..len("abc"): echo "abc"[i]`. Expected: it builds, prints `a`, `b`, `c`, then stops with
    `i < len(s) [AssertionDefect]`, exit 1. Change the header to `0..<len("abc")`. Expected: three lines, exit 0.
@@ -438,7 +451,3 @@ guard and refusing `70` in the `else`.
     `cannot prove 'n' is in range 0..9`. Replace `n >= 0 and n <= 9` with `n in 0..9`. Expected: the same error.
     Change the call to `clamped(n + 1)`. Expected: `cannot prove 'n' stays in range 0..9`. Change it to
     `clamped(n + 0)`. Expected: it compiles — a zero offset is no computation.
-
-## Chapter checklist
-
-draft 2026-11-12 · tech_review Momo 2026-11-12 · editorial_pass 2026-11-12 · frozen 2026-11-12

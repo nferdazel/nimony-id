@@ -2,13 +2,12 @@
 chapter: 18
 title: Templates and Compile-Time Evaluation
 job: Remove repetition with hygienic templates and evaluate work at compile time with `const`.
-nimony_version: 0.6.3
-nimony_commit: 4ba90a781b0b22d0821efaa153c129c37cef6143
-toolchain: ~/.local/opt/nimony/4ba90a7
-host_compiler: ~/.local/opt/nim-2.4.0
-status: frozen
-tech_review: Momo 2026-11-13
-editorial_pass: 2026-11-13
+nimony_version: 6.0.0
+nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
+toolchain: ~/.local/opt/nimony/6.0.0
+status: drafting
+tech_review:
+editorial_pass:
 samples: [samples/18-templates-compiletime/templates.nim]
 glossary_added: [template, hygienic template, injection, constant expression, compile-time evaluation]
 ---
@@ -25,7 +24,7 @@ decides which one to reach for: a template when the shape repeats, a `const` whe
 
 ## A template is substituted, not called
 
-The manual states the mechanism plainly at `doc/language.md:4504-4510`: a template is "a simple substitution
+The manual states the mechanism plainly at `doc/language.md:4954-4956`: a template is "a simple substitution
 mechanism that operates on Nim's abstract syntax trees", processed in the semantic pass, and invoked with call
 syntax. The body is not a routine body.
 
@@ -66,8 +65,8 @@ echo tmp         # 1
 Two different `tmp`. The template's declaration is renamed to a template-private symbol when the template is
 compiled, so a module-level name of the same spelling cannot collide with it and the template cannot take over the
 caller's variable. The renaming is the default for every local a template declares, and `{.inject.}` is the way to
-opt out of it for one declaration (`src/nimony/semuntyped.nim:214-232`; the mechanism is `makeTemplateSym` and the
-gensym set that records it).
+opt out of it for one declaration (`src/nimony/semuntyped.nim:213-231`; the name is built by `makeTemplateSym`,
+`src/nimony/sembasics.nim:497`, and the gensym set in `semuntyped.nim` records it).
 
 `declared` shows the same fact without needing a collision to demonstrate it:
 
@@ -124,11 +123,12 @@ withValue(5):
 The message comes with two Trace lines, one for the `withValue(5)` call and one for the block, and then
 `undeclared identifier: local`. The template's `local` never existed in the block's scope.
 
-The manual's own example of this section (`doc/language.md:4566-4583`) says the block works when the parameter is
-`untyped` and fails when it is `typed`. At the pinned commit the `untyped` version fails too, with
-`undeclared identifier: 'p'`, because the `proc p` the block calls is declared inside the template and is therefore
-hygienic like every other local. The `typed` version fails earlier and differently, with
-`expression of type ``typed`` must be discarded`. Neither shape is a route to the name; injection is.
+The manual's own example of this section (`doc/language.md:4991-5041`) says the block works when the parameter is
+`untyped` and fails when it is `typed`. The compiler disagrees with the manual on the `untyped` case. At nimony 6.0.0
+the `untyped` version is refused with `undeclared identifier: 'p'` (`probes/g5/w18/manual_untyped.nim`), because the
+`proc p` the block calls is declared inside the template and is therefore hygienic like every other local. The
+`typed` version is refused with ``expression of type `typed` must be discarded`` and with the same
+`undeclared identifier: 'p'` (`probes/g5/w18/manual_typed.nim`). Neither shape is a route to the name; injection is.
 
 ## Injection: taking one name out on purpose
 
@@ -144,15 +144,16 @@ echo limit        # 3
 
 `{.inject.}` on a declaration inside a template keeps the name instead of renaming it, so the caller's scope sees
 `report` and `limit` after the expansion. `{.gensym.}` says the opposite explicitly, and is useful where you want the
-default to be visible in the source. Both pragmas are read by `symBinding` (`src/nimony/semuntyped.nim:183-191`) and
-applied in `addDecl` (`:214-232`). Object *fields* are the standing exception: a field name is injected rather than
-renamed, because a field is not a local.
+default to be visible in the source. Both pragmas are read by `symBinding` (`src/nimony/semuntyped.nim:184-193`) and
+applied in `addDecl` (`:213-231`). Object *fields* are the standing exception: `addDecl` defaults a field name to
+`inject` (`:216-219`), because a field is not a local. The chapter's samples do not exercise this rule.
 
-`{.dirty.}` is a different switch, and one that does nothing on its own. `doc/porting.md:262-282` describes it as the
+`{.dirty.}` is a different switch, and one that does nothing on its own. `doc/porting.md:281-296` describes it as the
 pragma for a template body that must reference identifiers belonging to the *caller's* scope, and says such a
-template needs `{.feature: "untyped".}` at module level. Both halves are needed: without the feature the pragma is
+template needs `{.feature: "untyped".}` at module top level. Both halves are needed: without the feature the pragma is
 inert and the template's local stays invisible to the caller, and with it the local is injected into the caller and
-the caller's own names resolve in the body. That cuts both ways, so it is an escape hatch for porting old code and
+the caller's own names resolve in the body. The `feature` pragma must sit at module top level. Inside a routine body
+the compiler refuses it with `` `feature` pragma is only allowed at module top level ``. That cuts both ways, so it is an escape hatch for porting old code and
 not an incoming-only switch: a dirty template does publish its names. Treat it as a last resort rather than the way
 to get a name out of a template.
 
@@ -173,16 +174,17 @@ sample uses. The alternatives each have one job:
 Two shapes look available and are not:
 
 - **`varargs[untyped]`** accepts the call and leaves the parameter unreadable. Anything that inspects the values
-  fails at the pin: `args.len`, `echo args` and `for a in args`, the last one with `expected: openArray[T] but got:
-  int64`. The parameter expands to the first argument rather than to the argument list, so `args.len` becomes
-  `len(1)` and `for a in args` becomes `items(1)`. Only uses that never look at the values build: `discard args`,
-  `let x = args`, or forwarding the parameter to another `varargs[untyped]` slot. Do not write it.
+  fails at nimony 6.0.0: `args.len` with `undeclared field: 'len' for type varargs[untyped]`, `echo args` with a type
+  mismatch on `write stdout, args`, and `for a in args`, which the compiler refuses at `items(args)` with
+  `expected: typedesc[T] but got: varargs[untyped]`. Only `discard args` was seen to build in this pass. Do not write
+  it.
 - **`typed`** is accepted and unusable. `template typedSlot(x: typed) = echo x` refuses `typedSlot(41)` with
   `expected: string but got: typed` for every `echo` overload, and `template passThrough(x: typed): int = x` refuses
   with `got: typed but wanted: int64`. The argument is not even resolved at the call: `typedSlot(notDeclared)` builds
   with no diagnostic, so the parameter is a placeholder, not a checked argument. Nim 2.4.0 runs both templates and
-  prints `41` and `42`, so this is a difference from Nim 2 and not a mistake in the template: at this pin a `typed`
-  parameter passes the meta-type through to the body instead of the argument's type. Write `untyped`, or a real type.
+  prints `41` and `42`. That Nim 2 result was not re-run for this edition. The probes suggest that at nimony 6.0.0 a `typed` parameter stands for the meta-type `typed` in the body,
+  not for the argument's type. That is an inference from the messages, not a claim checked in the source. Write
+  `untyped`, or a real type.
 
 ## Statement or expression, and the parentheses
 
@@ -191,13 +193,12 @@ use, not in the template: `let v = note("hi")` gives `expression 'note("hi")' ha
 second error from the `echo` of `v` because `v` is `void`. A template that ends in an expression is a value and can
 initialize a `const` (`const Six = twice(3)` is `6`).
 
-A call always takes parentheses. The bare name is not a call and not a proc value either: `greet` with no `()` is
-`undeclared identifier: greet`, whichever way the template was declared. `doc/porting.md:255-262` documents a
-different message for this mistake, `expression of type proc() must be discarded`, which the pin does not print.
+A call always takes parentheses. A template with no parameters is not called by its bare name: `greet` with no `()` is
+`undeclared identifier: greet`.
 
 ## A constant is a value the compiler works out
 
-`doc/language.md:26-31` defines the class: a constant is bound to a constant expression, and a constant expression
+`doc/language.md:27-33` defines the class: a constant is bound to a constant expression, and a constant expression
 may depend only on literals, built-in operators, previously declared constants, and a routine call whose arguments
 can be evaluated at compile time. The list is short and the consequences are concrete.
 
@@ -225,11 +226,12 @@ Two ordering rules catch the reader who thinks of `const` as an immutable variab
   a second error where `A` is used, because `A` collapsed to `auto`.
 
 A constant is not a variable afterwards: `Floor = 2` on a `const Floor = 1` is `cannot mutate expression Floor`. A
-`const` inside a routine body is legal and is folded once, so a factor declared that way costs nothing per call.
+`const` inside a routine body is legal (`probes/g5/p18e/f_const_in_routine.nim` gives `6` and `15`). The design intent
+is that such a value is folded once and costs nothing per call. That cost was not measured.
 
 ## What the evaluator will actually compute
 
-`doc/language.md:33` says the compile-time engine exists and that "the restrictions for this mechanism are currently
+`doc/language.md:34` says the compile-time engine exists and that "the restrictions for this mechanism are currently
 undocumented". A book cannot cite an undocumented boundary, so this section claims only what the pin demonstrates.
 
 A call to a routine you wrote is folded, and the body may contain the ordinary control flow: `const Nine =
@@ -242,7 +244,7 @@ The boundary is not uniform, and one asymmetry is worth knowing before it wastes
 through a named `const` does not:
 
 ```
-main.nim(3, 20) Error: cannot evaluate expression at compile time: len(Table)
+main.nim(3, 18) Error: cannot evaluate expression at compile time: len(Table)
 
 main.nim(2, 15) Error: undeclared field: 'len' for type seq[int64]
 ```
@@ -252,27 +254,35 @@ versus array. The seq itself is a perfectly good constant: `Table.len` and `Tabl
 value. Only the fold is missing.
 
 When the evaluator cannot produce a value, the message names the expression it gave up on
-(`src/nimony/expreval.nim:147-155`). An index outside a constant array is one case: `const Bad = [10, 20, 30][5]`
+(`src/nimony/expreval.nim:147-151`). An index outside a constant array is one case: `const Bad = [10, 20, 30][5]`
 reports `cannot evaluate expression at compile time: [10, 20, 30][5]`, with no bounds message: the evaluator has no
 bounds check, so it declines to fold instead of failing the way a runtime index would. Arithmetic that overflows its
 type is another, and that one is a definite error at the pin: `const Overflow = 127'i8 + 1'i8` gives
-`expression overflow at compile time: 127'i8 + 1'i8` (`src/nimony/expreval.nim:466-472`).
+`expression overflow at compile time: 127'i8 + 1'i8` (`src/nimony/expreval.nim:489-496`).
 
-A call the in-process folder cannot handle is handed to a sub-compilation (`src/nimony/expreval.nim:283-320`,
+A call the in-process folder cannot handle is handed to a sub-compilation (`src/nimony/expreval.nim:286-317`,
 `forwardToExecute`), which is how a routine call works at all. A routine that prints while being evaluated prints
-nothing and only the value comes back, because the sub-compilation captures stdout to get the value. That is not a
-promise that the rest of the body is inert: a `writeFile` inside a routine being folded writes the file during the
-compilation. The constant is `40`, the terminal stays empty.
+nothing at the terminal, and only the value comes back (`probes/g5/p18e/e_noisy_fold.nim`). Printing is not the only side effect. A `writeFile` inside a routine being folded writes the
+file during the compilation, but `writeFile` is `.raises`, so the routine needs a `try`..`except` block. Without one,
+the constant is refused with `cannot call a routine marked as .raises outside of a try..except block`. With the
+`try`, the constant is `40`, and the terminal stays empty.
 
 Where the language requires a constant rather than an expression, the folded value is accepted: an array length
 written as `array[Width, int]` for `const Width = 4` builds, and so does `array[Slots, int]` where `Slots` came from
 a routine call.
 
+The keys of an array constructor are evaluated the same way, and they must be constants. With `let k = 1`, the
+constructor `[k: 5, 2: 7]` is refused with `undeclared identifier: k` in a `const`, and with `cannot evaluate at
+compile time: k` in a `var`. With `const k = 1` it builds. A key that comes from a parameter fails inside the proc
+body with `type mismatch: got: array[0..0, int64] but wanted: array[0..2, int64]`.
+
 ## Nim 2 delta
 
 *What Nim 2 did.* The template syntax was the same, and a `typed` parameter worked: Nim 2.4.0 prints `41` and `42`
-for the two templates that the pin refuses. A `macro` was the ordinary way to generate code, and `{.dirty.}`
-templates were the escape hatch for a body that needed the caller's names.
+for the two templates that nimony 6.0.0 refuses. That Nim 2 claim comes from the 0.6.3 edition and was not re-run at
+6.0.0. A `macro` was the ordinary way to generate code, and `{.dirty.}` templates were the escape hatch for a body
+that needed the caller's names. At nimony 6.0.0 the `{.feature: "untyped".}` that enables them must sit at module top
+level.
 
 *What Nimony does.* Templates are the supported repetition tool, checked per call site, with the body's names bound
 where they were written. A `typed` parameter is accepted and not usable, so `untyped` or a real type is the route.
@@ -287,7 +297,8 @@ body. A ported `macro` keeps compiling while the design moves away from it. And 
 
 ## Samples
 
-`samples/18-templates-compiletime/templates.nim`, compiled and run at the pinned commit:
+`samples/18-templates-compiletime/templates.nim`, compiled and run at nimony 6.0.0. `nimony n -r` on the same file
+prints the same seven lines:
 
 ```
 $ nimony c -r samples/18-templates-compiletime/templates.nim
@@ -317,7 +328,3 @@ was built by a routine at compile time; and `Folded[2]`.
    `let` declared just above it. Record both messages.
 5. Take a `const` seq, read its `.len` in a second `const`, then read the same `.len` at runtime. Report which of the
    two builds and why the difference matters for where you put the constant.
-
-## Chapter checklist
-
-`draft 2026-11-13 · tech_review Momo 2026-11-13 · editorial_pass 2026-11-13 · frozen 2026-11-13`

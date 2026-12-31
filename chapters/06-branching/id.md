@@ -2,13 +2,12 @@
 chapter: 6
 title: Branching That Returns a Value
 job: Use `if`, `case` and `when` as expressions, rely on exhaustive `case`, and label `break` because unlabelled `break` only leaves the innermost loop.
-nimony_version: 0.6.3
-nimony_commit: 4ba90a781b0b22d0821efaa153c129c37cef6143
-toolchain: ~/.local/opt/nimony/4ba90a7
-host_compiler: ~/.local/opt/nim-2.4.0
-status: frozen
-tech_review: Momo 2026-11-12
-editorial_pass: 2026-11-12
+nimony_version: 6.0.0
+nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
+toolchain: ~/.local/opt/nimony/6.0.0
+status: drafting
+tech_review:
+editorial_pass:
 samples: ["samples/06-branching/branching.nim"]
 glossary_added: ["if expression", "case expression", "when", "exhaustive case", "labelled break", "block expression"]
 ---
@@ -29,7 +28,7 @@ tanpa label hanya keluar dari loop terdalam, jadi keluar dari dua loop bersarang
 
 ## `if` sebagai statement
 
-Bentuk statement-nya persis yang sudah kamu kenal (`doc/language.md:1737-1775`):
+Bentuk statement-nya persis yang sudah kamu kenal (`doc/language.md:1852-1890`):
 
 ```
 let score = 72
@@ -48,7 +47,7 @@ satu cabang tidak terlihat di cabang lain.
 ## `if` sebagai expression
 
 Taruh konstruksi yang sama di tempat yang mengharapkan nilai, dan ia mengembalikan nilai cabang yang berjalan
-(`doc/language.md:2069-2081`):
+(`doc/language.md:2184-2196`):
 
 ```
 let score = 72
@@ -58,7 +57,7 @@ echo label        # pass
 
 Di bentuk ini `else` tidak opsional. Expression harus menghasilkan nilai di setiap jalur, dan compiler
 menegakkannya lewat definite assignment, bukan lewat sintaks — error-nya datang dari checker yang melacak apakah
-sebuah variabel sudah ditulis sebelum dibaca (`src/nimony/contracts_fir.nim:4165`).
+sebuah variabel sudah ditulis sebelum dibaca (`src/nimony/contracts_fir.nim:4667-4668`).
 
 Diagnostiknya layak dilihat sekali, karena ia sama sekali tidak menyebut `else`:
 
@@ -94,7 +93,7 @@ echo sign(-2), " ", sign(0), " ", sign(7)   # neg zero pos
 
 ## `case` sebagai statement
 
-`case` memilih berdasarkan nilai, bukan kondisi (`doc/language.md:1776-1804`):
+`case` memilih berdasarkan nilai, bukan kondisi (`doc/language.md:1891-1986`):
 
 ```
 let n = 3
@@ -109,7 +108,7 @@ cabang `of` harus constant expression — compiler memeriksa exhaustiveness, dan
 himpunannya lebih dulu.
 
 Cabang `else` adalah fallback. Untuk selector ordinal ia opsional **hanya** kalau cabang-cabangnya sudah
-menutup setiap nilai yang bisa ditampung tipe itu (`doc/language.md:1800-1804`).
+menutup setiap nilai yang bisa ditampung tipe itu (`doc/language.md:1915-1919`).
 
 ## Kelengkapan cabang
 
@@ -125,7 +124,7 @@ let name = case c
 echo name         # g
 ```
 
-Lewatkan satu dan compiler menolak, sambil menyebut yang hilang (`src/nimony/sem.nim:2746`):
+Lewatkan satu dan compiler menolak, sambil menyebut yang hilang (`src/nimony/sem.nim:3256`):
 
 ```
 of red: "r"
@@ -138,7 +137,7 @@ Error: not all cases are covered; missing: {blue}
 
 Pesan itu hadiah: tambahkan nilai yang ia sebut dan bab soal fall-through tak sengaja tidak pernah terjadi.
 Ketika selector-nya bukan enum — `int`, `char` — compiler tidak bisa mendaftar apa yang absen, jadi pesannya
-telanjang (`src/nimony/sem.nim:2748`):
+telanjang (`src/nimony/sem.nim:3258`):
 
 ```
 Error: not all cases are covered
@@ -151,7 +150,7 @@ rentang itu; bentuk itu juga butuh `else`.
 ## `case` sebagai expression
 
 Konstruksi yang sama menghasilkan nilai, dengan expression terakhir cabang sebagai hasilnya
-(`doc/language.md:2086-2103`):
+(`doc/language.md:2201-2217`):
 
 ```
 let grade = case score
@@ -208,16 +207,17 @@ let r = case n
     if n > 10: "medium" else: "small"
 ```
 
-Penolakannya disengaja dan masih baru: build sebelumnya membuang seluruh ekor setelah `elif` tanpa diagnostik,
-yang diam-diam menghapus cabang default di source compiler itu sendiri (`src/nimony/sem.nim:3292-3307`).
-Memunculkan error adalah pilihan yang lebih aman, jadi `case` di pin ini adalah `of`…`else`, dan apa pun yang
-lebih kondisional masuk ke dalam `else`.
+Penolakannya disengaja. Compiler menolak cabangnya dan menyebut obatnya (`src/nimony/sem.nim:3933-3935`).
+Panduan bahasa menulis bahwa `elif` "handled just like `else: if`" (`doc/language.md:1913-1914`). Kalimat itu
+bertentangan dengan penolakan tadi, dan compiler mengikuti penolakannya. Catatan 0.6.3 menyebut build sebelumnya
+yang membuang ekor setelah `elif` tanpa diagnostik. Riwayat itu tidak diperiksa ulang di 6.0.0. `case` di 6.0.0
+adalah `of`…`else`, dan apa pun yang lebih kondisional masuk ke dalam `else`.
 
 ## Selector string: `else` tidak diwajibkan, jadi selalu tulis
 
 `string` adalah pengecualian dari aturan di atas: `case` atas string tidak mewajibkan `else` atau `elif`
-(`doc/language.md:1811-1812`), dan pemeriksaan exhaustiveness dilewati sepenuhnya untuknya
-(`src/nimony/sem.nim:3287-3290`).
+(`doc/language.md:1926-1927`), dan pemeriksaan exhaustiveness dilewati sepenuhnya untuknya
+(`src/nimony/sem.nim:3917`).
 
 Melewati pemeriksaan tidak sama dengan menangani miss-nya. Di `case` **statement**, string yang tidak cocok
 sekadar tidak melakukan apa-apa, dan itu tidak berbahaya:
@@ -230,8 +230,13 @@ of "stop": r = 222
 echo r            # -1
 ```
 
-Di `case` **expression**, miss-nya tidak berhenti di nilainya: di pin ini cabang `of` terakhir **dijalankan**
-sebagai fallback, lengkap dengan efek sampingnya, dan expression itu mengambil nilainya.
+Di `case` **expression**, miss-nya tidak punya nilai yang terdefinisi di 6.0.0. Hasilnya bergantung pada backend:
+
+- `nimony c` menjalankan cabang `of` terakhir sebagai fallback, lengkap dengan efek sampingnya, dan expression
+  itu mengambil nilainya.
+- `nimony n` mengembalikan angka yang tidak berhubungan, dan tidak menjalankan isi cabang mana pun. Dalam 13 run
+  daftar di bawah, angkanya selalu `8278917504`. Sebuah probe sebelumnya mencetak `8464744832`; sumber probe itu
+  tidak disimpan, jadi sebab nilai yang berbeda itu tidak diketahui.
 
 ```
 var s = "zzz"
@@ -245,19 +250,28 @@ let r = case s
 echo r
 ```
 
+`nimony c` mencetak:
+
 ```
 stop branch
 222
 ```
 
-Balik urutan cabangnya dan baris yang tercetak maupun angkanya ikut berubah. Tidak ada yang memperingatkanmu.
-Karena itu aturan buku ini: **setiap `case` expression atas `string` diberi `else`**, diminta bahasa atau tidak.
-Pemeriksaan yang dilewati itu terdokumentasi; fall-through ke cabang terakhir tidak. Diputuskan 2026-11-12:
-pelewatan pemeriksaannya disengaja, fall-through-nya adalah defect yang belum diperbaiki di pin ini.
+`nimony n` mencetak angka yang tidak berhubungan. Dalam tiap dari 13 run, angka yang dicetak adalah:
+
+```
+8278917504
+```
+
+Kedua jalan itu exit 0. Balik urutan cabangnya dan output `c` mengikuti cabang terakhir yang baru: `go branch`,
+lalu `111`. Output `n` tidak berubah. Tidak ada backend yang memperingatkanmu. Karena itu aturan buku ini:
+**setiap `case` expression atas `string` diberi `else`**, diminta bahasa atau tidak. Pemeriksaan yang dilewati itu
+terdokumentasi (`doc/language.md:1926-1927`). Fall-through-nya tidak terdokumentasi, kedua backend tidak sepakat
+soal itu, dan sumber fall-through itu belum ditemukan. Terbuka untuk tech review manusia.
 
 ## `when`: bercabang saat compile time
 
-`when` mirip `if` dan diselesaikan sebelum programnya ada (`doc/language.md:1872-1901`). Tiap kondisi harus
+`when` mirip `if` dan diselesaikan sebelum programnya ada (`doc/language.md:1987-2017`). Tiap kondisi harus
 constant expression bertipe `bool`, dan hanya cabang yang diambil yang dikompilasi:
 
 ```
@@ -290,6 +304,9 @@ Error: cannot evaluate expression at compile time:
 undeclared identifier: x
 ```
 
+Di 6.0.0 baris error-nya membawa lokasi di `lib/std/system/comparisons.nim(112, 3)`, bukan baris `when`.
+Teks pesannya sama. Terbuka untuk tech review manusia.
+
 `when` tidak membuka scope baru, tidak seperti `if`. Definisi di dalam cabang yang diambil tetap terlihat
 setelahnya:
 
@@ -313,7 +330,7 @@ echo width        # 64
 
 ## `block`: expression dengan nama yang bisa kamu tinggalkan
 
-`block` mengelompokkan statement, dan yang bernama bisa ditinggalkan lebih awal (`doc/language.md:1946-1974`):
+`block` mengelompokkan statement, dan yang bernama bisa ditinggalkan lebih awal (`doc/language.md:2061-2089`):
 
 ```
 var found = false
@@ -330,7 +347,7 @@ echo found        # true
 dalam satu langkah tanpa flag.
 
 `block` juga bisa jadi expression, dan nilainya adalah expression terakhir di dalamnya
-(`doc/language.md:2105-2119`):
+(`doc/language.md:2220-2235`):
 
 ```
 let total = block:
@@ -346,8 +363,8 @@ Bentuk itu menjaga variabel bantu tetap di luar scope sekitarnya: `sum` hanya ad
 ## Label: `break` default-nya keluar dari satu loop
 
 Ini bagian yang menggigit kode Nim 2. `break` tanpa label hanya keluar dari loop terdalam
-(`doc/language.md:1975-1990`), dan ia tidak pernah meninggalkan `block` (`doc/language.md:1963`;
-`doc/differences.md:23`):
+(`doc/language.md:2098-2104`), dan ia tidak pernah meninggalkan `block` (`doc/language.md:2077-2079`;
+`doc/differences.md:25`):
 
 ```
 var pairs = 0
@@ -377,11 +394,11 @@ Dua kebiasaan dari Nim 2 berhenti bekerja di sini.
 
 **Meninggalkan loop bersarang.** Di Nim 2, `break` tanpa label di dalam `block` di dalam loop bisa meninggalkan
 block itu; di pin ini `break` tanpa label selalu berarti loop terdalam. Penggantinya `block` bernama plus
-`break <name>` (`doc/differences.md:23`). `{.feature: "anonBlockBreaks".}` memulihkan bacaan lama per modul, tapi
+`break <name>` (`doc/differences.md:25`). `{.feature: "anonBlockBreaks".}` memulihkan bacaan lama per modul, tapi
 buku ini tidak memakainya: bentuk bernama menyebut apa yang ditinggalkannya, dan itulah intinya.
 
 **`elif` di dalam `case`.** Pin menolaknya dan menyuruhmu menyarangkan `if` di `else`
-(`src/nimony/sem.nim:3305`). Contoh lama dan kebiasaan lama akan meraih rantai `elif`; tulis ulang.
+(`src/nimony/sem.nim:3933-3935`). Contoh lama dan kebiasaan lama akan meraih rantai `elif`; tulis ulang.
 
 Satu delta lagi, ke arah sebaliknya: bentuk **expression** `if`/`case`/`when` adalah cara normal menghasilkan
 nilai, bukan trik. Kode Nim 2 yang mendeklarasikan variabel lalu mengisinya di tiap cabang biasanya bisa
@@ -389,7 +406,14 @@ dipadatkan jadi satu `let`.
 
 ## Samples
 
-`samples/06-branching/branching.nim` — setiap konstruksi di bab ini, berurutan:
+`samples/06-branching/branching.nim` — setiap konstruksi di bab ini, berurutan. Jalankan dengan kedua backend:
+
+```
+nimony c -r samples/06-branching/branching.nim
+nimony n -r samples/06-branching/branching.nim
+```
+
+Kedua jalan exit 0 dan mencetak 11 baris yang sama:
 
 ```
 B
@@ -422,16 +446,13 @@ bersarang. `10` adalah block expression yang menjumlah `1..4`; `1` adalah labell
 5. Tulis bentuk `elif`-di-`case` dari bab ini. Harapan: tiga error — `not all cases are covered`, lalu
    `` `elif` branch in a `case` is not supported; use `else:` with a nested `if` ``, lalu yang sama untuk
    `else` sesudahnya. Tulis ulang sebagai `else:` plus `if` dan harapkan compile.
-6. Tulis `let r = case "zzz"` dengan `of "go": 111` dan `of "stop": 222`, tanpa `else`, dan satu `echo` di tiap
-   cabang. Harapan: jalan pertama mencetak baris cabang terakhir lalu `222`. Tukar kedua cabang dan harapkan
-   baris yang satunya lalu `111`. Lalu tambahkan `else: 999` dan harapkan `999` tanpa baris cabang.
-7. Tulis `when x > 0` dengan `var x = 5` di atasnya. Harapan: `cannot evaluate expression at compile time` dan
+6. Tulis `var s = "zzz"` dan `let r = case s` dengan `of "go": 111` dan `of "stop": 222`, tanpa `else`, dan satu
+   `echo` di tiap cabang. Harapan di bawah `nimony c`: baris cabang terakhir lalu `222`. Harapan di bawah
+   `nimony n`: angka yang tidak berhubungan, tanpa baris cabang. Tambahkan `else: 999` dan harapkan `999` tanpa baris cabang di
+   kedua backend.
+7. Tulis `when x > 0` dengan `let x = 5` di atasnya. Harapan: `cannot evaluate expression at compile time` dan
    `undeclared identifier: x`.
 8. Tulis `when false:` dengan `let q: int = "not an int"` di dalamnya. Harapan: compile. Hapus `when`-nya dan
    harapkan type mismatch.
 9. Tulis `for` bersarang dua lapis dengan `break` tanpa label di loop dalam. Harapan: loop luar terus jalan.
    Bungkus keduanya dengan `block outer:` dan pakai `break outer`. Harapan: kedua loop berhenti.
-
-## Checklist chapter
-
-draft 2026-11-12 · tech_review Momo 2026-11-12 · editorial_pass 2026-11-12 · frozen 2026-11-12

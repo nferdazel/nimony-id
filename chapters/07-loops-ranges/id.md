@@ -2,13 +2,12 @@
 chapter: 7
 title: Loops and Ranges
 job: Iterate ordinals with `for`, control repetition with `while` and `continue`, and prove a `range` only in the local form the compiler accepts.
-nimony_version: 0.6.3
-nimony_commit: 4ba90a781b0b22d0821efaa153c129c37cef6143
-toolchain: ~/.local/opt/nimony/4ba90a7
-host_compiler: ~/.local/opt/nim-2.4.0
-status: frozen
-tech_review: Momo 2026-11-12
-editorial_pass: 2026-11-12
+nimony_version: 6.0.0
+nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
+toolchain: ~/.local/opt/nimony/6.0.0
+status: drafting
+tech_review:
+editorial_pass:
 samples: ["samples/07-loops-ranges/loops.nim"]
 glossary_added: ["for loop", "loop variable", "iterator", "countup", "countdown", "range proof"]
 ---
@@ -22,7 +21,7 @@ cara biasa untuk menyusuri rentang angka atau karakter. `while` menjalankan body
 yang kamu mau kalau jumlah putarannya belum diketahui di depan.
 
 Paruh kedua bab ini soal `range`, tipe yang sudah diperkenalkan Bab 4. Loop adalah tempat range paling
-sering muncul: batas index, batas loop, angka kecil yang dikirim ke routine yang hanya menerima digit. Di pin ini
+sering muncul: batas index, batas loop, angka kecil yang dikirim ke routine yang hanya menerima digit. Di 6.0.0
 compiler membela sebuah range dengan **bukti**, bukan dengan runtime check, dan bukti itu punya cakupan — harus
 terlihat di tempat nilainya dipakai, dan tidak ikut nilainya masuk ke routine lain.
 
@@ -42,7 +41,7 @@ for i in 0..3:
 
 `0..3` itu iterator, bukan container (`lib/std/system/iterators.nim:14-44`). Ia menghitung naik dan ikut
 menyertakan kedua ujung. Loop mendeklarasikan variabelnya sendiri, tipenya adalah tipe yang dihasilkan iterator
-(`int` di sini), dan cakupannya berakhir bersama body (`doc/language.md:4041-4056`). Memakai `i` setelah loop
+(`int` di sini), dan cakupannya berakhir bersama body (`doc/language.md:4495-4497`). Memakai `i` setelah loop
 adalah error: `undeclared identifier: i`.
 
 Batasnya tidak harus literal:
@@ -53,7 +52,8 @@ for i in 0..n:
   echo i
 ```
 
-Pasangan menurun jadi kosong, bukan dibalik, karena `..` hanya menghitung naik (`iterators.nim:14-44`):
+Pasangan menurun jadi kosong, bukan dibalik, karena `..` hanya menghitung naik
+(`lib/std/system/iterators.nim:14-44`):
 
 ```
 var seen = 0
@@ -77,9 +77,9 @@ Error: contract violated: b < 9223372036854775807'i64 or sizeof(int64) == 1 and 
 Elipsis itu tidak menyembunyikan aturan kedua: baris lengkapnya mengulang batas yang sama untuk kasus `sizeof`
 lainnya, dan berakhir dengan `[pass --verbose for the Final IR]`.
 
-Alasannya ada di komentar iterator itu sendiri (`iterators.nim:15-32`): loop selesai dengan menaikkan nilai
-melewati `b`, dan di `high(T)` nilai seperti itu tidak ada — `inc` wrap, dan loop-nya tidak akan pernah berhenti.
-Jadi iterator inklusif butuh batas di bawah `high(T)`, atau tipe yang masih punya bit sisa.
+Alasannya ada di komentar iterator itu sendiri (`lib/std/system/iterators.nim:15-31`): loop selesai saat `inc`
+membawa `i` melewati `b`, dan di `high(T)` nilai seperti itu tidak ada — `inc` wrap, dan loop-nya tidak akan pernah
+berhenti. Jadi iterator inklusif butuh batas di bawah `high(T)`, atau tipe yang masih punya bit sisa.
 
 Range yang disimpan di variabel bukan batas loop:
 
@@ -96,7 +96,7 @@ items(r)
 ```
 
 Di statement `for`, `a..b` diselesaikan sebagai iterator. `let r = 0..3` malah membangun nilai slice
-(`lib/std/system.nim:610-616`), dan tidak ada overload `items` yang menerimanya. Tulis batasnya langsung di loop.
+(`lib/std/system.nim:641-651`), dan tidak ada overload `items` yang menerimanya. Tulis batasnya langsung di loop.
 
 ## Bentuk setengah terbuka: `..<`
 
@@ -112,8 +112,9 @@ for i in 0..<3:
 ```
 
 `a..<b` adalah rentang yang sama dengan batas atas tidak ikut; sebagai nilai ia `a..pred(b)`
-(`system.nim:610-616`), dan sebagai loop ia menghitung naik lalu berhenti sebelum `b` (`iterators.nim:1-12`).
-Batas yang sama besarnya menghasilkan kosong: `for i in 3..<3` tidak pernah jalan.
+(`lib/std/system.nim:653-659`), dan sebagai loop ia menghitung naik lalu berhenti sebelum `b`
+(`lib/std/system/iterators.nim:1-12`). Batas yang sama besarnya menghasilkan kosong: `for i in 3..<3` tidak pernah
+jalan.
 
 Bentuk ini berguna saat berhadapan dengan panjang:
 
@@ -130,9 +131,9 @@ for i in 0..<len(word):
 ```
 
 Compiler menerima `word[i]` karena iterator mendeklarasikan `ensures: (a <= result and result < b)`
-(`iterators.nim:1-12`). Klausa itulah yang membuat rentang variabel loop bisa dibuktikan di index, dan komentar di
-atas iterator mengatakannya terang-terangan: iterator inline baru di-inline jauh setelah analisis contract, jadi
-rentangnya harus dinyatakan, bukan diturunkan.
+(`lib/std/system/iterators.nim:1-12`). Klausa itulah yang membuat rentang variabel loop bisa dibuktikan di index, dan
+komentar di atas iterator mengatakannya terang-terangan: iterator inline baru di-inline jauh setelah analisis
+contract, sampai hexer, jadi rentangnya harus dinyatakan, bukan diturunkan.
 
 Versi inklusifnya lolos compile lalu mati:
 
@@ -142,20 +143,21 @@ for i in 0..len(word):
 ```
 
 ```
-…/stringimpl.nim(686, 37): i < len(s) [AssertionDefect]
+…/stringimpl.nim(697, 37): i < len(s) [AssertionDefect]
 a
 b
 c
 ```
 
-Loop-nya jalan tiga kali dan mencetak `a`, `b`, `c` sebelum mati di index terakhir; di build ini baris abort
-yang muncul duluan, jadi keduanya ditulis di sini dengan urutan itu. Rentang loop-nya menjanjikan `i <= len(word)`, satu nilai lebih banyak dari yang diizinkan index, jadi assertion
-di `[]` (`lib/std/system/stringimpl.nim:686`) menghentikan program di `i == len(word)`. Setengah terbuka bukan
-selera gaya di pola ini; ia yang membedakan bisa dibuktikan dengan crash.
+Loop-nya jalan tiga kali dan mencetak `a`, `b`, `c` sebelum mati di index terakhir; di build ini baris abort yang
+muncul duluan, jadi keduanya ditulis di sini dengan urutan itu. Rentang loop-nya menjanjikan `i <= len(word)`, satu
+nilai lebih banyak dari yang diizinkan index, jadi assertion di `[]` (`lib/std/system/stringimpl.nim:697`)
+menghentikan program di `i == len(word)`. Setengah terbuka bukan selera gaya di pola ini; ia yang membedakan bisa
+dibuktikan dengan crash.
 
 ## Menghitung turun, dan step
 
-Tiga cara turun di pin ini:
+Tiga cara turun di 6.0.0:
 
 ```
 for i in countdown(3, 1):
@@ -164,13 +166,14 @@ for i in countdown(3, 1):
 
 ```
 for i in 3 >.. 0:
-  echo i          # 3 2 1
+  echo i          # 3 2 1 0
 ```
 
-`countdown` menghitung dari `a` turun ke `b`, keduanya ikut (`iterators.nim:59-74`). Iterator `>..` adalah
-saudara menurun dari `..`, ditulis dengan nilai lebih besar di kiri (`iterators.nim:46-53`).
+`countdown` menghitung dari `a` turun ke `b`, keduanya ikut (`lib/std/system/iterators.nim:63-80`). Iterator `>..`
+adalah saudara menurun dari `..`, ditulis dengan nilai lebih besar di kiri, dan ia ikut menyertakan kedua ujung
+(`lib/std/system/iterators.nim:46-53`). Jadi `3 >.. 0` mencetak empat baris, dan `countdown(3, 1)` mencetak tiga.
 
-`countup` menerima step, begitu juga `countdown`:
+`countup` dan `countdown` sama-sama menerima step:
 
 ```
 for i in countup(0, 6, 2):
@@ -180,12 +183,16 @@ for i in countdown(5, 1, 2):
   echo i          # 5 3 1
 ```
 
-`countup` menerima `step: Positive` (`iterators.nim:76`), jadi step negatif tidak compile: `countup(0, 6, -2)`
-gagal dengan `value out of range: -2 notin 1..9223372036854775807`. `countdown` menerima step ordinal biasa
-(`V: Ordinal`, `:59`); hanya komentarnya yang bilang step-nya positif (`:64`), dan step negatif tetap compile lalu
-memanjat menjauh dari `b` alih-alih turun — `countdown(5, 1, -1)` mencetak `5 6 7 8 …` dan tidak pernah berhenti.
-`countup` juga membawa syarat `b < high(T)` yang dimiliki `..` (`:77-82`); `countdown` tidak punya `requires`
-seperti itu, hanya catatan bahwa ia gagal kalau `a >= b and b + step > high(T)` (`:66-67`).
+Step adalah `Positive` (`lib/std/system/iterators.nim:63` dan `:82`), jadi step nol atau negatif tidak compile.
+`countdown(5, 1, -1)` gagal dengan pesan range:
+
+```
+Error: value out of range: -1 notin 1..9223372036854775807
+```
+
+`countup(0, 6, -2)` gagal dengan cara yang sama, dengan `-2`. Iterator `countup` juga punya klausa `requires` yang
+membatasi `b` di bawah `high(T)` (`lib/std/system/iterators.nim:83-87`). `countdown` tidak punya klausa seperti itu;
+ia hanya punya `ensures`.
 
 ## `char` juga ordinal
 
@@ -208,7 +215,7 @@ dicetak. Turun butuh bantuan yang sama seperti `int`: `countdown('c', 'a')` dan 
 
 ## Variabel loop adalah variabel
 
-Cakupannya berakhir bersama body, tapi di pin ini ia bukan read-only. Menulisnya menggeser loop:
+Cakupannya berakhir bersama body, tapi di 6.0.0 ia bukan read-only. Menulisnya menggeser loop:
 
 ```
 for i in 0..5:
@@ -227,13 +234,15 @@ for i in 0..5:
 Penulisan itu menyetel counter ke `3`, dan putaran berikutnya lanjut dari `4`. Menulis melewati batas malah
 mengakhiri loop: `for i in 0..2: i = 5; echo i` mencetak `5` sekali lalu berhenti.
 
+Nim 2.4.4 menolak penulisan yang sama saat compile (`'i' cannot be assigned to`). Nimony 6.0.0 menerimanya.
+
 Aturan buku ini: baca variabel loop, jangan tulis. Tidak ada sample di sini yang menulisnya, dan tidak ada bab
 berikutnya yang bergantung padanya — perilakunya dicatat di `ERRATA.md` sebagai observasi pin, bukan diajarkan
 sebagai teknik.
 
 ## `continue`
 
-`continue` melompat ke iterasi berikutnya dari loop yang membungkusnya (`doc/language.md:2010-2015`):
+`continue` melompat ke iterasi berikutnya dari loop yang membungkusnya (`doc/language.md:2125-2148`):
 
 ```
 for i in 0..5:
@@ -282,8 +291,8 @@ echo "after"
 after
 ```
 
-Loop tanpa akhir bukan error di pin ini (`doc/language.md:1992-2006`). Jalan keluarnya `break`, dan itu bekerja
-karena `while` membuka block implisit. `continue` menguji ulang kondisinya, bukan melewatinya:
+Loop tanpa akhir bukan error di 6.0.0 (`doc/language.md:2121-2122`). Jalan keluarnya `break`, dan itu bekerja karena
+`while` membuka block implisit. `continue` menguji ulang kondisinya, bukan melewatinya:
 
 ```
 var i = 0
@@ -301,8 +310,8 @@ while i < 5:
 5
 ```
 
-Increment-nya duduk sebelum `continue`; pindahkan ke belakang dan loop berhenti bergerak. Itu satu-satunya
-kesalahan `while` yang layak disebut, karena compiler tidak akan menyebutkannya untukmu.
+Increment-nya duduk sebelum `continue`; pindahkan ke belakang dan loop berhenti bergerak. Itu satu-satunya kesalahan
+`while` yang layak disebut, karena compiler tidak akan menyebutkannya untukmu.
 
 ## Parameter `range`: buktinya lokal
 
@@ -326,9 +335,9 @@ Itu compile dan mencetak `digit 7` untuk `showDigit(7)`. Hapus `if`-nya dan pang
 Error: cannot prove 'n' is in range 0..9
 ```
 
-(`src/nimony/contracts_fir.nim:2386-2387`.) Tidak ada runtime check yang dihasilkan, ke dua arah
-(`doc/differences.md:58-62`): nilai yang sampai ke parameter `range` entah dibuktikan sebelum panggilan, atau
-programnya tidak dibangun.
+(`src/nimony/contracts_fir.nim:2780-2781`; bentuk untuk simbol ada di `:2881-2882`.) Tidak ada runtime check yang
+dihasilkan, ke dua arah (`doc/differences.md:28`): nilai yang sampai ke parameter `range` entah dibuktikan sebelum
+panggilan, atau programnya tidak dibangun.
 
 Empat detail menentukan apakah buktinya diterima.
 
@@ -336,18 +345,17 @@ Empat detail menentukan apakah buktinya diterima.
    memanggil `clamped` tanpa menjaga lagi, gagal di panggilan dalam itu. Buktinya tidak ikut berpindah.
 2. **Dua perbandingan bekerja di mana saja**, termasuk pada parameter: `n >= 0 and n <= 9`, atau
    `0 <= n and n <= 9`.
-3. **`n in 0..9` bukan bukti yang sama.** Bentuk itu diterima untuk `var` lokal atau `var` tingkat modul, tapi
-   tidak untuk parameter prosedur, di mana panggilan yang sama tetap gagal dengan
-   `cannot prove 'n' is in range 0..9`. Contoh di guide ditulis dengan `in` (`doc/differences.md:64-65`); pada
-   parameter, tulis perbandingannya.
+3. **`n in 0..9` bukan bukti yang sama.** Bentuk itu diterima untuk `var` atau `let` lokal, tapi tidak untuk
+   parameter prosedur, di mana panggilan yang sama tetap gagal dengan `cannot prove 'n' is in range 0..9`. Contoh di
+   guide memakai dua perbandingan (`doc/differences.md:28`); pada parameter, tulis perbandingannya.
 4. **Nilai hasil hitungan butuh bukti yang mencakup hitungannya.** Engine mengikuti offset konstan: dengan
    penjagaan `n >= 0 and n <= 9`, `clamped(n + 0)` lolos, dan `clamped(n + 1)` gagal dengan
    `cannot prove 'n' stays in range 0..9` karena penjagaan itu menjanjikan `n <= 9`, bukan `n <= 8`. Sempitkan
    penjagaannya ke `n <= 8` dan `n + 1` lolos. Verb-nya berubah dari "is" ke "stays"; kewajibannya tidak.
 
 Assignment ke variabel range adalah konversi, jadi aturan yang sama berlaku dari sisi lain. Literal di luar batas
-ditolak saat deklarasi (`value out of range: 7 notin 0..4`, `doc/differences.md:63-64`), dan nilai bertipe lain
-ditolak dengan pesan bukti:
+ditolak saat deklarasi (`value out of range: 7 notin 0..4`), dan variabel yang tidak bisa dibuktikan engine ditolak
+dengan pesan bukti:
 
 ```
 var r: range[0..4] = 3
@@ -363,11 +371,12 @@ buktikan ulang nilai hasil hitungan terhadap batas yang benar-benar dijanjikan p
 
 > **Apa yang dilakukan Nim 2.** `range` dibela saat runtime ketika nilainya mencapai tipe, jadi nilai yang
 > benar pada saat dipakai diterima sejauh apa pun ia sudah berjalan untuk sampai ke sana. Dicek di host
-> compiler, Nim 2.4.0: mengisikan `7` ke `var r: range[0..4]` berhenti dengan `RangeDefect`, begitu juga `70`
-> yang dikirim ke parameter `range[0..9]`.
+> compiler, Nim 2.4.4: nilai runtime `7` yang di-assign ke `var r: range[0..4]` berhenti dengan `RangeDefect`, begitu
+> juga `70` runtime yang dikirim ke parameter `range[0..9]`. Literal `7` ditolak saat compile sebagai gantinya,
+> dengan `cannot convert 7 to range 0..4(int)`.
 >
 > **Apa yang dilakukan Nimony.** Kewajiban `lo <= value <= hi` pergi ke contracts engine saat compile time dan
-> tidak ada runtime check yang dihasilkan (`doc/differences.md:58-62`). Apa pun yang tidak bisa dibuktikan engine
+> tidak ada runtime check yang dihasilkan (`doc/differences.md:28`). Apa pun yang tidak bisa dibuktikan engine
 > adalah compile error, walaupun nilainya masuk akal saat program jalan.
 >
 > **Apa yang patah kalau kebiasaan lama dibawa.** Pola "validasi sekali, terus teruskan" berhenti compile:
@@ -378,10 +387,16 @@ buktikan ulang nilai hasil hitungan terhadap batas yang benar-benar dijanjikan p
 
 ## Samples
 
-`samples/07-loops-ranges/loops.nim` — setiap konstruksi di bab ini, berurutan, di commit yang dipatok:
+`samples/07-loops-ranges/loops.nim` — setiap konstruksi di bab ini, berurutan. Jalankan dengan kedua backend:
 
 ```
-$ nimony c -r samples/07-loops-ranges/loops.nim
+nimony c -r samples/07-loops-ranges/loops.nim
+nimony n -r samples/07-loops-ranges/loops.nim
+```
+
+Kedua jalan exit 0 dan mencetak 30 baris yang sama:
+
+```
 incl 0
 incl 1
 incl 2
@@ -422,9 +437,10 @@ perbandingan dan menolak `70` di `else`.
 
 1. Tulis `for i in 0..3: echo i`. Harapan: `0 1 2 3`, empat baris. Ubah ke `0..<3`. Harapan: tiga baris.
 2. Hitung putaran `for i in 3..0`. Harapan: `0`. Ganti header-nya dengan `countdown(3, 1)`. Harapan: `3 2 1`.
-   Coba `3 >.. 0`. Harapan: sama.
+   Coba `3 >.. 0`. Harapan: `3 2 1 0`.
 3. Tulis `for i in countup(0, 6, 2)`. Harapan: `0 2 4 6`. Coba `countdown(5, 1, 2)`. Harapan: `5 3 1`. Coba
-   `countup(0, 6, -2)`. Harapan: `value out of range: -2 notin 1..9223372036854775807`.
+   `countdown(5, 1, -1)`. Harapan: `value out of range: -1 notin 1..9223372036854775807`. Coba `countup(0, 6, -2)`.
+   Harapan: pesan yang sama dengan `-2`.
 4. Tulis `for c in 'a'..'c': echo c`. Harapan: `a b c`. Ganti header-nya ke `'c'..'a'`. Harapan: kosong.
 5. Tulis `for i in 0..len("abc"): echo "abc"[i]`. Harapan: ia compile, mencetak `a`, `b`, `c`, lalu berhenti
    dengan `i < len(s) [AssertionDefect]`, exit 1. Ganti header ke `0..<len("abc")`. Harapan: tiga baris, exit 0.
@@ -439,7 +455,3 @@ perbandingan dan menolak `70` di `else`.
     `cannot prove 'n' is in range 0..9`. Ganti `n >= 0 and n <= 9` dengan `n in 0..9`. Harapan: error yang sama.
     Ganti panggilannya jadi `clamped(n + 1)`. Harapan: `cannot prove 'n' stays in range 0..9`. Ganti jadi
     `clamped(n + 0)`. Harapan: compile — offset nol bukan hitungan.
-
-## Checklist chapter
-
-draft 2026-11-12 · tech_review Momo 2026-11-12 · editorial_pass 2026-11-12 · frozen 2026-11-12

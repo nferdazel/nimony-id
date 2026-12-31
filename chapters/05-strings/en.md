@@ -2,13 +2,12 @@
 chapter: 5
 title: Strings
 job: Treat `string` as an ordinary value with no null terminator: build, index, slice, and compare it, and know where `cstring` still appears.
-nimony_version: 0.6.3
-nimony_commit: 4ba90a781b0b22d0821efaa153c129c37cef6143
-toolchain: ~/.local/opt/nimony/4ba90a7
-host_compiler: ~/.local/opt/nim-2.4.0
-status: frozen
-tech_review: Momo 2026-11-12
-editorial_pass: 2026-11-12
+nimony_version: 6.0.0
+nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
+toolchain: ~/.local/opt/nimony/6.0.0
+status: drafting
+tech_review:
+editorial_pass:
 samples: ["samples/05-strings/strings.nim"]
 glossary_added: ["string", "null terminator", "cstring", "slice", "escape sequence", "raw string", "concatenation"]
 ---
@@ -26,7 +25,7 @@ still appears and what converting costs.
 
 ## A string is a value
 
-Every string literal has the type `string` (`doc/language.md:280`), and the builtin `len` returns its length:
+Every string literal has the type `string` (`doc/language.md:295`), and the builtin `len` returns its length:
 
 ```
 let title = "Nimony"
@@ -34,7 +33,7 @@ echo title.len        # 6
 ```
 
 Strings are value types. Assignment copies or moves the payload — there are no reference semantics, so two
-names never point at the same characters (`doc/language.md:284`):
+names never point at the same characters (`doc/language.md:299`):
 
 ```
 var line = "abc"
@@ -49,7 +48,7 @@ it works on its own copy, and the caller's string is untouched. (Chapter 8 cover
 
 ## Building a string
 
-The `&` operator concatenates (`doc/language.md:303`). `add` appends in place and needs a `var`, so it is the
+The `&` operator concatenates (`doc/language.md:318`). `add` appends in place and needs a `var`, so it is the
 cheaper form when you are growing one string in a loop:
 
 ```
@@ -60,7 +59,7 @@ echo line             # strings and values
 ```
 
 `add` takes a `string` or a single `char`. `&` also accepts a `char` on either side
-(`lib/std/system/stringimpl.nim:1062-1063`), which is the simplest way to turn one character into a string:
+(`lib/std/system/stringimpl.nim:1075-1076`), which is the simplest way to turn one character into a string:
 
 ```
 echo "" & 'z'         # z
@@ -68,7 +67,7 @@ echo "" & 'z'         # z
 
 There is no implicit conversion the other way. `"n=" & 42` does not compile — the compiler tries to fit the
 right side into a `char` and reports `expected: char but got: int64`
-(`lib/std/system/stringimpl.nim:1062`). Make the number a string first:
+(`lib/std/system/stringimpl.nim:1075`). Make the number a string first:
 
 ```
 echo "n=" & $42       # n=42
@@ -76,8 +75,8 @@ echo "n=" & $42       # n=42
 
 ## Length, index, slice
 
-A string is indexed like an array, lower bound `0` (`doc/language.md:287-288`), and `s[i]` yields the i-th
-`char`, a byte (`doc/language.md:299-300`).
+A string is indexed like an array, lower bound `0` (`doc/language.md:302`), and `s[i]` yields the i-th
+`char`, a byte (`doc/language.md:314-315`).
 The last character is `s[^1]`:
 
 ```
@@ -87,23 +86,33 @@ echo title[^1]        # y
 ```
 
 An index is **checked**. The indexing routine carries the contract `i < len(s) and i >= 0`
-(`lib/std/system/stringimpl.nim:686`), so reading one past the end is not a quiet `'\0'` — it stops the program:
+(`lib/std/system/stringimpl.nim:697`), so reading one past the end is not a quiet `'\0'`. It stops the program:
 
 ```
-echo "hello"[5]   # runtime: stringimpl.nim(686, 37): i < len(s) [AssertionDefect]
+let s = "hello"
+echo s[5]   # stringimpl.nim(697, 37): i < len(s) [AssertionDefect]
 ```
+
+This listing fails by design. It is not part of the sample.
 
 The runner then prints `FAILURE: nimcache/c/.../probe` and the process exits non-zero.
 
-A check happens when the program runs, not while it compiles: the compiler accepts `s[5]` on a five-character
-string and the assertion fires later. An index you compute is your responsibility.
+A check for a variable index happens when the program runs, not while it compiles: the compiler accepts `s[5]`
+on a five-character string and the assertion fires later. An index you compute is your responsibility.
 
-Checks stay on under `-d:release`; only `-d:danger` turns them off (`nimony --help`), and then `s[5]` reads
-whatever byte follows the payload and the program carries on. I confirmed both at the pin: default and
-`-d:release` stop with the `AssertionDefect` above, `-d:danger` prints the stray byte.
+A literal index is different. The compiler knows the value and rejects it while it compiles:
+
+```
+echo "hello"[5]   # Error: contract violated: i < len(s) and 0 <= i
+```
+
+Checks stay on under `-d:release`. Only `-d:danger` turns them off (`nimony --help`). Then `s[5]` reads the byte
+that follows the payload, and the program carries on. At 6.0.0, the default build and `-d:release` both stop with
+the `AssertionDefect` above. `-d:danger` prints one stray byte instead. The same results come from `nimony c`
+and `nimony n`.
 
 A **slice** behaves differently. `s[a..b]` and `s[a..<b]` return a new string, and the bounds are clamped
-rather than checked (`lib/std/system.nim:649-652` calls `substr`, `lib/std/system/stringimpl.nim:706-717`):
+rather than checked (`lib/std/system.nim:706-709` calls `substr`, `lib/std/system/stringimpl.nim:717-742`):
 `first` is raised to `0`, `last` is lowered to `high(s)`, and an empty range gives `""`.
 
 ```
@@ -114,19 +123,26 @@ echo "abc"[2..1]        # (empty line)
 Every slice is a copy. Slicing is therefore safe, but not free: a loop that slices a long string per iteration
 copies per iteration.
 
-There is no slice **assignment**. `s[0..1] = "HE"` does not compile — string has `[]` for a slice but no `[]=`
-for one. A single character is the only write the index operator allows:
+A slice can also be **assigned**. `s[a..b] = text` replaces the inclusive range `a..b` with `text`
+(`lib/std/system.nim:743-747`). When `text` has another length, the string grows or shrinks. A single character
+is written with `s[i] = c` (`lib/std/system/stringimpl.nim:701`):
 
 ```
 var buffer = "hello"
 buffer[0] = 'H'
 echo buffer             # Hello
+buffer[0..1] = "HE"
+echo buffer             # HEllo
+buffer[1..2] = "a"
+echo buffer             # Halo
 ```
+
+The sample runs this code (`samples/05-strings/strings.nim`).
 
 ## Comparing strings
 
 Strings compare by lexicographical order, and every comparison operator is available
-(`doc/language.md:286-287`):
+(`doc/language.md:301-302`):
 
 ```
 echo "abc" == "abc"     # true
@@ -138,7 +154,7 @@ The third line is worth pausing on: comparison is byte by byte, and in ASCII an 
 its lowercase form. So `"ABC" < "abc"` is `true`, and any "sort these names" code inherits that order unless it
 normalizes case first.
 
-A `case` may also match string literals directly (`doc/language.md:288`, `:290-295`), which makes command
+A `case` may also match string literals directly (`doc/language.md:303-310`), which makes command
 dispatch readable:
 
 ```
@@ -169,10 +185,11 @@ echo "a\tb"   # a, then a tab, then b
 echo r"a\tb"  # a\tb
 ```
 
-A triple-quoted string spans lines and keeps its own line breaks:
+A triple-quoted string spans lines and keeps its own line breaks. The fragment below is not part of the sample.
+It shows the rule:
 
 ```
-let block = """
+let blk = """
   first
   second
   """
@@ -183,7 +200,7 @@ The newline that follows the opening `"""` is dropped; the rest of the indentati
 ## Characters are bytes
 
 The guide is explicit: strings are UTF-8 **by convention**, not by enforcement, and `s[i]` is the i-th
-`char` — a byte — not the i-th unicode character (`doc/language.md:297-300`).
+`char` — a byte — not the i-th unicode character (`doc/language.md:312-315`).
 
 ```
 let utf = "héllo"
@@ -195,12 +212,12 @@ Five letters, six bytes, and index `1` is the first byte of the two-byte `é`, n
 with the string; the indexing contract is simply about bytes.
 
 If you need characters rather than bytes, that is a decoding job, and it does not belong to `[]`: `std/unicode`
-ships `iterator runes*(s: string): Rune` (`lib/std/unicode.nim:1467`) and `runeLen`.
+ships `iterator runes*(s: string): Rune` (`lib/std/unicode.nim:1459`) and `runeLen`.
 
 ## The terminator that is not there
 
 Nim 2 stored a `'\0'` after the last character of every string. Nimony removed it
-(`doc/differences.md:15-18`): the payload is the payload, and the length lives in the string's own header.
+(`doc/differences.md:16-18`): the payload is the payload, and the length lives in the string's own header.
 
 You can see the design from the source rather than from folklore. Converting a string to a C pointer is
 `toCString`, and its first act is to **write** the zero:
@@ -219,7 +236,7 @@ func toCString*(s: var string): cstring not nil =
   ensureTerminatingZero(s)
   result = cast[cstring not nil](rawData(s))
 ```
-(`lib/std/system/stringimpl.nim:1095-1106`)
+(`lib/std/system/stringimpl.nim:1123-1134`)
 
 If a string already carried a terminator, that function would have nothing to do. It also explains the
 signature: `toCString` takes `var string`, because it modifies the buffer. A `let` cannot be converted:
@@ -238,33 +255,36 @@ unless `s` is a literal:
 
 ```
 var s = "hello"
-let c = cstring(s)     # Error: Only string literals can be converted to cstring.
+let c = cstring(s)     # Error: Only string literals and const strings can be converted to cstring.
                        #        Use `toCString` for safe conversion.
 ```
-(`src/nimony/sem.nim:880`)
+(`src/nimony/sem.nim:1017`)
 
-A literal converts because the C compiler stores literals with a zero byte of its own. A runtime string has no
-such byte until someone writes one.
+A literal converts at compile time, so the `cstring` points to read-only memory that lives as long as the program
+does (`doc/language.md:356-358`). A runtime string has no zero byte until `toCString` writes one.
 
 ## Where `cstring` still appears
 
-`cstring` is the C-compatible pointer type (`doc/language.md:306-314`). In this book it appears at the C
+`cstring` is the C-compatible pointer type (`doc/language.md:323-329`). In this book it appears at the C
 boundary and almost nowhere else: Chapter 22 binds C functions, and that is the chapter that leans on it.
 
 The rules you need before then:
 
-- **Length.** `len` on a `cstring` calls C's `strlen`
-  (`lib/std/system/stringimpl.nim:377`, `:369-375`), so it counts until the first zero byte. Unlike `len` on a
-  `string`, its cost depends on the content.
+- **Length.** `len` on a `cstring` calls C's `strlen` (`lib/std/system/stringimpl.nim:368-377`), so it counts
+  until the first zero byte. Unlike `len` on a `string`, its cost depends on the content.
 - **To a string.** `fromCString` copies the bytes into a new `string`
-  (`lib/std/system/stringimpl.nim:1108-1109`). There is also `$`, but it lives in `strutils`
-  (`lib/std/strutils.nim:230`), not in `system` — without `import std/strutils`, `$c` does not compile.
-- **Printing.** `echo` has no `cstring` overload. `echo c` fails even with `strutils` imported; write `echo $c`.
-- **`case`.** A `cstring` works in a `case` the way a string does (`doc/language.md:341`).
+  (`lib/std/system/stringimpl.nim:1119-1121`). There is also `$`. It is defined in `system`
+  (`lib/std/system/dollars.nim:8`), so `$c` works without `import std/strutils`.
+- **Printing.** `echo` takes a `cstring`. Its `write` overload for `cstring` is in `lib/std/syncio.nim:419`, so
+  `echo c` prints the text. `echo $c` prints the same text.
+- **`case`.** A `cstring` works in a `case` the way a string does (`doc/language.md:369`).
 - **Indexing.** The guide states no bounds checking is performed on a `cstring` index
-  (`doc/language.md:312-314`). Treat `c[3]` as an unsafe read: nothing stops you from walking off the end.
-- **Nil.** The type reports as `cstring not nil` in error messages. Nilability is Chapter 13's subject; for
-  now, note only that a `cstring` is not nil by default.
+  (`doc/language.md:327-329`). Treat `c[3]` as an unsafe read: nothing stops you from walking off the end. The
+  value it returns depends on the backend. In the probe run, `cstring"hi"` at index 5 returned `72` under `nimony c` and `123` under `nimony n`. The value is
+  not defined, and it changes with the backend and the index.
+- **Nil.** The type reports as `cstring not nil` in error messages. `let c: cstring = nil` fails with
+  `expected non-nil value` at 6.0.0. Nilability is Chapter 13's subject; for now, note only that a `cstring` is
+  not nil by default.
 
 The direction that matters most is one-way in practice: you convert at the boundary, call the C function, and
 come back with a copy. Do not hold a `cstring` as your working representation of text.
@@ -291,21 +311,22 @@ is where its indexing and unpacking get full treatment.
 
 Note what is **not** here: `insert` and `delete` do not exist for `string` at the pin (`insert` is an
 undeclared identifier, and `delete` resolves only to the `seq` overload and fails with a type mismatch), and
-`setLen` grows or shrinks the string rather than splicing it. Build the string you want with `&`, `add` and
-slicing rather than reaching for an in-place editor.
+`setLen` grows or shrinks the string rather than splicing it. Build the string you want with `&`, `add`, and
+slicing. Slice assignment (`s[a..b] = text`) replaces a range in place.
 
 ## Nim 2 delta: no null terminator
 
 > **What Nim 2 did.** Every string carried a `'\0'` just past its last character. `cstring(s)` was a cast, and
-> `s[s.len]` read that zero.
+> `s[s.len]` read that zero when runtime checks were off. With checks on, `s[s.len]` raised `IndexDefect`
+> (verified with Nim 2.4.4 on this review's date).
 >
-> **What Nimony does.** The payload has no terminator (`doc/differences.md:15-18`). `toCString(var string)`
-> writes one on demand and may make the buffer unique first (`lib/std/system/stringimpl.nim:1095-1106`).
-> `fromCString` copies back (`:1108-1109`).
+> **What Nimony does.** The payload has no terminator (`doc/differences.md:16-18`). `toCString(var string)` writes
+> one on demand and may make the buffer unique first (`lib/std/system/stringimpl.nim:1123-1134`). `fromCString`
+> copies back (`lib/std/system/stringimpl.nim:1119-1121`).
 >
-> **What breaks if you keep the habit.** `cstring(s)` on a variable no longer compiles — `Only string literals
-> can be converted to cstring. Use `toCString` for safe conversion.` — and `toCString` refuses a `let` with
-> `cannot pass s to var/out T parameter`, because terminating in place needs a mutable string. `s[s.len]` used
+> **What breaks if you keep the habit.** `cstring(s)` on a variable no longer compiles — `Only string literals and
+> const strings can be converted to cstring. Use `toCString` for safe conversion.` — and `toCString` refuses a `let`
+> with `cannot pass s to var/out T parameter`, because terminating in place needs a mutable string. `s[s.len]` used
 > as a sentinel stops the program with `i < len(s) [AssertionDefect]` instead of reading a zero (with runtime
 > checks on: `-d:danger` removes the check and you read stray bytes). And code that held a `cstring` across a
 > later mutation of the source string is wrong twice over: the pointer may come from a copy, and the zero is
@@ -313,13 +334,14 @@ slicing rather than reaching for an in-place editor.
 
 ## Samples
 
-`samples/05-strings/strings.nim`, compiled and run at the pinned commit:
+`samples/05-strings/strings.nim`, compiled and run at the pinned commit through both backends:
 
 ```
 nimony c -r samples/05-strings/strings.nim
+nimony n -r samples/05-strings/strings.nim
 ```
 
-Expected output, in order:
+Expected output, in order (the same for both commands):
 
 ```
 6
@@ -341,6 +363,8 @@ n=42
 6
 195
 Hello
+HEllo
+Halo
 clamped
 3
 beta
@@ -349,6 +373,7 @@ beta
 7
 cstring
 cstring
+hi
 cstring case
 ```
 
@@ -367,11 +392,9 @@ is `strlen` stopping at the zero that `toCString` wrote.
 5. Print `"abc"[0..5]` and `"abc"[2..1]`. Expected: `abc`, then an empty line. A slice clamps; an index does
    not.
 6. Print `len("héllo")` and `ord("héllo"[1])`. Expected: `6` and `195`.
-7. Write `echo cstring"hi"`. Expected: no overload for `cstring` in `echo`. Add `import std/strutils` and
-   write `echo $cstring"hi"`. Expected: `hi`.
+7. Write `echo cstring"hi"` with `import std/syncio` only. Expected: `hi`. Write `echo $cstring"hi"` with the same
+   import. Expected: `hi`. No `strutils` import is needed.
 8. Declare `var s = "hello"`, convert with `toCString`, and print `len` of the result. Expected: `5`. Change
    `var` to `let` and expect `cannot pass s to var/out T parameter`.
-
-## Chapter checklist
-
-draft 2026-11-12 · tech_review Momo 2026-11-12 · editorial_pass 2026-11-12 · frozen 2026-11-12
+9. Declare `var buffer = "HEllo"`, then write `buffer[1..1] = "abc"` and print `buffer`. Expected: `Habcllo`.
+10. Write `echo "hello"[5]`. Expected: a compile-time error, `contract violated: i < len(s) and 0 <= i`.

@@ -2,13 +2,12 @@
 appendix: C
 title: The errata index
 job: Say what an erratum is in this book, where the list lives, and how a reader reports one, so a frozen page is corrected in public rather than quietly rewritten.
-nimony_version: 0.6.3
-nimony_commit: 4ba90a781b0b22d0821efaa153c129c37cef6143
-toolchain: ~/.local/opt/nimony/4ba90a7
-host_compiler: ~/.local/opt/nim-2.4.0
-status: frozen
-tech_review: restates the ERRATA.md rule; no technical claim
-editorial_pass: 2026-11-13
+nimony_version: 6.0.0
+nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
+toolchain: ~/.local/opt/nimony/6.0.0
+status: drafting
+tech_review:
+editorial_pass:
 samples: []
 glossary_added: []
 ---
@@ -17,7 +16,7 @@ glossary_added: []
 
 ## The rule
 
-A frozen chapter is not rewritten. Chapters 1 to 24 are frozen at `4ba90a7`, and the pin does not move under them:
+A frozen chapter is not rewritten. Chapters 1 to 24 of the 0.6.3 edition are frozen at `4ba90a7` (tag `v0.1.29`), and the pin does not move under them:
 when a later compiler build changes a behaviour this book teaches, the chapter keeps teaching what was true when it
 shipped, and the change is recorded as an erratum. A reader who checks a claim against a newer `nimony` finds the
 explanation at the page they were reading, not a silent difference.
@@ -32,7 +31,7 @@ wording of this one rests on a single commit.
 - **Open errata** — breaks found after a chapter froze. Two rows as of this edition: Chapter 23 said a statement
   `{.assert: cond.}` is accepted, when at the pin the claim must also be provable, and the sentence was corrected in
   `v0.1.19`; Chapter 10 said a variable index out of range is always caught at runtime, when at the pin three shapes
-  escape the check (`nim-lang/nimony#3001`), and one sentence was added in `v0.1.28`.
+  escape the check (`nim-lang/nimony#3001`), and one sentence was added in `v0.1.28`. At 6.0.0 the handler shape is checked, but two shapes still escape, and `nim-lang/nimony#3001` is open. The Chapter 23 claim is still provable-only at 6.0.0 (probe `half.nim`: `cannot prove assertion: x mod 2 == 0`).
 - **Watch list** — issues known at the pin before any chapter shipped. These are constraints on how a chapter may
   be written, not corrections: a documented behaviour the pin does not have, a message that names the wrong reason,
   a check that does not exist. Each row names the evidence, the sentence the book is therefore allowed to print,
@@ -52,8 +51,9 @@ Defects found while writing the book are separated from errata. A documentation 
 is wrong and the book's sentence stands. A compiler defect is a row that says the compiler is wrong and the chapter
 teaches around it — and, where it is worth filing, an upstream issue. One such defect is filed at the time of this
 edition: `delay()` with no following suspension point stops code generation on an assertion instead of a diagnostic,
-`nim-lang/nimony#2985`, with the fix in `nim-lang/nimony#2988`. The chapter still quotes the assertion, because the
-pin still produces it.
+`nim-lang/nimony#2985` (closed 2026-11-13), with the fix in `nim-lang/nimony#2988` (merged 2026-11-13). At 6.0.0 the same
+input gets the diagnostic (`src/hexer/coro_transform.nim:659`), so the watch row no longer describes the compiler. The
+chapter still quotes the assertion, because the 0.6.3 pin still produces it.
 
 ## Reporting one
 

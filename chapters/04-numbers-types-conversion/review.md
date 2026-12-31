@@ -1,3 +1,104 @@
+## Re-pin to nimony 6.0.0 (2026-12-31, status drafting, tech_review pending)
+
+Pin: `a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff` (nimony `6.0.0`, tag `v6.0.0`). Toolchain: `~/.local/opt/nimony/6.0.0`.
+Citations resolve against the clone `~/.local/opt/nimony/src-6.0.0`. Probe labels `probes/ch04/...` name scratch probes that were not kept: the scratch area was lost when the session was interrupted, so the exit codes were recorded at run time. The sample runs were repeated in a fresh scratch copy and match. Nothing is committed. The verifier was not run.
+
+### Claim table
+
+| # | Claim in en.md | Verdict | Evidence |
+|---|---|---|---|
+| 1 | `int` is pointer-width; `sizeof(int)` is `8` here; `int8`..`int64`, `uint`..`uint64` | HOLDS | `probes/ch04/p04a_sizes` exit 0 (`8`); `doc/language.md:63-72` (cite moved from 59-66, 63-71) |
+| 2 | Literal suffixes `127'i8`, `9223372036854775807'i64`, `255'u8` | HOLDS | `probes/ch04/p04u_literals` exit 0 (`127`, `9223372036854775807`, `255`) |
+| 3 | Signed overflow wraps: `127'i8 + 1'i8` is `-128`; `high(int) + 1 == low(int)`; no error | HOLDS | `numbers.nim` under c (output lines 2 and 4 are `-128`); `probes/ch04/p04q_wrap_int` exit 0 (`true`); `doc/language.md:77-89`. Note: clang prints `-Winteger-overflow` on the C output; that is C compiler output, not nimony |
+| 4 | `doc/differences.md` records wrap instead of `OverflowDefect` | HOLDS (line moved) | `doc/differences.md:26` (was :24) |
+| 5 | C backend compiles with `-fwrapv`; the flag covers `+`, `-`, `*` only; MIN div/mod by `-1` uses a helper | HOLDS (NEW nuance) | `src/nimony/deps.nim:1566, 2630` (`-fwrapv`); `src/lengc/cprelude.nim:461-463` (comment) |
+| 6 | `{.keepOverflowFlag.}` with `overflowFlag()` reports the wrap | HOLDS | `numbers.nim` source lines 19-26 print `-9223372036854775808` and `true` (output lines 6-7); `doc/language.md:91-99` |
+| 7 | `const X = 127'i8 + 1'i8` is `Error: expression overflow at compile time: 127'i8 + 1'i8` | HOLDS | `probes/ch04/p04b_const_overflow` exit 1 at `(2, 18)`, exact text; `src/nimony/expreval.nim:494`; `doc/language.md:101-102` |
+| 8 | Overflow message is at `src/nimony/expreval.nim:466` | CHANGED: re-located to `:494` | Grep of the clone |
+| 9 | `float` is 64 bits; `float32`/`float64` spelled out | HOLDS | `probes/ch04/p04a_sizes` (`sizeof(float)` = 8); `doc/language.md:141-149` |
+| 10 | IEEE exceptions are ignored during execution | HOLDS (doc) | `doc/language.md:157` (was :142) |
+| 11 | `var bad: float = i` (int variable): `type mismatch: got: int64 but wanted: float64` | HOLDS | `probes/ch04/p04c_float_mismatch` exit 1 at `(3, 18)`, exact text |
+| 12 | `var good: float = 3` is fine and prints `3.0` | HOLDS | `probes/ch04/p04m_float_literal` exit 0 (`3.0`) |
+| 13 | `var n: int = 3.0` is rejected: `type mismatch: got: float64 but wanted: int64` | HOLDS | `probes/ch04/p04d_int_from_float` exit 1, exact text |
+| 14 | `/` yields a float; `div` and `mod` stay integer (`3`, `1`, `3.5`) | HOLDS | `probes/ch04/p04e_div` exit 0; `numbers.nim` source lines 29-31 |
+| 15 | `-7 div 2` is `-3`; `-7 mod 3` is `-1`; `-7 / 2` is `-3.5` | HOLDS | `probes/ch04/p04e_div` exit 0 (`-3`, `-1`, `-3.5`) |
+| 16 | `int(3.9)` is `3`; `int(-3.9)` is `-3`; `float(3)` is `3.0` | HOLDS | `probes/ch04/p04l_conv` exit 0; `numbers.nim` lines 34-36; `doc/language.md:2253-2262` (was 2138-2160) |
+| 17 | `int8(200)` compiles and prints `-56`; narrowing does not check | HOLDS (behaviour); the doc claim is BROKEN | `p04l_conv` exit 0 (`-56`); `var v = 200; int8(v)` also `-56` at run time. `doc/language.md:2255-2258` says a failing conversion raises an exception; that does not happen at 6.0.0 |
+| 18 | The pin's test suite relies on the signed wrap (`int8(wb)` is `-56`) | HOLDS (clone) | `tests/nimony/errmsgs/tconvsignchange.nim:84-88`; comment at `:85`; `int8(e)` at `:87`. The 0.6.3 text had UNVERIFIED because the archive has no test tree; the clone has the file |
+| 19 | `toInt`/`toFloat` exist only for `Rational[T]` | HOLDS | `lib/std/rationals.nim:137,141` (unchanged) |
+| 20 | `3.7.toInt` fails with `undeclared field: 'toInt' for type float64` | HOLDS | `probes/ch04/p04f_tointeger` exit 1 at `(2, 9)`, exact text. `doc/language.md:2261-2262` still names them as the idiom |
+| 21 | `bool` is one byte; `ord(false)` is `0`; `ord(true)` is `1` | HOLDS | `probes/ch04/p04h_char` exit 0 (`0`, `1`); `p04a_sizes` (`sizeof(bool)` = 1); `doc/language.md:164-187` |
+| 22 | `and`/`or` short-circuit, so `p != nil and p.next != nil` is safe | CHANGED: safe for parameters, loops and locals; refused for a module-level nil-initialised `var` | `p04g2_nested`, `p04g3_param_and`, `p04g4_while_doc`, `p04g6_local_nil_var` exit 0. `p04g7_global_nil` exit 1 and `p04g_boolshort` exit 1: `cannot analyze expression is not nil: p` (`src/nimony/contracts.nim:293`). `doc/language.md:176-184` |
+| 23 | `char` is one byte; `ord('a')` is `97`; `chr(97)` is `a`; `'a' < 'b'` is `true` | HOLDS | `probes/ch04/p04h_char` exit 0; `numbers.nim` lines 42-44 (output lines 17-19) |
+| 24 | `chr` is at `lib/std/system.nim:249-251` | CHANGED: `func chr*` is at `lib/std/system.nim:263` | Grep of the clone; `:249-251` holds no `chr` |
+| 25 | A `char` cannot hold a UTF-8 character; `'é'` does not fit | HOLDS | `probes/ch04/p04r_char_bytes` exit 1 (`missing closing ' for character literal`), `src/nifler2/nimlexer.nim:858`; `p04s_char_nonascii` `'\xC3'` exit 0, `sizeof` 1 |
+| 26 | `range[0..9]`: `var five: Digit = 5`; `ord(five)` is `5` | HOLDS | `numbers.nim` lines 47-50 (output lines 20-21) |
+| 27 | Literal out of range: `Error: value out of range: 10 notin 0..9` | HOLDS | `probes/ch04/p04i_range_lit` exit 1 at `(3, 16)`, exact text; `src/nimony/contracts_fir.nim:2879` |
+| 28 | Unproven conversion: `Error: cannot prove 'step' is in range 0..9` | HOLDS | `probes/ch04/p04j_range_conv` exit 1 at `(4, 22)`, exact text; `src/nimony/contracts_fir.nim:2781` |
+| 29 | A guard makes the conversion compile | HOLDS | `probes/ch04/p04k_range_guard` exit 0 (`0`) |
+| 30 | Nim 2 delta: `try`/`except OverflowDefect` around arithmetic is "dead code that still compiles" | BROKEN: the habit fails at build time | `probes/ch04/p04o_overflowdefect` exit 1: `(5, 8) Error: undeclared identifier: OverflowDefect`. No `OverflowDefect` is declared in `lib/` or `src/`. Box rewritten |
+| 31 | `sizeof(int)` is `4` on a 32-bit target | UNVERIFIED | No 32-bit build was run. `nimony --help` lists `--bits:32`. The chapter marks the value as unverified |
+| 32 | `numbers.nim` under c: 21 output lines, identical to the chapter list | HOLDS | Sample block below. (The G1 findings file said 23 lines; the actual count is 21.) |
+| 33 | NEW: integer `div`/`mod` by a run-time zero writes `division by zero` and terminates; not catchable | HOLDS | `probes/ch04/p04n_div_zero_runtime` exit 1; `lib/std/system/panics.nim:124-129`; `doc/differences.md:27` |
+| 34 | NEW: a constant zero divisor is a compile error: `division by zero: '0' is 0` | HOLDS | `probes/ch04/p04v_div0_const` exit 1, exact text; `src/nimony/contracts_fir.nim:4553`; `doc/language.md:104-116` |
+| 35 | NEW: `-d:danger` removes the run-time divisor check | UNVERIFIED (doc only) | `doc/language.md:104-116` describes it; the chapter says the build was not tested |
+
+### Sample verification
+
+Scratch copy of `samples/` (`probes/ch04/s`), toolchain `~/.local/opt/nimony/6.0.0/bin/nimony`, run from the copy root:
+
+```
+nimony c -r samples/04-numbers-types-conversion/numbers.nim   -> exit 0, 21 lines
+nimony n -r samples/04-numbers-types-conversion/numbers.nim   -> exit 1, 4 lines (exempt)
+```
+
+- `c`: output is byte-identical to the 21-line expected list in en.md (`-128`, `-9223372036854775808`, `true`, `-56`, `97`, `a`, and so on).
+  The chapter's list is correct at 21 lines.
+- `n`: exit 1. The last lines are `Error: unhandled exception: arkham a64n: emitValue(fused) expr ovf [AssertionDefect]`,
+  then `nifmake: command failed (exit code 1): ~/.local/opt/nimony/6.0.0/bin/arkham ...` and a `FAILURE:` line. This matches
+  the exemption. The book's claim for this sample is made under `c`.
+
+The verifier was not run, so no `PASS`/`SKIP` lines are claimed from it. `numbers.nim` was not edited.
+
+### Citations re-located (old -> new)
+
+Old (0.6.3) -> new, all resolved in the clone:
+
+- `doc/differences.md:24` -> `doc/differences.md:26`
+- `doc/language.md:59-66` -> `:63`; `:63-71` -> `:63-72`
+- `doc/language.md:76-90` -> `:77-89` (`-fwrapv` at `:83`)
+- `doc/language.md:92-104` -> `:91-99` (keepOverflowFlag) and `:101-102` (constant overflow); `:98-104` -> `:101-102`
+- `doc/language.md:126-140` -> `:141-149`; `:139-140` -> `:154-155`; `:142` -> `:157`
+- `doc/language.md:1106-1108` -> `:1214` (isIntLiteral), Convertible relation `:1205-1216` (old Convertible cite `:1097` gone)
+- `doc/language.md:149-172` -> `:164-187`; `:175-181` -> `:190-193`
+- `doc/language.md:2138-2160` -> `:2253-2262`; `:2144-2148` -> `:2261-2262`; `:2159-2162` -> `:2274-2277`
+- `lib/std/system.nim:249-251` -> `lib/std/system.nim:263`
+- `src/nimony/expreval.nim:466` -> `src/nimony/expreval.nim:494`
+- Unchanged: `lib/std/rationals.nim:137,141`; `tests/nimony/errmsgs/tconvsignchange.nim:84-88`
+
+Added: `doc/language.md:83, 2255-2258, 101-102, 176-184`; `doc/differences.md:27`; `src/lengc/cprelude.nim:461-463`;
+`src/nimony/deps.nim:1566, 2630`; `src/nimony/contracts.nim:293`; `src/nimony/contracts_fir.nim:2781, 2879, 4553`;
+`src/nifler2/nimlexer.nim:858`; `lib/std/system/panics.nim:124-129`.
+
+Re-located: 17 of 19 old cites (every moved cite resolved). Not re-locatable: 0.
+
+### Open items for the human tech review
+
+1. `numbers.nim` under `nimony n` is exempt (row 32 and the sample block). `tools/verify-samples.sh` says the reason is in
+   ERRATA.md, but ERRATA.md has no such entry. The ERRATA owner must add it.
+2. Conversion doc (row 17). `doc/language.md:2255-2258` says a failing conversion raises. At 6.0.0 signed narrowing is silent.
+   The chapter states the behaviour. The doc needs an owner decision.
+3. ERRATA.md row for `toInt`/`toFloat` (Chapter 4 row, doc gap) is still true at 6.0.0 (`doc/language.md:2261-2262`).
+4. 32-bit width (row 31) is unverified. The sample line `8` is this 64-bit host only.
+5. `-d:danger` (row 35) and the bool operator list beyond `and`/`or` (`not`, `xor`, comparisons) come from the doc and were not probed.
+6. Row 22 is a real limitation. The chapter now says so. The owner should confirm the wording.
+7. The clang `-Winteger-overflow` warning (row 3) appears in the C compiler's output for constant wrapping. Decide whether the
+   chapter mentions it.
+8. Glossary. `glossary_added` lists `integer type`, `floating-point type`, `narrowing conversion`, `wrapping overflow`,
+   `range type`. GLOSSARY.md was not edited. Check that the wrapping-overflow entry matches the 6.0.0 behaviour.
+
+## Edisi 0.6.3 (tag v0.1.29)
+
 # Chapter 4 — review record
 
 Draft: 2026-11-12, Aksara. Pin: `4ba90a781b0b22d0821efaa153c129c37cef6143` (nimony `0.6.3`).

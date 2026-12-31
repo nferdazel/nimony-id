@@ -1,3 +1,97 @@
+## Re-pin to nimony 6.0.0 (2026-12-31, status drafting, tech_review pending)
+
+Pin: nimony `6.0.0`, tag `v6.0.0`, commit `a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff`. Toolchain
+`~/.local/opt/nimony/6.0.0`. Citations were re-located against the source clone `~/.local/opt/nimony/src-6.0.0`,
+not the binary archive. Old line numbers are in parentheses. Status is drafting. Technical review is pending.
+The 0.6.3 record below stays as history.
+
+Probe sources: `/tmp/nimony6-swarm/g2/c8/` (`d01`–`d32` for the claims, `e01`–`e04` for the follow-up checks;
+output in `<name>_c.out` and `<name>_n.out`). Host Nim probes: `/tmp/nimony6-swarm/g2/nim2/`.
+
+### Claim table
+
+| # | Claim at 6.0.0 | Evidence | Probe | Verdict |
+| --- | --- | --- | --- | --- |
+| 1 | `proc` block body and single-expression body are the same routine | `doc/language.md:2329-2331` (was `:2211-2218`); `lib/std/colors.nim:20` (was `:21`); `lib/std/syncio.nim:282` (was `:293`) | `d01.nim` (`10 15`, c and n) | HOLDS (re-cited) |
+| 2 | Parameter types apply across commas up to a semicolon | `doc/language.md:2331-2336` (was `:2218-2224`) | `d31.nim` (`3.5`, c and n) | HOLDS (re-cited) |
+| 3 | `proc bad(a; b: int)` fails with `type or init value expected` at the parameter | none (behaviour) | `d30.nim` (exit 1, c and n) | HOLDS |
+| 4 | Statement list expression: the last expression is the result | `doc/language.md:1669-1673` (was `:1552-1560`) | `d02.nim` (`body`, `5`), `d03.nim` (`5` after `result = 1`) | HOLDS (re-cited) |
+| 5 | `result` is an implicit variable | `doc/language.md:2358-2360` (was `:2243-2245`) | `d04.nim` (`5`) | HOLDS (re-cited) |
+| 6 | A routine with no `result` assignment fails with `cannot prove that result has been initialized` | `src/nimony/contracts_fir.nim:7130-7131` (was `src/nimony/contracts_fir.nim:6065`) | `d05.nim` (exit 1, c and n) | CHANGED (re-cited; same wording) |
+| 7 | `return expr` means `result = expr` then `return`; `return` alone returns `result` | `doc/language.md:2034-2041` (was `:1915-1921`, `:1924-1926`) | `d06.nim` (`1 0`, `pass`, `checked 10`) | HOLDS (re-cited) |
+| 8 | A default value is re-evaluated on every call | `doc/language.md:2349-2352` (was `:2234-2241`) | `e01.nim`: the counter form is rejected (see row 10); the plain re-evaluation is not demonstrated | HOLDS as documented; demonstration blocked |
+| 9 | Default values with `pad`: `pad(7)` is `21`, `pad(7, 2)` is `14` | `doc/language.md:2349-2354` (was `:2234-2241`) | `d07.nim` (`21`, `14`, c and n) | CHANGED (was `pad(7, 2)` is `21` in the 0.6.3 text; arithmetic was wrong) |
+| 10 | A module-level counter in a default is rejected: `unsynchronized access to global variable 'counter'` | `src/nimony/contracts_fir.nim:4588` | `e01.nim` (exit 1, c and n) | HOLDS (new citation) |
+| 11 | A default that names an earlier parameter is a compile error (`a default value cannot refer to parameter 'x'`) | `src/nimony/sem.nim:2446` | `d08.nim` (exit 1, c and n) | CHANGED (was a C-backend `[Bug] could not find symbol: x.0`) |
+| 12 | Named arguments: `pad(width = 2, n = 7)` is `14`; `pad(n = 7)` is `21` | `doc/tags.md:33` (unchanged) | `d07.nim`, `e03.nim` (c and n) | HOLDS |
+| 13 | `pad(count = 1)` fails with `named argument not found`; `pad(1, 2, 3)` fails with `too many arguments` | `src/nimony/sigmatch.nim:314`, `:310` | `d09.nim`, `d10.nim` (exit 1, c and n) | HOLDS (re-cited) |
+| 14 | Argument order matters for an asymmetric routine (`sub(7, 2)` is `5`, `sub(2, 7)` is `-5`, `sub(b = 2, a = 7)` is `5`) | none (behaviour) | `e02.nim` (c and n) | NEW (added to the chapter) |
+| 15 | `var` parameter: `bump(n)` changes the caller's variable (`6`) | `doc/language.md:2519-2522` (was `:2350-2372`, `:2370-2372`) | `d11.nim` (c and n) | HOLDS (re-cited) |
+| 16 | `bump(7)` fails with `cannot pass 7 to var/out T parameter` | none (behaviour) | `d12.nim` (exit 1, c and n) | HOLDS |
+| 17 | `out` parameters: `split` gives `1 3`; a path that skips `r` fails with `cannot prove that r has been initialized` | `doc/language.md:2989-2991` (was `:2765`, `:2765-2790`); `src/nimony/contracts_fir.nim:7133-7134` (was `:2782-2790`) | `d14.nim` (`1 3`), `d13.nim` (exit 1, c and n) | HOLDS (re-cited; the chapter's old `y` example is now the `r` example) |
+| 18 | An `out` parameter may be read before it is written; the read returns the caller's value | `doc/language.md:2989-2991` (was `:2765`) | `d15.nim` (`before 9`), `d16.nim` (`before 0`) | HOLDS |
+| 19 | Tuple return `divmod` gives `1 3` | sample `divmod`; the guide does not show it (no citation) | `d17.nim` (`1 3`, c and n) | HOLDS (no guide citation) |
+| 20 | `sink` parameter keeps the caller's variable (`sink after abc`) | `doc/language.md:4028-4036` (was `:3626-3636`) | `d18.nim` (c and n) | HOLDS (re-cited) |
+| 21 | `func` is `noSideEffect`; a `func` that echoes fails with ``cannot call a routine with side effects from a `.noSideEffect` context`` | `doc/language.md:3353-3355` (was `:3115-3119`); `src/nimony/derefs.nim:801` | `d20.nim` (exit 1, c and n; location inside `syncio.nim(516, 5)`) | CHANGED (backticks added to the message) |
+| 22 | `{.sideEffect.}` on a `func` makes the call build and run | `doc/language.md:3398` | `d21.nim` (`side`, `49`) | HOLDS |
+| 23 | A `func` may grow a caller's `var seq`; a `func` writing `n.x` through a `ref` is rejected | `doc/language.md:3367` (was `:3121`) | `d22.nim` (`1`), `d23.nim` (exit 1, c and n; message uses backticks around `.noSideEffect`) | CHANGED (backticks in message) |
+| 24 | There is no `noSideEffect` inference | `doc/language.md:3392` (was `:3156`) | none (guide sentence) | HOLDS as documented |
+| 25 | `add(1, 2)` as a statement fails with ``expression of type `int64` must be discarded`` | `src/nimony/sem.nim:762`; `doc/language.md:1685-1689` (was `:1577-1578`, `:1562-1578`) | `d24.nim` (exit 1, c and n) | HOLDS (re-cited) |
+| 26 | `let x = greet("a")` does not build | none (behaviour) | `d32.nim`: `expression 'greet("a")' has no type (or is ambiguous)` (exit 1, c and n) | HOLDS (message quoted) |
+| 27 | Dot form `5.add(6)` is `11`; `1.optarg(optarg(8))` is `9` | `doc/language.md:3062-3068` (was `:2836-2866`) | `d25.nim` (`11`, `9`, c and n) | HOLDS (re-cited; "as the guide's example says" removed) |
+| 28 | Command form `note "no parens"` works; `singlearg 2` builds; `let r = add 1, 2` fails with `invalid indentation` | `doc/language.md:3094-3100` (was `:2868-2875`) | `d26.nim` (`note no parens`, `3`), `d27.nim` (exit 1, c and n) | CHANGED (guide prediction `too many arguments` not confirmed; `invalid indentation` observed) |
+| 29 | `echo f` with a no-argument routine is a type mismatch listing eleven `write` overloads | `lib/std/syncio.nim:378-419` (was `doc/language.md:2891-2893`, eight overloads) | `d28.nim` (exit 1, c and n; 11 declarations) | CHANGED (count is eleven) |
+| 30 | Recursion: `fact(5)` is `120` | `doc/language.md:2389` (was `:2274`) | `d29.nim` (`120`, c and n) | HOLDS (re-cited) |
+| 31 | A call may appear above its declaration; a missing name is `undeclared identifier` | none (behaviour) | `d29.nim` (`5`), `e04.nim` (`undeclared identifier: 'nothere'`, c and n) | HOLDS |
+| 32 | Calling forms: positional, dot, command | `doc/language.md:2376-2386` (was `:2261-2272`) | `d25.nim`, `d26.nim` | HOLDS (re-cited) |
+| 33 | Sample `procedures.nim` prints 21 lines, exit 0, identical under `c` and `n` | sample | `/tmp/nimony6-swarm/g2/s3/samples/08-procedures/procedures.nim` | HOLDS |
+
+Row 8 has a correction. The 0.6.3 chapter said the guide did not state re-evaluation. The 6.0.0 guide does state it
+(`doc/language.md:2349-2352`). The chapter now cites that line. The module-level counter demonstration is blocked
+by row 10, so the chapter does not show the effect.
+
+### Sample verification (6.0.0, both backends)
+
+```
+toolchain ~/.local/opt/nimony/6.0.0/bin/nimony  (nimony 6.0.0, commit a02d1c5c)
+scratch copy: /tmp/nimony6-swarm/g2/s3/samples
+nimony c -r samples/08-procedures/procedures.nim   exit=0   stdout=21 lines
+nimony n -r samples/08-procedures/procedures.nim   exit=0   stdout=21 lines
+stdout of c and n: identical (cmp, no difference)
+tools/verify-samples.sh: not run (writer rule)
+```
+
+### Citations re-located
+
+`en.md` and `id.md` now point at the 6.0.0 clone. Each old number is shown in the claim table. Two citations are
+not re-locatable as before: the guide has no tuple example for row 19, and the `echo` overload count is from the
+compiler output (row 29), not from the guide. The rest resolve in `doc/language.md`, `doc/tags.md`, or `src/nimony`.
+
+### Open items for human tech review
+
+1. Row 8: the re-evaluation is documented, but the book does not show it. Decide whether a `.sync`-based example
+   belongs in this chapter, or whether the chapter states the rule only.
+2. Row 14: argument order for an asymmetric routine is new text. Confirm the example.
+3. Row 28: the guide predicts `too many arguments` for `let r = add 1, 2`. The compiler reports `invalid indentation`.
+   Confirm which message the chapter should teach.
+4. Row 21 and row 23: the location of the `.noSideEffect` error is inside `lib/std/syncio.nim(516, 5)`, not the
+   user's `echo`. Confirm that the chapter's wording ("the error points into syncio") is the one to keep.
+5. Row 22: the `{.sideEffect.}` override is documented in the guide (`doc/language.md:3398`) and probed. Confirm
+   that the book's description of it is current.
+6. Row 17: the sample's `split` example has no `if`. The `r`-inside-`if false:` shape is a probe (`d13`), and the
+   chapter uses it only as a check.
+
+### ERRATA rows (not edited here)
+
+- Default referring to a parameter: the 0.6.3 `[Bug]` row is resolved at 6.0.0 (now a compile error from the
+  front end, `sem.nim:2446`). Mark it changed.
+- `pad(7, 2)` arithmetic: the 0.6.3 claim "pad(7, 2) is 21" is wrong. The answer is `14`. Mark it fixed.
+- `echo` overload count: the 0.6.3 claim of eight overloads is wrong. The count is eleven. Mark it fixed.
+- `.noSideEffect` message: backticks are part of the message at 6.0.0.
+- `let r = add 1, 2`: the guide predicts `too many arguments`, the compiler reports `invalid indentation`.
+
+## Edisi 0.6.3 (tag v0.1.29)
+
 # Chapter 8 — review record
 
 Draft: 2026-11-12, Aksara. Pin: `4ba90a781b0b22d0821efaa153c129c37cef6143` (nimony `0.6.3`).

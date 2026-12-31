@@ -2,13 +2,12 @@
 chapter: 3
 title: Values, Names, and Mutability
 job: Introduce `let`, `var`, `const`, lexical scope, and the fact that names are case-sensitive.
-nimony_version: 0.6.3
-nimony_commit: 4ba90a781b0b22d0821efaa153c129c37cef6143
-toolchain: ~/.local/opt/nimony/4ba90a7
-host_compiler: ~/.local/opt/nim-2.4.0
-status: frozen
-tech_review: Momo 2026-11-12
-editorial_pass: 2026-11-12
+nimony_version: 6.0.0
+nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
+toolchain: ~/.local/opt/nimony/6.0.0
+status: drafting
+tech_review:
+editorial_pass:
 samples: ["samples/03-values-names-mutability/values.nim"]
 glossary_added: ["let variable", "case-sensitive identifier", "scope (of a name)", "zero value"]
 ---
@@ -22,18 +21,18 @@ Nimony memberimu tiga cara menempelkan nama pada sebuah nilai, dan ketiganya han
 ditetapkan sebelum program berjalan. `let` bilang tidak, dan nilainya ditetapkan saat deklarasinya dijalankan.
 `var` bilang bisa.
 
-Itu seluruh aturannya, dan layak dipelajari persis sekarang karena hampir semua bab berikutnya jadi lebih
-mudah dibaca begitu kamu tahu nama mana yang boleh berubah. Bab ini juga membahas dua hal tentang nama itu
-sendiri yang berbeda dari Nim 2: ejaannya harus persis, dan sebuah nama hanya hidup di block yang mendeklarasikannya.
+Itu seluruh aturannya, dan layak dipelajari persis sekarang karena hampir semua bab berikutnya jadi lebih mudah
+dibaca begitu kamu tahu nama mana yang boleh berubah. Bab ini juga membahas dua hal tentang nama itu sendiri yang
+berbeda dari Nim 2: ejaannya harus persis, dan sebuah nama hanya hidup di block yang mendeklarasikannya.
 
 ## Tiga deklarasi, tiga janji
 
 ### `const`: ditetapkan sebelum program berjalan
 
-`const` terikat pada constant expression. `doc/language.md` di pin membatasinya ke literal, operator
-bawaan, konstanta yang sudah dideklarasikan sebelumnya, dan panggilan routine yang semua argumennya bisa
-dievaluasi saat compile time (`doc/language.md:24-31`). Nilainya selesai saat kompilasi, jadi ketika programmu
-mulai berjalan tidak ada lagi yang perlu dihitung.
+`const` terikat pada constant expression. `doc/language.md` di pin membatasinya ke literal, operator bawaan,
+konstanta yang sudah dideklarasikan sebelumnya, dan panggilan routine yang semua argumennya bisa dievaluasi saat
+compile time (`doc/language.md:25-32`). Nilainya selesai saat kompilasi, jadi ketika programmu mulai berjalan tidak
+ada lagi yang perlu dihitung.
 
 ```
 const Language = "nimony"
@@ -48,9 +47,9 @@ proc double(x: int): int = x * 2
 const Twice = double(4)          # 8, computed while compiling
 ```
 
-`doc/language.md:1711-1733` menambah satu hal lagi: simbol konstanta boleh dipakai sebagai constant expression,
-dan bagian nilai dari tiap konstanta membuka scope-nya sendiri, jadi nama yang dideklarasikan di dalamnya tidak
-bocor ke baris berikutnya.
+Bagian const mengubah subjek setelah itu: simbol konstanta boleh dipakai sebagai constant expression, dan bagian nilai
+dari tiap konstanta membuka scope-nya sendiri, jadi nama yang dideklarasikan di dalamnya tidak bocor ke baris
+berikutnya (`doc/language.md:1837-1840`).
 
 ### `let`: satu kali penetapan
 
@@ -68,15 +67,26 @@ Menulis ke sana adalah compile error, bukan error saat runtime:
 Error: invalid reassignment to `let` variable
 ```
 
-`doc/language.md:1640-1655` menambahkan dua konsekuensi yang layak kamu tahu sebelum kaget. `let`
-bukan l-value, jadi ia tidak bisa dilewatkan ke parameter `var` dan alamatnya tidak bisa diambil. Dan karena
-nilainya immutable sejak awal, `let` wajib punya initializer — satu-satunya pengecualian adalah deklarasi
-yang mengambil nilainya dari kode native lewat pragma bergaya `importc`.
+Language guide membuat dua klaim tentang `let` yang tidak keduanya berlaku di 6.0.0. Guide bilang variabel `let`
+bukan l-value, jadi ia tidak bisa dilewatkan ke parameter `var`, dan alamatnya tidak bisa diambil
+(`doc/language.md:1760-1761`). Bagian pertama berlaku: melewatkan `let` ke parameter `var` ditolak dengan
+`cannot pass x to var/out T parameter` (`src/nimony/derefs.nim:1192`). Bagian kedua tidak berlaku. Bagian `addr`
+di guide yang sama bilang mengambil alamat variabel `let` diizinkan (`doc/language.md:2315-2317`), dan
+`let p = addr x` memang ter-compile di 6.0.0. Buku ini mengikuti compiler di sini dan mencatat kontradiksinya untuk
+tech review manusia.
+
+Guide juga bilang `let` wajib mendefinisikan nilai saat dideklarasikan, dengan satu pengecualian untuk pragma bergaya
+`importc` (`doc/language.md:1765-1768`). Compiler tidak menegakkan aturan itu dalam bentuk yang diberikan guide.
+`let x: int` di level modul tanpa nilai ter-compile dan terbaca `0`. `let x: int` lokal ter-compile saat setiap
+jalur menetapkannya sebelum dipakai, dan bagian strict definitions memang mengizinkan bentuk itu
+(`doc/language.md:2497-2499`). Jika ada jalur yang tidak menetapkannya, compiler berhenti dengan
+`cannot prove that x has been initialized` (`src/nimony/contracts_fir.nim:4668`). Pengecualian `importc` belum
+diuji ulang di edisi ini.
 
 ### `var`: yang boleh ditulis ulang
 
-`var` mendeklarasikan nama yang bisa diubah. Inilah deklarasi yang berubah, dan di Nimony ini juga yang paling
-banyak diperiksa:
+`var` mendeklarasikan nama yang bisa diubah. Inilah deklarasi yang berubah, dan di Nimony ini juga yang paling banyak
+diperiksa:
 
 ```
 var total = 0
@@ -84,30 +94,44 @@ for i in 1 .. limit:
   total = total + i
 ```
 
-`var` di level modul mulai dari zero value tipenya, ditulis atau tidak ditulis: `int` terbaca `0`,
-`string` terbaca `""`, dan object yang tersusun dari keduanya terbaca serba nol.
+`var` di level modul mulai dari zero value tipenya, ditulis atau tidak ditulis: `int` terbaca `0`, `string` terbaca
+`""`, dan object yang tersusun dari keduanya terbaca serba nol.
 
-Di dalam routine, aturannya yang tertulis di guide (`doc/language.md:1591-1630`): sebuah local harus terbukti
+`var` di level modul adalah global, dan global punya satu aturan tambahan. Routine yang membaca atau menulis global
+ditolak kecuali aksesnya disinkronkan. Untuk routine yang membaca satu global, compiler melaporkan:
+
+```
+Error: unsynchronized access to global variable 'g'; pass it to a `.sync` routine or use `{.cast(assumeSync).}`
+```
+
+(`src/nimony/contracts_fir.nim:4588`). Contoh di bab ini hanya menyentuh global dari kode level modul, jadi aturan
+itu tidak terpicu di sini. Konkurensi ada di Bab 24.
+
+Di dalam routine, aturannya berasal dari control flow analysis (`doc/language.md:1737`): sebuah local harus terbukti
 sudah ditulis sebelum dibaca. `var chosen: int` yang tidak ditulis di jalur mana pun menghentikan build dengan
-`Error: cannot prove that chosen has been initialized`; menulis di kedua cabang memenuhi analisisnya, menulis di
-satu cabang saja tidak.
+`Error: cannot prove that chosen has been initialized`; menulis di kedua cabang memenuhi analisisnya, menulis di satu
+cabang saja tidak.
 
-Pemeriksaannya soal bukti, bukan soal tipe: `int` juga gagal di situ. Kasus yang berbeda adalah `var` di level
-modul dengan tipe yang tidak punya default value — itu langsung ditolak di deklarasinya:
+Pemeriksaannya soal bukti, bukan soal tipe: `int` juga gagal di situ. Kasus yang berbeda adalah `var` di level modul
+dengan tipe yang tidak punya default value — itu langsung ditolak di deklarasinya:
 
 ```
 Error: 'base' is of type 'ref int64 not nil', which has no default value (it contains a not-nil pointer): give it an initial value
 ```
 
-`{.noinit.}` mematikan pemeriksaan itu dan menyerahkan storage mentahnya kepadamu: dibaca sebelum ditulis, isinya
-apa pun yang kebetulan ada di memori, bukan `0`.
+`{.noinit.}` mematikan pemeriksaan itu dan menyerahkan storage mentahnya kepadamu: dibaca sebelum ditulis, isinya apa
+pun yang kebetulan ada di memori, bukan `0` (`doc/language.md:1723`).
+
+Local yang dideklarasikan tetapi tidak pernah dibaca juga merupakan error di 6.0.0, dengan pesan
+``'v' is declared but not used; mark it `{.used.}` if that is intended`` (`src/nimony/derefs.nim:768`). Variabel level
+modul tidak diperiksa dengan cara ini.
 
 ## Nama peka huruf besar-kecil
 
 Ini perbedaan pertama yang nyata dari Nim 2, dan perbedaannya hanya di ejaan.
 
 Nimony case-sensitive: dua identifier yang beda huruf besar-kecil adalah dua identifier (`doc/language.md:7`;
-`doc/differences.md:22`). Jadi ini ter-compile, dan kedua nama tetap hidup:
+`doc/differences.md:23`). Jadi ini ter-compile, dan kedua nama tetap hidup:
 
 ```
 let step = 2
@@ -122,9 +146,9 @@ Tidak ada "mirip-mirip". Memakai ejaan yang tidak ada adalah error di titik pema
 Error: undeclared identifier: my_value
 ```
 
-padahal deklarasinya `let myValue = 1`. Alasan perubahan ini disebut terus terang di language guide —
-kesederhanaan implementasi — dan bisa berubah di masa depan, yang justru jadi alasan buku ini menyebutnya di pin,
-bukan sebagai kebenaran permanen.
+padahal deklarasinya `let myValue = 1`. Alasan perubahan ini disebut terus terang di language guide — kesederhanaan
+implementasi — dan bisa berubah di masa depan, yang justru jadi alasan buku ini menyebutnya di pin, bukan sebagai
+kebenaran permanen.
 
 Kalau kamu mem-port sebuah modul dan butuh aturan Nim 2 kembali, jalan keluarnya ada dan sifatnya per modul:
 
@@ -132,14 +156,15 @@ Kalau kamu mem-port sebuah modul dan butuh aturan Nim 2 kembali, jalan keluarnya
 {.feature: "ignoreStyle".}
 ```
 
-Dengan baris itu di atas, `myValue`, `my_value` dan `myvalue` menunjuk ke simbol yang sama. Itu switch
-kompatibilitas, bukan gaya yang diajarkan buku ini; kode yang ditulis baru sebaiknya mengeja nama dengan persis.
+Dengan baris itu di atas, `myValue`, `my_value` dan `myvalue` menunjuk ke simbol yang sama (pencariannya ada di
+`src/nimony/identstyle.nim:9`). Itu switch kompatibilitas, bukan gaya yang diajarkan buku ini; kode yang ditulis baru
+sebaiknya mengeja nama dengan persis.
 
 ## Di mana sebuah nama hidup
 
 Sebuah identifier berlaku dari titik deklarasinya sampai akhir block tempat ia dideklarasikan
-(`doc/language.md:4752-4765`). Block yang lebih dalam boleh mendeklarasikan ejaan yang sama lagi, dan di dalam
-block itu deklarasi dalamnya yang kamu dapat:
+(`doc/language.md:5204-5215`). Block yang lebih dalam boleh mendeklarasikan ejaan yang sama lagi, dan di dalam block
+itu deklarasi dalamnya yang kamu dapat:
 
 ```
 block:
@@ -149,10 +174,10 @@ block:
 echo step       # 2 — the outer let, untouched
 ```
 
-Dua aturan membuat ini tidak jadi teka-teki. Sebuah identifier tidak bisa dideklarasikan ulang di block yang
-*sama*, hanya di block yang bersarang — compiler-nya bilang `Error: attempt to redeclare: step`. Dan nama khusus
-`_` tidak pernah masuk ke scope sama sekali, jadi `let _ = 123` dievaluasi lalu dibuang, dan kamu boleh menulisnya
-ulang sesering yang kamu mau.
+Dua aturan membuat ini tidak jadi teka-teki. Sebuah identifier tidak bisa dideklarasikan ulang di block yang *sama*,
+hanya di block yang bersarang — compiler-nya bilang `Error: attempt to redeclare: step`
+(`src/nimony/sembasics.nim:575,676`). Dan nama khusus `_` tidak pernah masuk ke scope sama sekali, jadi `let _ = 123`
+dievaluasi lalu dibuang, dan kamu boleh menulisnya ulang sesering yang kamu mau.
 
 ## Nim 2 delta: ejaan dan kapan `const` dihitung
 
@@ -162,27 +187,24 @@ ulang sesering yang kamu mau.
 >
 > **Yang dilakukan Nimony.** Identifier harus persis (`doc/language.md:7`), dengan `{.feature: "ignoreStyle".}`
 > tersedia per modul untuk kode hasil port. `const` dievaluasi oleh mesin compile-time yang menerima panggilan
-> routine asal semua argumennya bisa dievaluasi saat kompilasi (`doc/language.md:24-31`). Itulah sebabnya
+> routine asal semua argumennya bisa dievaluasi saat kompilasi (`doc/language.md:25-32`). Itulah sebabnya
 > `const Twice = double(4)` bekerja.
 >
 > **Apa yang rusak kalau kebiasaannya dipertahankan.** Kode hasil port berhenti di `undeclared identifier` pada
 > varian ejaan yang dulu diterima Nim 2 — perbaikannya mekanis, tapi datangnya sebagai seratus error, bukan satu.
-> Dan `const` yang nilainya bergantung pada `var` tetap compile error, jadi menghitung "konstanta" dari
-> data runtime tetap mustahil; obatnya `let`, bukan pragma.
+> Dan `const` yang nilainya bergantung pada `var` tetap compile error, jadi menghitung "konstanta" dari data runtime
+> tetap mustahil; obatnya `let`, bukan pragma.
 
 ## Samples
 
 - `samples/03-values-names-mutability/values.nim` — satu program yang mendeklarasikan ketiga bentuk, menghitung
-  `const` lewat panggilan routine, menjaga dua nama yang beda huruf besar-kecil tetap hidup, membayangi salah
-  satunya di block bersarang, dan mendeklarasikan `var` di level modul tanpa nilai yang kemudian ditulis oleh
-  kedua cabang. Dibuktikan oleh `tools/verify-samples.sh`:
+  `const` lewat panggilan routine, menjaga dua nama yang beda huruf besar-kecil tetap hidup, membayangi salah satunya
+  di block bersarang, dan mendeklarasikan `var` di level modul tanpa nilai yang kemudian ditulis oleh kedua cabang.
+  Dibuktikan oleh `tools/verify-samples.sh` di bawah `nimony c -r` dan `nimony n -r`, yang mengompilasi dan
+  menjalankannya lalu memeriksa exit code. Outputnya identik di kedua backend.
 
-  ```
-  PASS samples/03-values-names-mutability/values.nim exit=0
-  ```
-
-  Output yang diharapkan, berurutan — verifier memeriksa compile, run dan exit code, bukan stdout, jadi daftar
-  inilah pemeriksaannya:
+  Output yang diharapkan, berurutan — verifier memeriksa compile, run dan exit code, bukan stdout, jadi daftar ini
+  adalah pemeriksaannya:
 
   ```
   nimony / names and values
@@ -199,17 +221,15 @@ ulang sesering yang kamu mau.
 
 1. Deklarasikan `let n = 1` lalu `n = 2`. Harapan: compile error `invalid reassignment to \`let\` variable`,
    dilaporkan di assignment-nya, bukan di deklarasinya.
-2. Deklarasikan `let step = 2` dua kali di block yang sama. Harapan: `attempt to redeclare: step`. Pindahkan yang
-   kedua ke dalam `block:` dan keduanya ter-compile.
+2. Deklarasikan `let step = 2` dua kali di block yang sama. Harapan: `attempt to redeclare: step`. Pindahkan yang kedua
+   ke dalam `block:` dan keduanya ter-compile.
 3. Deklarasikan `let myValue = 1`, lalu `echo my_value`. Harapan: `undeclared identifier: my_value`. Tambahkan
    `{.feature: "ignoreStyle".}` di atas deklarasinya dan jalankan lagi: harapan, ia ter-compile dan mencetak `1`.
 4. Hitung `const Twice = double(4)` dengan `double` sebuah proc satu baris. Harapan: ter-compile dan mencetak `8`.
-   Lalu ganti argumennya dengan sebuah `var` dan build lagi. Harapan: compile error di baris `const` — sebuah
-   `const` tidak boleh bergantung pada data runtime.
+   Lalu ganti argumennya dengan `var` level modul dan build lagi. Harapan: compile error di baris `const`,
+   `undeclared identifier: x`. Jika `var`-nya ada di dalam proc, pesannya
+   `cannot evaluate expression at compile time: double(x)`. Baca error pertama; baris setelahnya bisa berasal dari
+   `std/syncio`.
 5. Tulis `var chosen: int` di dalam sebuah proc tanpa menulisnya di jalur mana pun, lalu baca. Harapan:
    `cannot prove that chosen has been initialized`. Lalu pastikan setiap jalur menulis lebih dulu, dan build lagi:
    harapan, ia ter-compile. Perhatikan bahwa blok yang sama di level modul tidak gagal — di sana nilainya `0`.
-
-## Checklist chapter
-
-draft 2026-11-12 · tech_review Momo 2026-11-12 · editorial_pass 2026-11-12 · frozen 2026-11-12

@@ -2,13 +2,12 @@
 chapter: 16
 title: Modules and Visibility
 job: Split a program across files, mark what leaves a module with `*`, and import selectively.
-nimony_version: 0.6.3
-nimony_commit: 4ba90a781b0b22d0821efaa153c129c37cef6143
-toolchain: ~/.local/opt/nimony/4ba90a7
-host_compiler: ~/.local/opt/nim-2.4.0
-status: frozen
-tech_review: Momo 2026-11-13
-editorial_pass: 2026-11-13
+nimony_version: 6.0.0
+nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
+toolchain: ~/.local/opt/nimony/6.0.0
+status: drafting
+tech_review:
+editorial_pass:
 samples: [samples/16-modules-visibility/modules.nim]
 glossary_added: [module, export marker, attached routine, re-export, include]
 ---
@@ -39,8 +38,10 @@ echo shapes.describe(square)
 
 Both lines work at the pin: the import takes a path with `/`, and the qualified form takes the module name. A
 subdirectory is not a namespace, so two files named `shapes.nim` in different directories are two modules both
-called `shapes`. Importing both by path is fine as long as the calls are unqualified; a qualified `shapes.aval()`
-then fails with `ambiguous identifier`, and the repair is an alias on one of the imports.
+called `shapes`. Importing both by path is fine while the names they export differ and the calls are unqualified.
+A qualified `shapes.aval()` then fails with `ambiguous identifier`, and the repair is an alias on one of the
+imports: `import a/shapes as sa` leaves `shapes.` naming the other module. If both modules export the same name,
+an unqualified call is ambiguous as well.
 
 Module-level statements of an imported module run before the body of the file that imports it, even when the
 import sits in the middle of the file:
@@ -75,11 +76,12 @@ greet("ada")
 ```
 
 There is no implicit prelude to inherit. Each module states what it uses, including `std/syncio` before it can
-call `echo`, which is why every module in this book starts with that import.
+call `echo`, which is why every module in this book starts with that import. A module that calls `echo` with no
+import is refused with `undeclared identifier: 'echo'`.
 
-Imports are not transitive. If `b` and `c` both import `d`, a file that imports `b` and `c` still cannot call
-`d`'s routines; it must import `d` itself. That is deliberate and it is the property that keeps a change in `d`
-from silently widening what `b`'s callers see.
+Imports are not transitive. If `b` imports `d`, a file that imports `b` still cannot call `d`'s routines; it must
+import `d` itself. That is deliberate and it is the property that keeps a change in `d` from silently widening what
+`b`'s callers see.
 
 ## The export marker
 
@@ -121,9 +123,9 @@ does not have to name the private field:
 let p = Point(y: 2)
 ```
 
-That compiles, and the private `x` takes its default, `0`. Nothing warns. A constructor is not a check that every
-field was considered, so an object with a private field needs a constructor routine that sets it, and callers
-should not build the object themselves.
+That compiles, and the private `x` takes its default, `0`. A routine in the module that prints `p.x` shows the
+`0`. Nothing warns. A constructor is not a check that every field was considered, so an object with a private
+field needs a constructor routine that sets it, and callers should not build the object themselves.
 
 ## Reading what a name is not
 
@@ -141,9 +143,9 @@ let h = make()
 show(h)
 ```
 
-That prints `hidden 5`. The caller cannot name `Hidden`, cannot declare a variable of that type, and cannot read
-`h.v`; it can hold the value, pass it back, and let the module's routines work on it. This is the cheapest
-encapsulation the language offers, and it costs one missing `*`.
+That prints `hidden 5`. The caller cannot name `Hidden` — `var x: Hidden` is refused with `undeclared identifier: Hidden` —
+cannot read `h.v`; it can hold the value, pass it back, and let the module's routines work on it. This is the
+cheapest encapsulation the language offers, and it costs one missing `*`.
 
 ## Five import spellings
 
@@ -162,8 +164,9 @@ and `util.greet("ada")` fails with `undeclared identifier: util`. What it does n
 names — `greet("ada")` still works, because the alias renames the qualifier, not the imported symbols.
 
 `import util except greet` imports everything but `greet`, and calling `greet` then fails as an undeclared
-identifier. The list is not checked against what the module exports: naming a private routine in it is accepted
-silently, so a typo in an `except` list narrows nothing and reports nothing.
+identifier. The list is not checked against what the module exports: naming a name that does not exist in it is
+accepted silently (`import util except nosuch` builds, and `greet` stays callable), so a typo in an `except` list
+narrows nothing and reports nothing.
 
 `from util import greet` imports that one name and nothing else; a second exported routine from the same module is
 undeclared. Naming a private routine there is refused with the same `undeclared identifier` message.
@@ -174,7 +177,7 @@ resolve even when nothing was imported unqualified.
 
 ## Routines attached to argument types
 
-This is the rule that makes a call compile when nothing in scope declares the routine. `doc/language.md:1280-1315`
+This is the rule that makes a call compile when nothing in scope declares the routine. `doc/language.md:1389-1426`
 states it: for every argument whose type is a nominal type declared in another module, the exported top-level
 routines of that module with the call's name and a parameter of that type join the candidates, as if they had been
 imported. The type may sit behind `var`, `sink`, `lent`, `out`, `ref` or `ptr`, and for a generic instance it is
@@ -198,7 +201,7 @@ show(t)
 `show` resolves and `banner` does not, because `banner` never mentions `Thing`. The boundary is the parameter
 list, not the module: a routine from the same module that takes the type is reachable, and one that does not is
 not. Nor is it the argument's module in general — a routine declared in a third module that happens to take
-`Thing` is not attached, and stays invisible unless imported.
+`Thing` is not attached, and stays invisible unless that module is imported.
 
 Two consequences matter in practice. A module can be imported with `from m import nil` and still be used through
 its types' routines, qualified or not. And a non-exported routine is never attached, so marking a routine private
@@ -215,8 +218,12 @@ export shapes
 ```
 
 After that, a file importing `support/report` sees `Shape`, `shape` and `describe` without importing `shapes`.
-The forwarding can also name one symbol, `export shapes.Shape`, and then the type crosses while the module's other
-routines do not — except the ones attached to it, which arrive by the previous section's rule.
+The qualifier `shapes.` also still works for a whole-module `export shapes`, and the sample relies on it.
+
+The forwarding can also name one symbol, `export shapes.Shape`. Then the type crosses, but the module name does
+not: `shapes.describe(s)` is refused with `undeclared identifier: shapes`. A routine of the module still reaches the
+importer if it is attached to the type, as the previous section's rule says, so `describe(s)` works and a routine
+that takes no `Shape` does not. Keep the whole-module form when callers need the qualifier.
 
 The name in an `export` statement is a module name, not a path, and it resolves like an import: relative to the
 file doing the exporting. A module inside a subdirectory therefore imports its sibling as `import shapes`, not as
@@ -224,8 +231,9 @@ file doing the exporting. A module inside a subdirectory therefore imports its s
 
 That last distinction is not cosmetic. An `export` operand that is not a plain name or `module.name` — a path is
 the realistic way to hit it, but a bare `export 3` is enough — never reports anything: the front end spins at full
-CPU and grows memory with no output, and it does not stop on its own. The failure is in the export statement, not
-in resolving the path, so a correct `import` above it does not save the build.
+CPU and grows memory with no output, and it does not stop on its own. Measured at the pin: `export 3` and
+`export support/shapes` each run until a 60-second limit and exit 142, with no message. The failure is in the
+export statement, not in resolving the path, so a correct `import` above it does not save the build.
 
 ## `include`
 
@@ -270,16 +278,20 @@ proc (n: int64) (declared in two.nim(2, 1))
 The fix is to take one side out of the plain import: `import one except show`, or a qualified `one.show(...)`, or
 narrow both sides, `from one import show` together with `from two import nil`. A `from` on one side alone does not
 settle it while the other side is still a plain import — both declarations stay in scope and the call stays
-ambiguous.
+ambiguous. Measured: `from one import show` with `import two` is refused, and the same pair with
+`from two import nil` builds and prints `one 3`.
 
 ## Mutable globals across a module boundary
 
-An exported `var` is not the shared state a reader expects. A direct write to it from a routine body is refused,
+An exported `var` is not the shared state a reader expects. A routine body that reads it or writes it is refused,
 in its own module as much as in another:
 
 ```
-util.nim(5, 7) Error: unsynchronized access to global variable 'counter'; pass it to a `.sync` routine or use `{.cast(assumeSync).}`
+util.nim(3, 21) Error: unsynchronized access to global variable 'counter'; pass it to a `.sync` routine or use `{.cast(assumeSync).}`
 ```
+
+The message above is for a `proc show*() = echo counter` in `util.nim`. A write from a routine body, `inc counter`,
+is refused the same way.
 
 Module-level statements are exempt, because module initialization is single threaded, so `counter = 9` at the top
 of a file compiles and works. A routine body needs the check switched off for that access, and `{.cast(assumeSync).}:`
@@ -293,28 +305,32 @@ proc bump() =
 
 The message's own suggestion is the fourth route and it is a real one: hand the global — or one of its fields or
 elements — to a `var` or `ptr` parameter of a `.sync` routine, which may be one you write yourself:
-`proc own(p: var int) {.sync.}` then `own(counter)` builds and increments. `.sync` is trusted, not checked. So the
+`proc own(p: var int) {.sync.}` then `own(counter)` builds; the value was not printed in this pass. `.sync` is trusted, not checked. So the
 routes are module-level statements, `{.cast(assumeSync).}:`, `{.feature: "assumeSync".}`, and a `.sync` routine.
-All four are promises you are making, not checks the compiler has dropped.
+All four are promises you are making, not checks the compiler has dropped. The feature is a module pragma:
+`{.feature: "assumeSync".}` at the top of the module lets its routines read the globals without the cast (the
+manual's row is at `doc/language.md:5454`).
 
 ## Two places the manual does not match the pin
 
-The import statement is accepted inside a routine body, where `doc/language.md` says it is only allowed at the top
-level, and it takes effect for the whole module: a call after the routine that contains the import builds too. The
-chapter teaches the top-level form. The other is worse. An `export` operand that is not a name spins the front end
-with no output instead of failing, as the `export` section says. Both are in the review note and in `ERRATA.md`;
-neither changes what this chapter teaches.
+The import statement is accepted inside a routine body. `doc/language.md:5096` says it is only allowed at the top
+level, but a routine with `import util` in its body builds, and the import takes effect for the whole module: a
+call after the routine that contains the import builds too. The chapter teaches the top-level form. The other
+is worse. An `export` operand that is not a name spins the front end with no output instead of failing, as the
+`export` section says. Both are in the review note and in `ERRATA.md`; neither changes what this chapter teaches.
 
 ## Nim 2 delta
 
 *What Nim 2 did.* A module was a file too, `*` meant export, and `import x as y`, `except` lists and `from ... import`
-existed with the same spellings. Nim 2 also injected `system` everywhere, so `echo` needed no import, and its
-overload resolution did not reach a type's module for an ordinary call.
+existed with the same spellings. Nim 2 also injected `system` everywhere, so `echo` needed no import (measured under
+Nim 2.4.4), and its overload resolution did not reach a type's module for an ordinary call: with only
+`from inner import Thing` in scope, `show(Thing(v: 3))` is refused as an undeclared identifier (measured under
+Nim 2.4.4).
 
 *What Nimony does.* The spellings survive; two habits do not. Every module imports `std/syncio` before it echoes,
 and a call can find a routine attached to its argument's type even when the module was imported with `from m import nil`.
-The exported-variable rule is also new in practice: a mutable global is refused from a routine body unless the
-check is off for that access.
+The exported-variable rule is also new in practice: a mutable global is refused from a routine body, for a read or
+a write, unless the check is off for that access.
 
 *What breaks if you keep the habit.* A module copied from Nim 2 fails to build on `echo` until `std/syncio` is
 imported, and a renamed import used as a way to hide names does not hide them — `import util as u` still leaves
@@ -323,7 +339,7 @@ imported, and a renamed import used as a way to hide names does not hide them �
 ## Samples
 
 `samples/16-modules-visibility/modules.nim`, with three files under `samples/16-modules-visibility/support/`,
-compiled and run at the pinned commit:
+compiled and run at the pinned commit under both backends:
 
 ```
 $ nimony c -r samples/16-modules-visibility/modules.nim
@@ -335,10 +351,10 @@ note: square
 square has 4 sides
 ```
 
-Six lines, in that order. The first comes through the re-exported module, the second from a routine that module
+Six lines, in that order, and `nimony n -r` prints the same six lines. The first comes through the re-exported module, the second from a routine that module
 adds, the third is the same routine called through the module name, and the last three show a second module's
-routine, an included file's routine, and a field read. `tools/verify-samples.sh` compiles and runs it with the
-rest of the book and does not compare stdout, so these six lines are the thing to check by eye.
+routine, an included file's routine, and a field read. `tools/verify-samples.sh` compiles and runs it under both
+backends with the rest of the book and does not compare stdout, so these six lines are the thing to check by eye.
 
 ## Checks
 
@@ -352,7 +368,3 @@ rest of the book and does not compare stdout, so these six lines are the thing t
    had to change in the second module, not just the first.
 5. Export a `var` and write it from a routine body. Read the message, then fix it with `{.cast(assumeSync).}` and
    write down what you promised the compiler.
-
-## Chapter checklist
-
-`draft 2026-11-13 · tech_review Momo 2026-11-13 · editorial_pass 2026-11-13 · frozen 2026-11-13`

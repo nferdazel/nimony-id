@@ -1,5 +1,429 @@
 # Chapter 9 review sheet — Overloading and UFCS
 
+## Re-pin to nimony 6.0.0 (2026-12-31, status drafting, tech_review pending)
+
+Pin: nimony 6.0.0, tag `v6.0.0`, commit `a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff`. Toolchain `~/.local/opt/nimony/6.0.0`.
+Source lines were re-located in a clone of that tag (`~/.local/opt/nimony/src-6.0.0`). The archive
+`~/.local/opt/nimony/6.0.0` ships no compiler sources. Probes ran with `nimony c -r` on macOS arm64. Each probe is
+labelled `probes/ch09/<name>.nim`; the sources are reproduced in the last section because the probe files are not
+committed. Nim 2 behaviour was not re-run: no Nim 2 host compiler is installed (`~/.local/opt/nim-2.4.0` is absent).
+
+### Sample verification
+
+`samples/09-overloading/overloading.nim`, run in a scratch copy of `samples/` with the repository's current files.
+
+| Backend | Command | Exit | Output lines | Identical to book block |
+| --- | --- | --- | --- | --- |
+| c | `nimony c -r samples/09-overloading/overloading.nim` | 0 | 10 | yes |
+| n | `nimony n -r samples/09-overloading/overloading.nim` | 0 | 10 | yes (identical to c) |
+
+Output under both backends:
+
+```
+int 3
+text a
+8
+9
+10
+11
+a1
+9
+1
+5
+```
+
+### Claim table
+
+Verdicts: **held** (the 6.0.0 result matches the chapter), **changed** (the chapter text was corrected), **removed**
+(the claim is false at 6.0.0), **new** (added in this pass). Doc claims cite the guide and have no probe.
+
+| # | Claim in the chapter | Probe | 6.0.0 result (c) | Verdict |
+| --- | --- | --- | --- | --- |
+| 1 | Two routines share a name; the argument type picks the candidate. | `probes/ch09/q1.nim` | `int 3` / `text a`, exit 0 | held (needs `import std/syncio`, row 26) |
+| 2 | Arity is part of the parameter list. | `probes/ch09/q5.nim` | `8` / `9`, exit 0 | held |
+| 3 | Same parameter list, different return type: accepted at the declaration, ambiguous at the call. | `probes/ch09/q4.nim` | Trace (4,1), `q4.nim(4, 7) Error: ambiguous call: 'g'`, exit 1 | held; Trace line added to the block |
+| 4 | Symbol choice and the ambiguity sentence (`doc/language.md`). | doc | `doc/language.md:1319`, `:1434-1435` | held; lines re-located |
+| 5 | Category matching ranks 1 to 6 (`doc/language.md`). | doc | `doc/language.md:1437-1460` | held for the guide's list |
+| 6 | `pick(5)` with `int` and `int32` picks `int`; `pick(5.0)` with `int` and `float` picks `float`. | `probes/ch09/p2.nim`, `probes/ch09/v1.nim` | `int`, exit 0; `int` / `float`, exit 0 | held |
+| 7 | `amb(5)` with `int32` and `float` is ambiguous; the guide does not list this tie. | `probes/ch09/v4.nim` | Trace (4,1), `v4.nim(4, 9) Error: ambiguous call: 'amb'`, exit 1 | held; marked as a probe finding |
+| 8 | `int` is `int64` on a 64-bit target; a pair overloaded on both is two identical candidates. | `probes/ch09/show.nim`, `probes/ch09/once.nim` | `int64` / `8` / `8`, exit 0; `ambiguous call: 'once'` with two `(x: int64)` lines, exit 1 | held; sources re-located (see the citation map) |
+| 9 | `show(x: int32)` with an `int` value gives `Type mismatch` with `[1] expected: int32 but got: int64`. | `probes/ch09/show2.nim` | Trace (4,1), Type mismatch at (4,10), `[1] expected: int32 but got: int64`, exit 1 | changed: the 0.6.3 text said `32 but got: 64` |
+| 10 | Module-of-origin: the local routine wins; without it the imported one is used. | `probes/ch09/modo/modo.nim`, `probes/ch09/modo/modo2.nim` | `local`, exit 0; `imported`, exit 0 | held; cite moved to `doc/language.md:1485-1502` |
+| 11 | Declaration order does not decide a call. | `probes/ch09/ord1.nim` | `int` / `text`, exit 0 | new (excerpt, not a sample) |
+| 12 | `5.twice` and `5.twice(1)` are method calls. | `probes/ch09/q6.nim` | `10` / `11`, exit 0 | held |
+| 13 | The receiver matches the first parameter; the message rewrites the call to `1.(wrap, "a")`. | `probes/ch09/r4.nim` | Trace (3,1), `r4.nim(3, 12) Error: Type mismatch at [position]`, `1.(wrap, "a")`, `[1] expected: string but got: int64`, exit 1 | held; Trace line added |
+| 14 | `3.count[int](4)` parses as a field access and fails with `undeclared field: 'count' for type int64`. | `probes/ch09/u3.nim` | Trace (3,1), `u3.nim(3, 7) Error: undeclared field: 'count' for type int64`, exit 1 | held; site moved to `src/nimony/sem.nim:6308` |
+| 15 | `3.count[:int](4)` prints `2`. | `probes/ch09/u2.nim` | `2`, exit 0 | held |
+| 16 | The bare call `count[:int](3, 4)` fails with `invalid indentation`. | `probes/ch09/u1.nim` | `u1.nim(3, 11) Error: invalid indentation`, printed twice, exit 1 | held |
+| 17 | A `var` and a non-`var` overload form one ambiguity. | `probes/ch09/r5.nim` | Trace (7,1), `r5.nim(7, 9) Error: ambiguous call: 'get'`, exit 1 | held; Trace line added |
+| 18 | A `var`-only `get` builds and prints `7`. | `probes/ch09/get2.nim` | `7`, exit 0 | new (supports the delta) |
+| 19 | A `var` result from an inline field of a by-value parameter is rejected at the definition. | `probes/ch09/r2.nim` | `r2.nim(4, 19) Error: a `var` result must be derived from the first parameter, but 'Box' is a plain value that cannot be borrowed from`, exit 1 | changed: message text and site (was `cannot borrow from b.v`, `r2.nim(4, 39)`) |
+| 20 | `func [](b: var Box, i: int): var int` builds; `b[0]` prints `7`. | `probes/ch09/q9.nim` | `7`, exit 0 | held |
+| 21 | A `lent` parameter lets a `var` result borrow (0.6.3 text). | `probes/ch09/lent1.nim` | `lent1.nim(4, 19) Error: invalid type 'lent Box' for a parameter`, exit 1 | removed: `lent` parameters are rejected at 6.0.0 |
+| 22 | An `out` parameter lets a `var` result borrow (0.6.3 bullet). | `probes/ch09/lent2.nim` | `lent2.nim(4, 1) Error: cannot prove that b has been initialized`, exit 1 | removed from the bullet: not accepted in the probe |
+| 23 | Indirection through a `seq` field gives a `var` result: `1`, then `5` after a direct write. | `probes/ch09/seqidx.nim`, sample | `1` / `5`, exit 0 | held |
+| 24 | Assignment through an index with no `[]=` fails at the assignment with a built-in candidate list. | `probes/ch09/s1.nim`, `probes/ch09/s2.nim` | `s1.nim(6, 1) Error: Type mismatch at [position]`, 18 `[1]` lines, exit 1; `s2.nim(7, 3)`, same header, exit 1 | changed: the header does not name the type; each candidate line names `Box`; 15 more lines follow the first three |
+| 25 | Declaring `[]=` makes the assignment compile and prints `9`. | `probes/ch09/s3.nim` | `9`, exit 0 | held |
+| 26 | `echo` needs `import std/syncio` in a standalone file. | `probes/ch09/noimport2.nim` | `noimport2.nim(2, 1) Error: undeclared identifier: 'echo'`, exit 1 | new: every excerpt that calls `echo` now has the import |
+| 27 | The delta source is `doc/differences.md`: the Nim 2 pair becomes one polymorphic accessor. | doc | `doc/differences.md:36-49` | held; re-located from `:31-43` |
+| 28 | The `[: ]` form is rewritten by the parser. | doc | `doc/language.md:3087-3090` | held; re-located |
+
+### Citations re-located (old → new)
+
+Every citation in `en.md` was found again by grepping the clone for the identifier or message.
+
+| Old (0.6.3) | New (6.0.0) | Identifier |
+| --- | --- | --- |
+| `lib/std/system/formatint.nim:104` | removed | `$` for `int` is `lib/std/system/dollars.nim:12` |
+| `lib/std/system/dollars.nim:41` | `lib/std/system/dollars.nim:12` | `func `$`*[T: SomeSignedInt]` |
+| `lib/std/system/dollars.nim:70` | `lib/std/system/dollars.nim:70` | `func `$`*[T: tuple]`, same line |
+| `lib/std/syncio.nim:465` | `lib/std/syncio.nim:513` | `template echo*() {.varargs.}` |
+| `src/nimony/semcall.nim:1397` | `src/nimony/semcall.nim:1448` | `"ambiguous call: '"` |
+| `src/nimony/semcall.nim:1436` | `src/nimony/semcall.nim:1487` | `"Type mismatch at [position]\n"` |
+| `doc/language.md:1318` | `doc/language.md:1319` | `symbol choice` |
+| `doc/language.md:1325-1326` | `doc/language.md:1434-1435` | ambiguity sentence |
+| `doc/language.md:1328-1345` | `doc/language.md:1437-1460` | `First Trial: Category matching` |
+| `doc/language.md:1375-1400` | `doc/language.md:1485-1502` | `Module-of-origin` |
+| `src/nimony/builtintypes.nim:160-163` | `src/nimony/builtintypes.nim:183-187` | `int` built as `(i configBits)` |
+| `src/nimony/builtintypes.nim:197-199` | `src/nimony/builtintypes.nim:221` | `int64` built by `addBitsType("i", 64)` |
+| `src/nimony/semmain.nim:652` | `src/nimony/semmain.nim:751` | `createBuiltinTypes(config.config.bits)` |
+| `doc/language.md:2836-2842` | `doc/language.md:3062-3070` | `## Method call syntax` |
+| `doc/language.md:2855-2866` | `doc/language.md:3081-3083` | explicit generic instantiation conflict |
+| `doc/language.md:2862-2866` | `doc/language.md:3087-3090` | `[: ]` notation |
+| `src/nimony/sem.nim:5162` | `src/nimony/sem.nim:6308` | `"undeclared field: '"` |
+| `doc/differences.md:31` | `doc/differences.md:36` | bullet on `var T` |
+| `doc/differences.md:31-43` | `doc/differences.md:36-49` | bullet and code blocks |
+| `src/nimony/derefs.nim:466-468` (`trReturn`) | `src/nimony/derefs.nim:571-583` | `proc trReturn` |
+| `src/nimony/derefs.nim:258-314` (`validBorrowsFrom`) | `src/nimony/derefs.nim:279-367` | `proc validBorrowsFrom` |
+| (not cited at 0.6.3) | `src/nimony/semdecls.nim:1548-1562` | `checkVarResultSignature` |
+| (not cited at 0.6.3) | `src/nimony/typeallowed.nim:218-235` | `checkVarResultSource`, message at :231 |
+| (not cited at 0.6.3) | `src/nimony/typeallowed.nim:87` | `invalid type '…' for …` |
+| (not cited at 0.6.3) | `src/nimony/derefs.nim:578` | body check, `cannot borrow from` |
+| `lib/std/system.nim:32` | `lib/std/system.nim:34` | first built-in `[]=` (tuple template) |
+
+Not re-locatable: none in this chapter.
+
+### Claims changed or removed
+
+- Removed: "A `lent` parameter is accepted too" (row 21).
+- Removed from the Nimony bullet: `out` as a source of a `var` result (row 22).
+- Changed: the borrow error text and its site (row 19); Check 11 now expects the new text.
+- Changed: Check 6 detail line `[1] expected: int32 but got: int64` (row 9).
+- Changed: the assignment listing (row 24) and the sentence about where the type name appears.
+- Changed: the Trace line now appears in the ambiguity, receiver, and `[]` listings (rows 3, 7, 13, 17).
+- Changed: every excerpt that calls `echo` now starts with `import std/syncio` (row 26).
+- New: declaration-order excerpt (row 11); var-only `get` (row 18).
+- Changed: the `int` = `int64` paragraph names the 64-bit scope and the three sources.
+
+### Open items for the human tech review
+
+1. Confirm the `import std/syncio` line added to the excerpts. At 6.0.0 the excerpts fail without it (row 26).
+2. Confirm that `lent` parameters being rejected (`typeallowed.nim:87`) is the intended 6.0.0 rule. The chapter now teaches `var` parameters and indirection only.
+3. The Nim 2 side of the delta (the Nim 2 pair, the "what Nim 2 did" bullet, and the `var T` overload behaviour) is carried from 0.6.3. It was not re-measured.
+4. The 32-bit `int` case is not probed; the chapter scopes the identity claim to 64-bit targets.
+5. The module-of-origin paragraph states the guide's model. The probe checks only the local-wins and imported-fallback results.
+6. Probe sources are reproduced below, not committed. Decide whether a `probes/ch09/` directory should be committed.
+7. The `Chapter checklist` heading was removed from the chapter text. The template still lists it; this conflicts with the owner's removal (see the Chapter 10 review sheet).
+
+### Probe sources
+
+Each probe ran with `nimony c -r <file>` inside its own directory; exit codes are in the claim table.
+
+#### probes/ch09/q1.nim
+
+```
+import std/syncio
+func render(x: int): string = "int " & $x
+func render(x: string): string = "text " & x
+
+echo render(3)
+echo render("a")
+```
+
+#### probes/ch09/q5.nim
+
+```
+import std/syncio
+func twice(x: int): int = x * 2
+func twice(x: int, y: int): int = x * 2 + y
+
+echo twice(4)
+echo twice(4, 1)
+```
+
+#### probes/ch09/q4.nim
+
+```
+import std/syncio
+proc g(x: int): int = 1
+proc g(x: int): string = "s"
+echo g(1)
+```
+
+#### probes/ch09/p2.nim
+
+```
+import std/syncio
+proc pick(x: int): string = "int"
+proc pick(x: int32): string = "int32"
+echo pick(5)
+```
+
+#### probes/ch09/v1.nim
+
+```
+import std/syncio
+proc pick(x: int): string = "int"
+proc pick(x: float): string = "float"
+echo pick(5)
+echo pick(5.0)
+```
+
+#### probes/ch09/v4.nim
+
+```
+import std/syncio
+proc amb(x: int32): string = "int32"
+proc amb(x: float): string = "float"
+echo amb(5)
+```
+
+#### probes/ch09/show.nim
+
+```
+import std/syncio
+func show(x: int64): string = "int64"
+var a: int = 5
+echo show(a)
+echo sizeof(int)
+echo sizeof(int64)
+```
+
+#### probes/ch09/show2.nim
+
+```
+import std/syncio
+func show(x: int32): string = "int32"
+var a: int = 5
+echo show(a)
+```
+
+#### probes/ch09/once.nim
+
+```
+import std/syncio
+func once(x: int): string = "int"
+func once(x: int64): string = "int64"
+echo once(5)
+```
+
+#### probes/ch09/modo/modo.nim
+
+```
+import std/syncio
+import helper
+proc pick(x: int): string = "local"
+echo pick(5)
+```
+
+#### probes/ch09/modo/modo2.nim
+
+```
+import std/syncio
+import helper
+echo pick(5)
+```
+
+#### probes/ch09/modo/helper.nim
+
+```
+proc pick*(x: int): string = "imported"
+```
+
+#### probes/ch09/ord1.nim
+
+```
+import std/syncio
+echo pick(5)
+echo pick("a")
+proc pick(x: int): string = "int"
+proc pick(x: string): string = "text"
+```
+
+#### probes/ch09/q6.nim
+
+```
+import std/syncio
+func twice(x: int): int = x * 2
+func twice(x: int, y: int): int = x * 2 + y
+
+echo 5.twice
+echo 5.twice(1)
+```
+
+#### probes/ch09/r4.nim
+
+```
+import std/syncio
+func wrap(s: string, n: int): string = s & $n
+echo 1.wrap("a")
+```
+
+#### probes/ch09/u3.nim
+
+```
+import std/syncio
+func count[T](a: T, b: T): int = 2
+echo 3.count[int](4)
+```
+
+#### probes/ch09/u2.nim
+
+```
+import std/syncio
+func count[T](a: T, b: T): int = 2
+echo 3.count[:int](4)
+```
+
+#### probes/ch09/u1.nim
+
+```
+import std/syncio
+func count[T](a: T, b: T): int = 2
+echo count[:int](3, 4)
+```
+
+#### probes/ch09/r5.nim
+
+```
+import std/syncio
+type Box = object
+  v: int
+func get(b: var Box, i: int): var int = b.v
+func get(b: Box, i: int): int = b.v
+var b = Box(v: 7)
+echo get(b, 0)
+```
+
+#### probes/ch09/get2.nim
+
+```
+import std/syncio
+type Box = object
+  v: int
+func get(b: var Box, i: int): var int = b.v
+var b = Box(v: 7)
+echo get(b, 0)
+```
+
+#### probes/ch09/r2.nim
+
+```
+import std/syncio
+type Box = object
+  v: int
+func `[]`(b: Box, i: int): var int = b.v
+```
+
+#### probes/ch09/q9.nim
+
+```
+import std/syncio
+type Box = object
+  v: int
+func `[]`(b: var Box, i: int): var int = b.v
+var b = Box(v: 7)
+echo b[0]
+```
+
+#### probes/ch09/lent1.nim
+
+```
+import std/syncio
+type Box = object
+  v: int
+func `[]`(b: lent Box, i: int): var int = b.v
+var b = Box(v: 7)
+echo b[0]
+```
+
+#### probes/ch09/lent2.nim
+
+```
+import std/syncio
+type Box = object
+  v: int
+func `[]`(b: out Box, i: int): var int = b.v
+var b = Box(v: 7)
+echo b[0]
+```
+
+#### probes/ch09/seqidx.nim
+
+```
+import std/syncio
+type Container = object
+  data: seq[int]
+
+func `[]`(c: Container, i: int): var int = c.data[i]
+
+var c = Container()
+c.data.add 1
+c.data.add 2
+echo c[0]
+c.data[0] = 5
+echo c[0]
+```
+
+#### probes/ch09/s1.nim
+
+```
+import std/syncio
+type Box = object
+  v: int
+func `[]`(b: var Box, i: int): var int = b.v
+var b = Box(v: 7)
+b[0] = 9
+```
+
+#### probes/ch09/s2.nim
+
+```
+import std/syncio
+type Box = object
+  v: int
+func `[]`(b: var Box, i: int): var int = b.v
+proc main() =
+  var b = Box(v: 7)
+  b[0] = 9
+main()
+```
+
+#### probes/ch09/s3.nim
+
+```
+import std/syncio
+type Box = object
+  v: int
+func `[]`(b: Box, i: int): int = b.v
+func `[]=`(b: var Box, i: int, val: int) = b.v = val
+
+var b = Box(v: 7)
+b[0] = 9
+echo b[0]
+```
+
+#### probes/ch09/noimport2.nim
+
+```
+func render(x: int): string = "int " & $x
+echo render(3)
+```
+
+---
+
+## Edisi 0.6.3 (tag v0.1.29)
+
 Draft: `chapters/09-overloading-and-ufcs/en.md` (`status: drafting`, 2,402 words).
 Sample: `samples/09-overloading/overloading.nim`.
 Toolchain: `~/.local/opt/nimony/4ba90a7`, pin `4ba90a781b0b22d0821efaa153c129c37cef6143` (nimony 0.6.3).

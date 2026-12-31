@@ -1,5 +1,1025 @@
 # Chapter 10 review sheet — Arrays, Sequences, and Tuples
 
+## Re-pin to nimony 6.0.0 (2026-12-31, status drafting, tech_review pending)
+
+Pin: nimony 6.0.0, tag `v6.0.0`, commit `a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff`. Toolchain `~/.local/opt/nimony/6.0.0`.
+Source lines were re-located in a clone of that tag (`~/.local/opt/nimony/src-6.0.0`); the archive `~/.local/opt/nimony/6.0.0`
+ships no compiler sources. Probes ran with `nimony c -r`. Each probe is labelled `probes/ch10/<label>`; sources and raw output
+are in the last section. Nim 2 behaviour was not re-run: no Nim 2 host compiler is installed.
+
+### Sample verification
+
+`samples/10-arrays-sequences-tuples/collections.nim` (already patched to `toMutOpenArray`), run in a scratch copy of `samples/`.
+
+| Backend | Command | Exit | Output lines | Identical to book block |
+| --- | --- | --- | --- | --- |
+| c | `nimony c -r samples/10-arrays-sequences-tuples/collections.nim` | 0 | 38 | yes |
+| n | `nimony n -r samples/10-arrays-sequences-tuples/collections.nim` | 0 | 38 | yes (identical to c) |
+
+Output (38 lines, both backends):
+
+```
+2
+3
+5
+6
+0
+5
+1
+3
+5
+red
+4
+4
+3
+1
+2
+3
+3
+1
+0
+2
+2
+4
+3
+6
+6
+2
+99
+Ada
+36
+36
+37
+4
+2
+1
+3
+1
+2
+3
+```
+
+### Claim table
+
+Verdicts: **held**, **changed** (the chapter text was corrected), **removed** (false at 6.0.0), **new** (added in this pass).
+
+| # | Claim in the chapter | Probe | 6.0.0 result | Verdict |
+| --- | --- | --- | --- | --- |
+| 1 | The mixed tuple prints `1`, `a`, `true`. | tuple-mixed | `1` / `a` / `true`, exit 0 | held |
+| 2 | Array `len`, `low`, `high` are `3`, `0`, `2`; `f[1]` prints `2.0`. | array-literal | `3`, `0`, `2`, `2.0`, exit 0 | held |
+| 3 | A variable length is rejected: `invalid array index type: n`. | invalid-index | `a2.nim(3, 14) Error: invalid array index type: n`, exit 1 | held; site moved to `semtypes.nim:875` |
+| 4 | A constant length builds (`const N = 3`). | const-length | `3`, exit 0 | held (review-only probe) |
+| 5 | `array[5, int]` has length 5; `array[0..5, int]` has length 6. | array-length | `5`, `6`, exit 0 | held |
+| 6 | A range lower bound moves the indexes; `for` visits `5`, `6`, `7`. | array-range | `5`, `1`, `3`, `5`, `6`, `7`, exit 0 | held |
+| 7 | Literal index 0 is a compile error: `value out of range: 0 notin 1..3`. | index-literal-oob | `syncio.nim(516, 5) Error: value out of range: 0 notin 1..3 [in code expanded from a6.nim(4, 10)] ...`, exit 1 | changed: the message carries an expansion note and a path into `syncio.nim` |
+| 8 | A variable index fails at runtime: `index out of bounds: 5 notin 0..2`, exit 1. | index-runtime-oob | `index out of bounds: 5 notin 0..2`, exit 1 | held; site moved to `panics.nim:75-84` |
+| 9 | An enum-indexed array prints `5`, `3`, `red`, `blue`. | enum-index | exit 0 | held |
+| 10 | Writing a `let` array fails: `cannot mutate expression a[0]`. | let-array-write | `system.nim(39, 4) Error: cannot mutate expression a[0]`, exit 1 | changed: site is `system.nim:39` (was `:37`); templates at `:36-39` |
+| 11 | An array copies on assignment: `1` then `9`. | array-copy | exit 0 | held |
+| 12 | `add`, `pop`, `len`, `high` on a sequence: `4`, `4`, `3`, `1`, `2`. | seq-add-pop | exit 0 | held; cites moved to `seqimpl.nim:219`, `:381` |
+| 13 | `pop` requires a non-empty sequence. | pop-empty | prints `1`, then `seqimpl.nim(381, 32): 0 < s.len [AssertionDefect]`, exit 1 | held; cite moved from `:363` |
+| 14 | There is no concatenation operator; `xs & ys` has no candidate for `seq`. | seq-concat / concat-scalar | `xs & ys` builds and prints `5` (exit 0); `(xs & 9).len` is `4`, `(0 & ys).len` is `3` (exit 0) | removed: `&` for `seq` exists (`seqimpl.nim:413`, `:419`, `:425`) |
+| 15 | `xs.add ys` fails: `add` takes one element. | seq-add-seq | `b5.nim(4, 3) Error: Type mismatch at [position]`, four candidate lines, exit 1 | held; candidate list now shown in full |
+| 16 | `newSeq[int](4)` default-initialises to `0`. | newseq | `4`, `0`, exit 0 | held; cite `seqimpl.nim:76` |
+| 17 | `let e = @[]` fails: `could not infer type for T`. | empty-literal | `b6.nim(2, 9) Error: could not infer type for T` plus `undeclared field: 'len' for type auto`, exit 1 | changed: the mangled suffix is gone; a follow-on error is shown |
+| 18 | `let e: seq[int] = @[]` builds; length `0`, `high` `-1`. | seq-annotated-empty | `0`, `-1`, exit 0 | held; cite `seqimpl.nim:372` |
+| 19 | A sequence copy is independent: `2`, `3`. | seq-copy | exit 0 | held |
+| 20 | Growing a sequence parameter fails: `cannot pass xs to var/out T parameter`. | seq-param-add | `b8.nim(3, 3) Error: cannot pass xs to var/out T parameter`, exit 1 | held |
+| 21 | Copying the parameter into a `var` local, then growing it: `3`, `2`. | seq-param-copy | exit 0 | held |
+| 22 | A bad sequence index is an assertion at `seqimpl.nim(245, 41)`. | seq-index-oob | `seqimpl.nim(245, 41): i < s.len [AssertionDefect]`, exit 1 | held; cite moved from `:239` |
+| 23 | `@fixed` copies an array into a sequence: `3`, `2`. | array-to-seq | exit 0 | held |
+| 24 | A slice of a sequence is a copy: `mid.len` is `3`, `xs.len` is `4`. | slice-copy | exit 0 | held; cite `system.nim:715-719` |
+| 25 | Slices clamp: `2`, `0`, `3`, `2` for `[2..10]`, `[5..1]`, `[1..^1]`, `[0..<2]`. | slice-clamp | exit 0 | held; clamp code read at `system.nim:715-719` |
+| 26 | An array slice fails with a candidate list. | array-slice | `d3.nim(3, 10) Error: Type mismatch at [position]`, 23 candidate lines, exit 1 | changed: 23 lines (was 21); header prefix added |
+| 27 | The three statements after the failed slice print 50 lines. | slice-followon | 50 lines, exit 1 | changed: count is 50 (was 59) |
+| 28 | A write through `toOpenArray` changes the array (0.6.3 text). | toopenarray-write | `d5.nim(4, 1) Error: Type mismatch at [position]`, exit 1 | changed: the view is read-only; the write is rejected |
+| 29 | `toMutOpenArray` over a `var` array: `2`, `99`. | tomutopenarray-write | `2`, `99`, exit 0 | held (sample line) |
+| 30 | `toMutOpenArray` over a `let` array is rejected. | let-tomutopenarray | `d10.nim(3, 12) Error: cannot pass letters to var/out T parameter`, exit 1 | new |
+| 31 | `toOpenArray` read over a `let` array: `20`. | let-toopenarray-read | `20`, exit 0 | new |
+| 32 | An `openArray` parameter takes an array, a sequence and a literal: `6`, `9`, `21`. | openarray-param | exit 0 | held |
+| 33 | A `var openArray` parameter writes back: `101`. | var-openarray | `101`, exit 0 | held |
+| 34 | Writing through a plain `openArray` parameter: `Type mismatch at [position]`, not a `var` error. | openarray-noframe | `openarray-noframe.nim(3, 3) Error: Type mismatch at [position]`, exit 1 | changed (0.6.3 said `cannot pass v to var/out T parameter`) |
+| 35 | Named and positional tuple construction: `Ada`, `36`, `Ada`, `Bob`. | tuple-named-positional | exit 0 | held |
+| 36 | `(36, "Ada")` for `Person` is a type mismatch that prints both tuples. | tuple-type-mismatch | `tuple-type-mismatch.nim(3, 17) Error: type mismatch: got: tuple[int64, string] but wanted: tuple[name: string, age: int64]`, exit 1 | held; a follow-on `undeclared field` line also appears |
+| 37 | `Person(name: ..., age: ...)` for a tuple type: `expected type symbol for object constructor`. | tuple-object-constructor | exit 1 | held |
+| 38 | An unannotated tuple has no names: `undeclared field: 'name' for type tuple[string, int64]`. | tuple-no-names | exit 1 | held |
+| 39 | Tuples that differ only in field names are assignable: `Ada36`. | tuple-names-differ | `Ada36`, exit 0 | held; documentation gap at `doc/language.md:547-550` |
+| 40 | A field type change fails and both sides are shown. | tuple-field-type-mismatch | `e9.nim(5, 12) Error: type mismatch: got: ... but wanted: ...`, exit 1 | held |
+| 41 | Copying a tuple copies field by field: `36`, `37`. | tuple-copy | exit 0 | held; cite `doc/language.md:629` |
+| 42 | Writing a by-value tuple parameter is rejected: `cannot mutate expression p[1]`. | tuple-byvalue-write | `e12.nim(4, 4) Error: cannot mutate expression p[1]`, exit 1 | held; cite moved to `system.nim:34-35` |
+| 43 | Writing a `let` tuple is rejected: `cannot mutate expression p[1]`. | let-tuple-write | `e11.nim(4, 2) Error: cannot mutate expression p[1]`, exit 1 | held; cite `system.nim:26` |
+| 44 | Unpacking in `let`, `var`, `const`, with `_`, nested: `4`, `2`, `1`, `3`, `1`, `2`, `3`. | tuple-unpacking | exit 0 | held; cites moved to `doc/language.md:1786-1823` |
+| 45 | A one-field tuple with a trailing comma builds: `(1,)`. | one-field-tuple | `1`, exit 0 | held (review-only probe) |
+| 46 | The sample `collections.nim` runs under `c` and `n`, 38 lines, identical. | sample | exit 0 under `c` and `n`; identical to the book block | held |
+| 47 | The three shapes escape the bounds check (`ERRATA.md`, `nim-lang/nimony#3001`). | not re-probed | — | carried; not re-probed at 6.0.0 |
+
+### Citations re-located (old → new)
+
+Every citation in `en.md` was found again by grepping the clone for the identifier or message.
+
+| Old (0.6.3) | New (6.0.0) | Identifier |
+| --- | --- | --- |
+| `doc/language.md:344-355` | `doc/language.md:372-403` | Array type |
+| `doc/language.md:376-408` | `doc/language.md:404-437` | Seq type |
+| `doc/language.md:476-495` | `doc/language.md:541-589` | Tuples and object types |
+| `doc/language.md:356-358` | `doc/language.md:384-387` | array constructor element type |
+| `doc/language.md:351` | `doc/language.md:379` | any ordinal index |
+| `doc/language.md:353-355` | `doc/language.md:381-382` | `array[size, T]`, `array[lo..hi, T]` |
+| `doc/language.md:376-380` | `doc/language.md:406-408` | `@` constructor |
+| `doc/language.md:412-425` | `doc/language.md:449` | openArray parameter example |
+| `doc/language.md:478-482`, `:482-487` | `doc/language.md:541-550` | tuple construction and equivalence |
+| `doc/language.md:485` | `doc/language.md:547-550` | field names must match |
+| `doc/language.md:499-510` | `doc/language.md:564-575` | one-field tuple, trailing comma |
+| `doc/language.md:515-523` | `doc/language.md:580-588` | tuple in `type` section |
+| `doc/language.md:564` | `doc/language.md:629` | tuple copies each component |
+| `doc/language.md:1669-1671` | `doc/language.md:1786` | unpacking in var/let/const |
+| `doc/language.md:1672-1678` | `doc/language.md:1787-1795` | `_` |
+| `doc/language.md:1689-1699` | `doc/language.md:1804-1811` | tuple literal unpacking |
+| `doc/language.md:1680-1688` | `doc/language.md:1795-1802` | call unpacking |
+| `doc/language.md:1702-1708` | `doc/language.md:1817-1823` | nested unpacking |
+| `src/nimony/semtypes.nim:776` | `src/nimony/semtypes.nim:875`, `:881` | `invalid array index type` |
+| `src/nimony/semtypes.nim:779-791` | `src/nimony/semtypes.nim:886-893` | length to range |
+| `lib/std/system/panics.nim:86` | `lib/std/system/panics.nim:75-84` | `raiseIndexError3` |
+| `lib/std/system.nim:24` | `lib/std/system.nim:26` | tuple `[]` (TupAt) |
+| `lib/std/system.nim:25` | `lib/std/system.nim:27` | array `[]` returns `var T` |
+| `lib/std/system.nim:32-33` | `lib/std/system.nim:34-35` | tuple `[]=` template |
+| `lib/std/system.nim:34-37` (message `:37`) | `lib/std/system.nim:36-39` (message `:39`) | array `[]=` templates |
+| `lib/std/system.nim:610-616`, `:626`, `:672-673` | `lib/std/system.nim:641`, `:653`, `:669-673` | `..`, `..<`, `^`, BackwardsIndex |
+| `lib/std/system.nim:649`, `:658`, `:672` | `lib/std/system.nim:706`, `:715`, `:730` | string and seq slice overloads |
+| `lib/std/system.nim:658-668` | `lib/std/system.nim:715-719` | seq slice copy and clamp |
+| `lib/std/system/seqimpl.nim:76-77` | `lib/std/system/seqimpl.nim:76` | `newSeq` |
+| `lib/std/system/seqimpl.nim:213` | `lib/std/system/seqimpl.nim:219` | `add` |
+| `lib/std/system/seqimpl.nim:363` | `lib/std/system/seqimpl.nim:381` | `pop` requires |
+| `lib/std/system/seqimpl.nim:239` | `lib/std/system/seqimpl.nim:245` | seq `[]` requires |
+| `lib/std/system/seqimpl.nim:354-358` | `lib/std/system/seqimpl.nim:372` | `high` |
+| (not cited at 0.6.3) | `lib/std/system/seqimpl.nim:413`, `:419`, `:425` | `&` for seq |
+| `lib/std/system/stringimpl.nim:1034-1063` | `lib/std/system/stringimpl.nim:1047`, `:1075`, `:1076` | string and char `&` |
+| `lib/std/system/openarrays.nim:6-9` | `lib/std/system/openarrays.nim:6`, `:10` | `{{.view.}}` |
+| `lib/std/system/openarrays.nim:10` | `lib/std/system/openarrays.nim:17`, `:20` | `[]` lent (openArray), var (MutOpenArray) |
+| `lib/std/system/openarrays.nim:13` | `lib/std/system/openarrays.nim:23` | `[]=` on MutOpenArray |
+| `lib/std/system/openarrays.nim:25` | `lib/std/system/openarrays.nim:157`, `:161`, `:183` | toOpenArray, toMutOpenArray |
+| `src/nimony/derefs.nim:399-407` (comment `:406`) | `src/nimony/derefs.nim:490-520` (view case `:513`) | `borrowsFromReadonly` |
+| `src/nimony/sigmatch.nim:2435` | `src/nimony/sigmatch.nim:2748` | "only the type of the field is important" |
+
+Not re-locatable: none. The ERRATA citation (`nim-lang/nimony#3001`) is unchanged and was not re-probed.
+
+### Claims changed or removed
+
+- Removed: "there is no concatenation operator at this pin" and "the only `&` overloads are string and char" (rows 14).
+- Removed: "to grow by another sequence, add its elements in a loop" (replaced by `&`).
+- Changed: the openArray write paragraph. A `toOpenArray` view is read-only; `toMutOpenArray` over a `var` array is the writable view (rows 28-31). The sample uses `toMutOpenArray` (patched earlier).
+- Changed: `v[0] = 0` on a plain `openArray` fails with `Type mismatch`, not `cannot pass v to var/out T parameter` (row 34).
+- Changed: openArray `[]` returns `lent T`; the `var T` claim now applies to `MutOpenArray` and to array and seq (see the openArray write paragraph).
+- Changed: `let e = @[]` message (row 17); array slice listing (row 26); the three-statement count (row 27).
+- Changed: the bounds-check messages carry the new paths and the expansion note (rows 7, 8).
+- Changed: every excerpt that calls `echo` now starts with `import std/syncio` (`echo` needs it at 6.0.0).
+- New: `toMutOpenArray` over a `let` array (row 30); `toOpenArray` read over a `let` array (row 31); a constant-length probe (row 4) and a one-field tuple probe (row 45).
+
+### Open items for the human tech review
+
+1. Confirm that `&` for `seq` (`seqimpl.nim:413`, `:419`, `:425`) is intended at 6.0.0. The chapter now teaches it.
+2. The three shapes that escape the bounds check (`ERRATA.md`, `nim-lang/nimony#3001`) were not re-probed at 6.0.0.
+3. Tuple field names: the pin accepts names that differ (row 39). This is still a documentation gap; confirm the intended rule.
+4. The `value out of range` message now prints the expansion note and `[pass --verbose for the Final IR]`. Confirm the book should show the message verbatim.
+5. The `let e = @[]` message has a follow-on error (row 17). Confirm the wording the book should show.
+6. The Three-shapes sentence (`ERRATA.md`) is carried unchanged; the ERRATA owner should confirm that entry still applies at 6.0.0.
+7. The template lists a `## Chapter checklist` heading; the owner removed it from the chapter text. See Chapter 9 open item 7.
+8. Prose carried over from 0.6.3 is not reworded to ASD-STE100 (CONTRIBUTING); only the changed paragraphs were rewritten.
+
+### Probe sources and raw output
+
+Each probe was compiled with `nimony c -r <file>` inside `probes/ch10/<label>/`. The file name is the one shown in the output.
+
+#### probes/ch10/tuple-mixed/tuple-mixed.nim — exit 0
+
+```
+import std/syncio
+let mixed = (1, "a", true)
+echo mixed[0]
+echo mixed[1]
+echo mixed[2]
+```
+
+```
+1
+a
+true
+```
+
+#### probes/ch10/array-literal/array-literal.nim — exit 0
+
+```
+import std/syncio
+let a = [10, 20, 30]
+echo a.len
+echo a.low
+echo a.high
+let f = [1.0, 2, 3]
+echo f[1]
+```
+
+```
+3
+0
+2
+2.0
+```
+
+#### probes/ch10/invalid-index/a2.nim — exit 1
+
+```
+import std/syncio
+var n = 3
+var a: array[n, int]
+```
+
+```
+a2.nim(3, 14) Error: invalid array index type: n
+```
+
+#### probes/ch10/array-length/array-length.nim — exit 0
+
+```
+import std/syncio
+var five: array[5, int]
+var six: array[0..5, int]
+echo five.len
+echo six.len
+```
+
+```
+5
+6
+```
+
+#### probes/ch10/array-range/array-range.nim — exit 0
+
+```
+import std/syncio
+type Row = array[1..3, int]
+var row: Row = [5, 6, 7]
+echo row[1]
+echo row.low
+echo row.high
+for x in row:
+  echo x
+```
+
+```
+5
+1
+3
+5
+6
+7
+```
+
+#### probes/ch10/index-literal-oob/syncio.nim — exit 1
+
+```
+import std/syncio
+type Row = array[1..3, int]
+var row: Row = [5, 6, 7]
+echo row[0]
+```
+
+```
+~/.local/opt/nimony/6.0.0/lib/std/syncio.nim(516, 5) Error: value out of range: 0 notin 1..3 [in code expanded from syncio.nim(4, 10)] [pass --verbose for the Final IR]
+```
+
+#### probes/ch10/index-runtime-oob/index-runtime-oob.nim — exit 1
+
+```
+import std/syncio
+let a = [10, 20, 30]
+var i = 5
+echo a[i]
+```
+
+```
+index out of bounds: 5 notin 0..2
+```
+
+#### probes/ch10/enum-index/enum-index.nim — exit 0
+
+```
+import std/syncio
+type Color = enum red, green, blue
+var counts: array[Color, int]
+counts[green] = 5
+echo counts[green]
+echo counts.len
+echo counts.low
+echo counts.high
+```
+
+```
+5
+3
+red
+blue
+```
+
+#### probes/ch10/let-array-write/system.nim — exit 1
+
+```
+import std/syncio
+let a = [1, 2, 3]
+a[0] = 9
+```
+
+```
+~/.local/opt/nimony/6.0.0/lib/std/system.nim(39, 4) Error: cannot mutate expression a[0]
+```
+
+#### probes/ch10/array-copy/array-copy.nim — exit 0
+
+```
+import std/syncio
+var a = [1, 2]
+var b = a
+b[0] = 9
+echo a[0]
+echo b[0]
+```
+
+```
+1
+9
+```
+
+#### probes/ch10/seq-add-pop/seq-add-pop.nim — exit 0
+
+```
+import std/syncio
+var xs = @[1, 2, 3]
+xs.add 4
+echo xs.len
+echo xs.pop
+echo xs.len
+echo xs[0]
+echo xs.high
+```
+
+```
+4
+4
+3
+1
+2
+```
+
+#### probes/ch10/seq-concat/seq-concat.nim — exit 0
+
+```
+import std/syncio
+var xs = @[1, 2, 3]
+var ys = @[4, 5]
+var zs = xs & ys
+echo zs.len
+```
+
+```
+5
+```
+
+#### probes/ch10/seq-add-seq/b5.nim — exit 1
+
+```
+import std/syncio
+var xs = @[1, 2, 3]
+var ys = @[4, 5]
+xs.add ys
+```
+
+```
+b5.nim(4, 3) Error: Type mismatch at [position]
+xs. add, ys
+[2] expected: int64 but got: seq[int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/seqimpl.nim(219, 1))
+[1] expected: string but got: seq[int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/stringimpl.nim(567, 1))
+[1] expected: string but got: seq[int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/stringimpl.nim(593, 1))
+[1] expected: string but got: seq[int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/stringimpl.nim(1078, 1))
+```
+
+#### probes/ch10/newseq/newseq.nim — exit 0
+
+```
+import std/syncio
+var ys = newSeq[int](4)
+echo ys.len
+echo ys[3]
+```
+
+```
+4
+0
+```
+
+#### probes/ch10/empty-literal/b6.nim — exit 1
+
+```
+import std/syncio
+let e = @[]
+echo e.len
+```
+
+```
+b6.nim(2, 9) Error: could not infer type for T
+b6.nim(3, 1) Trace: instantiation from here
+b6.nim(3, 7) Error: undeclared field: 'len' for type auto
+```
+
+#### probes/ch10/seq-annotated-empty/seq-annotated-empty.nim — exit 0
+
+```
+import std/syncio
+let e: seq[int] = @[]
+echo e.len
+echo e.high
+```
+
+```
+0
+-1
+```
+
+#### probes/ch10/seq-copy/seq-copy.nim — exit 0
+
+```
+import std/syncio
+var a = @[1, 2]
+var b = a
+b.add 3
+echo a.len
+echo b.len
+```
+
+```
+2
+3
+```
+
+#### probes/ch10/seq-param-add/b8.nim — exit 1
+
+```
+import std/syncio
+proc grow(xs: seq[int]): int =
+  xs.add 3
+  result = xs.len
+```
+
+```
+b8.nim(3, 3) Error: cannot pass xs to var/out T parameter
+```
+
+#### probes/ch10/seq-param-copy/seq-param-copy.nim — exit 0
+
+```
+import std/syncio
+proc grow(xs: seq[int]): int =
+  var copy = xs
+  copy.add 3
+  result = copy.len
+
+var s = @[1, 2]
+echo grow(s)
+echo s.len
+```
+
+```
+3
+2
+```
+
+#### probes/ch10/seq-index-oob/seqimpl.nim — exit 1
+
+```
+import std/syncio
+var xs = @[1, 2, 3, 4]
+var i = 9
+echo xs[i]
+```
+
+```
+~/.local/opt/nimony/6.0.0/lib/std/system/seqimpl.nim(245, 41): i < s.len [AssertionDefect]
+```
+
+#### probes/ch10/array-to-seq/array-to-seq.nim — exit 0
+
+```
+import std/syncio
+let fixed = [7, 8]
+var grown = @fixed
+grown.add 9
+echo grown.len
+echo fixed.len
+```
+
+```
+3
+2
+```
+
+#### probes/ch10/slice-copy/slice-copy.nim — exit 0
+
+```
+import std/syncio
+var xs = @[1, 2, 3, 4]
+var mid = xs[1..2]
+mid.add 99
+echo mid.len
+echo xs.len
+```
+
+```
+3
+4
+```
+
+#### probes/ch10/slice-clamp/slice-clamp.nim — exit 0
+
+```
+import std/syncio
+let xs = @[1, 2, 3, 4]
+echo xs[2..10].len
+echo xs[5..1].len
+echo xs[1..^1].len
+echo xs[0..<2].len
+```
+
+```
+2
+0
+3
+2
+```
+
+#### probes/ch10/array-slice/d3.nim — exit 1
+
+```
+import std/syncio
+let a = [1, 2, 3, 4]
+let sl = a[1..2]
+```
+
+```
+d3.nim(3, 10) Error: Type mismatch at [position]
+a[1 .. 2]
+[1] array[0..3, int64] does not match constraint T (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(26, 1))
+[2] expected: int64 but got: HSlice[int64,int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(27, 1))
+[2] HSlice[int64,int64] does not match constraint J (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(28, 1))
+[1] expected: cstring but got: array[0..3, int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(31, 1))
+[1] expected: ptr UncheckedArray[T] but got: array[0..3, int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(32, 1))
+[1] expected: UncheckedArray[T] but got: array[0..3, int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(33, 1))
+[1] expected: ptr T but got: array[0..3, int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(47, 1))
+[1] expected: ref T but got: array[0..3, int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(48, 1))
+[1] expected: seq[T] but got: array[0..3, int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/seqimpl.nim(245, 1))
+[1] expected: seq[T] but got: array[0..3, int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/seqimpl.nim(255, 1))
+[1] expected: string but got: array[0..3, int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/stringimpl.nim(697, 1))
+[1] expected: openArray[T] but got: array[0..3, int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/openarrays.nim(17, 1))
+[1] expected: MutOpenArray[T] but got: array[0..3, int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/openarrays.nim(20, 1))
+[1] expected: seq[T] but got: array[0..3, int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(673, 1))
+[1] expected: openArray[T] but got: array[0..3, int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(676, 1))
+[1] expected: string but got: array[0..3, int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(679, 1))
+[1] expected: string but got: array[0..3, int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(706, 1))
+[1] expected: string but got: array[0..3, int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(711, 1))
+[1] expected: seq[T] but got: array[0..3, int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(715, 1))
+[1] expected: seq[T] but got: array[0..3, int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(730, 1))
+[2] expected: int64 but got: HSlice[int64,int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/openarrays.nim(17, 1))
+[2] expected: int64 but got: HSlice[int64,int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/openarrays.nim(20, 1))
+[2] expected: BackwardsIndex but got: HSlice[int64,int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(676, 1))
+```
+
+#### probes/ch10/toopenarray-write/d5.nim — exit 1
+
+```
+import std/syncio
+var letters = [10, 20, 30, 40]
+let view = letters.toOpenArray(1, 2)
+view[0] = 99
+echo view.len
+echo letters[1]
+```
+
+```
+d5.nim(4, 1) Error: Type mismatch at [position]
+view[0] = 99
+[1] openArray[int64] does not match constraint T (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(34, 1))
+[1] expected: array[I, T] but got: openArray[int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(36, 1))
+[1] expected: array[I, T] but got: openArray[int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(38, 1))
+[1] expected: cstring but got: openArray[int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(40, 1))
+[1] expected: ptr UncheckedArray[T] but got: openArray[int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(42, 1))
+[1] expected: UncheckedArray[T] but got: openArray[int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(44, 1))
+[1] expected: ptr T but got: openArray[int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(49, 1))
+[1] expected: ref T but got: openArray[int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(51, 1))
+[1] expected: seq[T] but got: openArray[int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/seqimpl.nim(248, 1))
+[1] expected: seq[T] but got: openArray[int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/seqimpl.nim(258, 1))
+[1] expected: string but got: openArray[int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/stringimpl.nim(701, 1))
+[1] expected: MutOpenArray[T] but got: openArray[int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/openarrays.nim(23, 1))
+[1] expected: MutOpenArray[T] but got: openArray[int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(684, 1))
+[1] expected: string but got: openArray[int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(689, 1))
+[1] expected: string but got: openArray[int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(743, 1))
+[1] expected: string but got: openArray[int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(748, 1))
+[1] expected: seq[T] but got: openArray[int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(768, 1))
+[1] expected: seq[T] but got: openArray[int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(774, 1))
+```
+
+#### probes/ch10/tomutopenarray-write/tomutopenarray-write.nim — exit 0
+
+```
+import std/syncio
+var letters = [10, 20, 30, 40]
+let view = letters.toMutOpenArray(1, 2)
+view[0] = 99
+echo view.len
+echo letters[1]
+```
+
+```
+2
+99
+```
+
+#### probes/ch10/let-tomutopenarray/d10.nim — exit 1
+
+```
+import std/syncio
+let letters = [10, 20, 30, 40]
+let view = letters.toMutOpenArray(1, 2)
+view[0] = 99
+```
+
+```
+d10.nim(3, 12) Error: cannot pass letters to var/out T parameter
+```
+
+#### probes/ch10/let-toopenarray-read/let-toopenarray-read.nim — exit 0
+
+```
+import std/syncio
+let letters = [10, 20, 30, 40]
+let view = letters.toOpenArray(1, 2)
+echo view[0]
+```
+
+```
+20
+```
+
+#### probes/ch10/openarray-param/openarray-param.nim — exit 0
+
+```
+import std/syncio
+func total(v: openArray[int]): int =
+  result = 0
+  for x in v:
+    result = result + x
+
+let arr = [1, 2, 3]
+let sq = @[4, 5]
+echo total(arr)
+echo total(sq)
+echo total([6, 7, 8])
+```
+
+```
+6
+9
+21
+```
+
+#### probes/ch10/var-openarray/var-openarray.nim — exit 0
+
+```
+import std/syncio
+proc bump(v: var openArray[int]) =
+  v[0] = v[0] + 100
+
+var a = [1, 2, 3]
+bump(a)
+echo a[0]
+```
+
+```
+101
+```
+
+#### probes/ch10/tuple-named-positional/tuple-named-positional.nim — exit 0
+
+```
+import std/syncio
+type Person = tuple[name: string, age: int]
+var p: Person = (name: "Ada", age: 36)
+var q: Person = ("Bob", 20)
+echo p.name
+echo p.age
+echo p[0]
+echo q.name
+```
+
+```
+Ada
+36
+Ada
+Bob
+```
+
+#### probes/ch10/tuple-object-constructor/e6.nim — exit 1
+
+```
+import std/syncio
+type Person = tuple[name: string, age: int]
+var p = Person(name: "Ada", age: 36)
+echo p.name
+```
+
+```
+e6.nim(3, 15) Error: expected type symbol for object constructor
+```
+
+#### probes/ch10/tuple-no-names/e7.nim — exit 1
+
+```
+import std/syncio
+let q = ("Bob", 20)
+echo q.name
+```
+
+```
+e7.nim(3, 1) Trace: instantiation from here
+e7.nim(3, 7) Error: undeclared field: 'name' for type tuple[string, int64]
+```
+
+#### probes/ch10/tuple-names-differ/tuple-names-differ.nim — exit 0
+
+```
+import std/syncio
+type P = tuple[name: string, age: int]
+type Q = tuple[label: string, years: int]
+var p: P = ("Ada", 36)
+var q: Q = p
+echo q.label, q.years
+```
+
+```
+Ada36
+```
+
+#### probes/ch10/tuple-field-type-mismatch/e9.nim — exit 1
+
+```
+import std/syncio
+type P = tuple[name: string, age: int]
+type R = tuple[label: string, years: string]
+var p: P = ("Ada", 36)
+var r: R = p
+```
+
+```
+e9.nim(5, 12) Error: type mismatch: got: tuple[name: string, age: int64] but wanted: tuple[label: string, years: string]
+```
+
+#### probes/ch10/tuple-byvalue-write/e12.nim — exit 1
+
+```
+import std/syncio
+type Person = tuple[name: string, age: int]
+proc setAge(p: Person) =
+  p.age = 37
+```
+
+```
+e12.nim(4, 4) Error: cannot mutate expression p[1]
+```
+
+#### probes/ch10/tuple-copy/tuple-copy.nim — exit 0
+
+```
+import std/syncio
+type Person = tuple[name: string, age: int]
+var person: Person = ("Ada", 36)
+var other = person
+other.age = 37
+echo person.age
+echo other.age
+```
+
+```
+36
+37
+```
+
+#### probes/ch10/let-tuple-write/e11.nim — exit 1
+
+```
+import std/syncio
+type Person = tuple[name: string, age: int]
+let p: Person = ("Ada", 36)
+p.age = 37
+```
+
+```
+e11.nim(4, 2) Error: cannot mutate expression p[1]
+```
+
+#### probes/ch10/tuple-unpacking/tuple-unpacking.nim — exit 0
+
+```
+import std/syncio
+proc pair(): (int, int) = (4, 2)
+let (a, b) = pair()
+echo a
+echo b
+let (x, _, z) = (1, 2, 3)
+echo x
+echo z
+let (m, (n, o)) = (1, (2, 3))
+echo m
+echo n
+echo o
+```
+
+```
+4
+2
+1
+3
+1
+2
+3
+```
+
+#### probes/ch10/const-length/const-length.nim — exit 0
+
+```
+import std/syncio
+const N = 3
+var a: array[N, int]
+echo a.len
+```
+
+```
+3
+```
+
+#### probes/ch10/concat-scalar/concat-scalar.nim — exit 0
+
+```
+import std/syncio
+var xs = @[1, 2, 3]
+var ys = @[4, 5]
+echo (xs & 9).len
+echo (0 & ys).len
+```
+
+```
+4
+3
+```
+
+#### probes/ch10/slice-followon/slice-followon.nim — exit 1
+
+```
+import std/syncio
+let a = [1, 2, 3, 4]
+let sl = a[1..2]
+echo sl.len
+echo sl[0]
+```
+
+```
+slice-followon.nim(3, 10) Error: Type mismatch at [position]
+a[1 .. 2]
+[1] array[0..3, int64] does not match constraint T (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(26, 1))
+[2] expected: int64 but got: HSlice[int64,int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(27, 1))
+[2] HSlice[int64,int64] does not match constraint J (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(28, 1))
+[1] expected: cstring but got: array[0..3, int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(31, 1))
+[1] expected: ptr UncheckedArray[T] but got: array[0..3, int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(32, 1))
+[1] expected: UncheckedArray[T] but got: array[0..3, int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(33, 1))
+[1] expected: ptr T but got: array[0..3, int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(47, 1))
+[1] expected: ref T but got: array[0..3, int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(48, 1))
+[1] expected: seq[T] but got: array[0..3, int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/seqimpl.nim(245, 1))
+[1] expected: seq[T] but got: array[0..3, int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/seqimpl.nim(255, 1))
+[1] expected: string but got: array[0..3, int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/stringimpl.nim(697, 1))
+[1] expected: openArray[T] but got: array[0..3, int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/openarrays.nim(17, 1))
+[1] expected: MutOpenArray[T] but got: array[0..3, int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/openarrays.nim(20, 1))
+[1] expected: seq[T] but got: array[0..3, int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(673, 1))
+[1] expected: openArray[T] but got: array[0..3, int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(676, 1))
+[1] expected: string but got: array[0..3, int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(679, 1))
+[1] expected: string but got: array[0..3, int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(706, 1))
+[1] expected: string but got: array[0..3, int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(711, 1))
+[1] expected: seq[T] but got: array[0..3, int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(715, 1))
+[1] expected: seq[T] but got: array[0..3, int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(730, 1))
+[2] expected: int64 but got: HSlice[int64,int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/openarrays.nim(17, 1))
+[2] expected: int64 but got: HSlice[int64,int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/openarrays.nim(20, 1))
+[2] expected: BackwardsIndex but got: HSlice[int64,int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(676, 1))
+slice-followon.nim(4, 1) Trace: instantiation from here
+slice-followon.nim(4, 8) Error: undeclared field: 'len' for type auto
+slice-followon.nim(5, 1) Trace: instantiation from here
+slice-followon.nim(5, 6) Error: Type mismatch at [position]
+sl[0]
+[1] auto does not match constraint T (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(26, 1))
+[1] expected: array[I, T] but got: auto (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(27, 1))
+[1] expected: array[I, T] but got: auto (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(28, 1))
+[1] expected: cstring but got: auto (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(31, 1))
+[1] expected: ptr UncheckedArray[T] but got: auto (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(32, 1))
+[1] expected: UncheckedArray[T] but got: auto (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(33, 1))
+[1] expected: ptr T but got: auto (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(47, 1))
+[1] expected: ref T but got: auto (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(48, 1))
+[1] expected: seq[T] but got: auto (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/seqimpl.nim(245, 1))
+[1] expected: seq[T] but got: auto (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/seqimpl.nim(255, 1))
+[1] expected: string but got: auto (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/stringimpl.nim(697, 1))
+[1] expected: openArray[T] but got: auto (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/openarrays.nim(17, 1))
+[1] expected: MutOpenArray[T] but got: auto (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/openarrays.nim(20, 1))
+[1] expected: seq[T] but got: auto (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(673, 1))
+[1] expected: openArray[T] but got: auto (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(676, 1))
+[1] expected: string but got: auto (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(679, 1))
+[1] expected: string but got: auto (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(706, 1))
+[1] expected: string but got: auto (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(711, 1))
+[1] expected: seq[T] but got: auto (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(715, 1))
+[1] expected: seq[T] but got: auto (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(730, 1))
+```
+
+#### probes/ch10/openarray-noframe/openarray-noframe.nim — exit 1
+
+```
+import std/syncio
+proc bump(v: openArray[int]) =
+  v[0] = 0
+
+var a = [1, 2, 3]
+bump(a)
+echo a[0]
+```
+
+```
+openarray-noframe.nim(3, 3) Error: Type mismatch at [position]
+v[0] = 0
+[1] openArray[int64] does not match constraint T (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(34, 1))
+[1] expected: array[I, T] but got: openArray[int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(36, 1))
+[1] expected: array[I, T] but got: openArray[int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(38, 1))
+[1] expected: cstring but got: openArray[int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(40, 1))
+[1] expected: ptr UncheckedArray[T] but got: openArray[int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(42, 1))
+[1] expected: UncheckedArray[T] but got: openArray[int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(44, 1))
+[1] expected: ptr T but got: openArray[int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(49, 1))
+[1] expected: ref T but got: openArray[int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(51, 1))
+[1] expected: seq[T] but got: openArray[int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/seqimpl.nim(248, 1))
+[1] expected: seq[T] but got: openArray[int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/seqimpl.nim(258, 1))
+[1] expected: string but got: openArray[int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/stringimpl.nim(701, 1))
+[1] expected: MutOpenArray[T] but got: openArray[int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/openarrays.nim(23, 1))
+[1] expected: MutOpenArray[T] but got: openArray[int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(684, 1))
+[1] expected: string but got: openArray[int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(689, 1))
+[1] expected: string but got: openArray[int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(743, 1))
+[1] expected: string but got: openArray[int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(748, 1))
+[1] expected: seq[T] but got: openArray[int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(768, 1))
+[1] expected: seq[T] but got: openArray[int64] (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(774, 1))
+```
+
+#### probes/ch10/tuple-type-mismatch/tuple-type-mismatch.nim — exit 1
+
+```
+import std/syncio
+type Person = tuple[name: string, age: int]
+var p: Person = (36, "Ada")
+echo p.name
+```
+
+```
+tuple-type-mismatch.nim(3, 17) Error: type mismatch: got: tuple[int64, string] but wanted: tuple[name: string, age: int64]
+tuple-type-mismatch.nim(4, 1) Trace: instantiation from here
+tuple-type-mismatch.nim(4, 7) Error: undeclared field: 'name' for type tuple[int64, string]
+```
+
+#### probes/ch10/one-field-tuple/one-field-tuple.nim — exit 0
+
+```
+import std/syncio
+var x = (1,)
+echo x[0]
+```
+
+```
+1
+```
+
+#### probes/ch10/pop-empty/pop-empty.nim — exit 1
+
+```
+import std/syncio
+var xs = @[1]
+echo xs.pop
+echo xs.pop
+```
+
+```
+1
+~/.local/opt/nimony/6.0.0/lib/std/system/seqimpl.nim(381, 32): 0 < s.len [AssertionDefect]
+```
+
+---
+
+## Edisi 0.6.3 (tag v0.1.29)
+
 Draft: `chapters/10-arrays-sequences-tuples/en.md` (`status: drafting`).
 Sample: `samples/10-arrays-sequences-tuples/collections.nim`.
 Toolchain: `~/.local/opt/nimony/4ba90a7`, pin `4ba90a781b0b22d0821efaa153c129c37cef6143` (nimony 0.6.3).

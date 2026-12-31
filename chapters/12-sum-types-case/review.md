@@ -1,5 +1,675 @@
 # Chapter 12 review sheet — Sum Types and Exhaustive `case`
 
+## Re-pin to nimony 6.0.0 (2026-12-31, status drafting, tech_review pending)
+
+Pin: nimony 6.0.0, tag `v6.0.0`, commit `a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff`. Toolchain `~/.local/opt/nimony/6.0.0`.
+Source lines were re-located in a clone of that tag (`~/.local/opt/nimony/src-6.0.0`); the archive `~/.local/opt/nimony/6.0.0`
+ships no compiler sources. Probes ran with `nimony c -r`, each in its own directory. Each probe is labelled
+`probes/ch12/<label>`; sources and raw output are in the appendix of this section. Nim 2 behaviour was not re-run: no Nim 2
+host compiler is installed. The phase-1 probe sources were lost from scratch, so the ch12 probes were written again from
+the book text (and from the 0.6.3 probe names where the text named them) and checked against it.
+
+### Sample verification
+
+`samples/12-sum-types-case/sumtypes.nim`, run in a scratch copy of `samples/`.
+
+| Backend | Command | Exit | Output lines | Identical to book block |
+| --- | --- | --- | --- | --- |
+| c | `nimony c -r samples/12-sum-types-case/sumtypes.nim` | 0 | 19 | yes |
+| n | `nimony n -r samples/12-sum-types-case/sumtypes.nim` | 0 | 19 | yes (identical to c) |
+
+Output (19 lines, both backends):
+
+```
+circle(1.0)
+rect(2.0x3.0)
+tri(3.0,4.0,5.0)
+3.141592653589793
+6.0
+6.0
+boxy
+0
+4
+0.0
+0.0
+2.0
+99.0
+Rectangle
+true
+Branch
+2
+a
+6
+```
+
+### Probe pairs in en.md and id.md
+
+Each `nim` block followed directly by an output block was compiled with `nimony c -r` and compared after normalizing the
+user home, the lib path and the directory of parse errors. en.md: 30 pairs, 30 match. id.md: 30 pairs, 30 match. The two
+files have the same code blocks in the same order (65 blocks each). Exit codes are in the appendix.
+
+### Claim table
+
+Verdicts: *Holds* = the 6.0.0 result matches the text; *Changed* = the text was rewritten to the 6.0.0 result; *New* = a claim
+added for 6.0.0; *Carried* = a Nim 2 fact kept from the 0.6.3 edition, not re-measured; *Source reading* / *Doc reading* =
+supported by the source or the manual, not by a probe.
+
+| # | Claim in en.md (6.0.0 text) | 6.0.0 result | Evidence | Verdict |
+| --- | --- | --- | --- | --- |
+| 1 | A `case` section in an object declares the alternatives | builds | `doc/language.md:657-700`; sample | Holds |
+| 2 | A `string` selector is rejected: `selector must be of an ordinal type` | exit 1, plain line | `string-selector`; `src/nimony/sem.nim:3829` | Holds |
+| 3 | A holey enum selector is rejected with the same message | exit 1, plain line (no `illformed AST` wrapper) | `holey-selector`; `src/nimony/typeprops.nim:17-30`, `src/nimony/sem.nim:3828-3829` | Changed: the 0.6.3 wrapper is gone |
+| 4 | The section must cover every value or end in `else` | declaration alone: `not all cases are covered; missing: {Triangle}` at (4, 5), no wrapper | `missing-branch`; `doc/language.md:692-693` | Changed: the 0.6.3 declaration wrapper is gone |
+| 5 | A construction that names the missing alternative reports the message wrapped and escaped | `[Error] ... illformed AST inside case object: (err . "...missing\3A \7BTriangle\7D")` | `construct-missing`; `src/nimony/deferstmts.nim:38` | Holds (cite moved) |
+| 6 | `else` in the section is accepted, and its fields belong to the other values | builds; `2.0` | `else-in-section` | Holds |
+| 7 | One field name in two branches: `attempt to redeclare: radius` | exit 1, (8, 7) | `redeclare`; `src/nimony/sem.nim:3895` | Holds |
+| 8 | `case bool` with no name: `':' or '=' expected, but got 'keyword of'` | exit 1; the line appears twice | `case-bool` | Holds (the duplicate line is new in the text) |
+| 9 | The anonymous sum type's `else` is refused: `sum type case objects cannot have an else branch` | exit 1, plain line (no wrapper) | `anon-else`; `src/nimony/sem.nim:3668` | Changed: wrapper gone, cite moved from `sem.nim:3075` |
+| 10 | A construction leaves the other alternatives' fields out; the left-out fields take their default | `0.0`, `0.0` | `construct-fields`; `doc/language.md:694-698` | Holds |
+| 11 | `Shape(kind: Circle, width: 3.0)` is refused: `a case selecting discriminator 'kind' ...` | exit 1 at (12, 14) | `reject-conflict`; `src/nimony/sem.nim:5379-5380` | Holds (cite moved from `sem.nim:4559-4578`) |
+| 12 | `Shape(kind: Circle, radius: 1.0, width: 3.0)` is refused: `cannot be initialized together` | exit 1 at (12, 14) | `reject-together`; `src/nimony/sem.nim:5366` | Holds |
+| 13 | `Shape(radius: 1.0)` is refused: `cannot prove that it's safe ...` | exit 1 at (12, 14) | `reject-nodisc`; `src/nimony/sem.nim:5371` | Holds |
+| 14 | A `const` discriminator (`Shape(kind: k, radius: 1.0)`) is refused with a false conflict line | builds; prints `1.0`, `1.0` | `const-disc` | **Changed: the 0.6.3 claim is broken at 6.0.0** |
+| 15 | With no branch field, a runtime discriminator builds; branch fields start at defaults | prints `0.0`, `Rectangle` | `runtime-disc` | Holds |
+| 16 | The `case` statement lists the alternatives (`area`); the expression form yields a value | the sample builds and prints `boxy` | `doc/language.md:1891-1986`, `doc/language.md:2203-2215`; sample | Holds |
+| 17 | A missing enum member stops the build at the `case` head with the list | exit 1 at (4, 3), `missing: {Triangle}` | `case-missing`; `src/nimony/sem.nim:3209`, `:3920` | Holds |
+| 18 | An `int` `case` without `else` gives `not all cases are covered`, with no list | exit 1 at (2, 3) | `int-case` | Holds |
+| 19 | A duplicated label gives `value already handled` at the duplicate | exit 1 at (6, 6) | `dup-label` | Holds |
+| 20 | A misspelled label gives `undeclared identifier: Cirlce`, then the missing list | exit 1; the list names `{Circle}` | `misspell` | Holds |
+| 21 | `of Rectangle, Triangle:` and `of 0..3:` are legal | prints `poly`, `few` | `multi-label` | Holds |
+| 22 | `else` is allowed when the enum is fully covered | prints `round` | `else-full` | Holds |
+| 23 | A `bool` with `of true:` and `of false:` needs no `else` | prints `no` | `bool-case` | Holds |
+| 24 | A `case` statement accepts a holey enum as selector | builds; prints `other` | `holey-case-stmt` | Holds |
+| 25 | Reading a field of the inactive branch is not checked and returns storage | prints `1.0`, `0.0` | `no-check-read` | Holds |
+| 26 | Writing the inactive field changes the shared storage; the discriminator is left alone | prints `99.0`, `Circle` | `write-inactive` | Holds |
+| 27 | Assigning the discriminator on a `var` is legal and reinterprets the bytes | prints `3.0` | `kind-assign` | Holds |
+| 28 | On a `let`, the discriminator assignment is refused: `cannot mutate expression s.kind` | exit 1 at (14, 2) | `let-kind`; `src/nimony/derefs.nim:1385` | Holds (cite moved) |
+| 29 | `FieldDefect` appears nowhere in `lib/` or `src/` | one comment only, `src/arkham/risc/value.nim:749`; no raise | grep of `lib/` and `src/` | **Changed: the 0.6.3 claim is "nowhere"** |
+| 30 | `sizeof(ShapeKind)` is 1 and `sizeof(Shape)` is 32 for the three-branch shape | `1`, `32` | `sizeof-3` | Holds |
+| 31 | A two-branch shape of the same kind measures 24 | `24` | `sizeof-2` | Holds |
+| 32 | A `case` with a bare value and a `for` loop that assigns `result` dies in `xelim` | exit 1: `xelim.nim(122, 3)` assertion, long dump, `[AssertionDefect]` | `xelim-crash`; `src/hexer/xelim.nim:122` | Changed: line 118 became 122, and the form is now stated exactly |
+| 33 | A bare value in a routine without a result is refused: ``expression of type `int64` must be discarded`` | exit 1 at (4, 5) | `bare-value`; `src/nimony/sem.nim:762` | Changed: the 0.6.3 text did not state the routine form |
+| 34 | A loop that only discards its value gives `type mismatch: got: void but wanted: int64` | exit 1 at (8, 12) | `loop-discard` | New |
+| 35 | Assigning `result` in every branch builds (`1`, `3`) | prints `1`, `3` | `assign-builds` | Holds |
+| 36 | A tree with a `seq` branch prints `2`, `a`, `6` | prints `2`, `a`, `6` | `tree`; `doc/language.md:700-716` | Holds |
+| 37 | A `ref object` variant works with the same construction and `case` | prints `7`, `x` | `ref-variant` | Holds |
+| 38 | A variable of the type with no construction takes the first branch | prints `Circle`, `0.0`, `0.0`, `Circle` | `default-value` | New |
+| 39 | Without a discriminator, the branch names construct and match; the default is the first branch | prints `2.0`, `0.0` | `sum-decl`; `doc/differences.md:7` | New |
+| 40 | A qualified branch name in a pattern is refused: `identifier expected for sum type branch name` | exit 1, four lines | `sum-qualified`; `src/nimony/sem.nim:3600` | New |
+| 41 | Nim 2: reading the inactive branch raised `FieldDefect`; assigning the discriminator raised `FieldDefect` | not re-run | 0.6.3 edition | Carried |
+| 42 | The sample `sumtypes.nim` runs under `c` and `n` and prints the 19 lines of the book | exit 0 both; identical | sample verification above | Holds |
+
+### Citations re-located (old → new)
+
+About 25 doc or source citations were re-located, replaced or removed, and 46 references to phase-1 probe files (`c40.nim`,
+`rv17.nim`, and so on, counted in the 0.6.3 text) were replaced by `probes/ch12/<label>`. Two source citations could not be
+kept as written, because the code they named changed: the `const` restriction (`sem.nim:4601-4612`) is gone, and the
+`checkExhaustiveness` call that the 0.6.3 text placed for the object section is now only the `case` path (see below).
+The Nim 2 facts (row 41) cannot be re-located, because no Nim 2 source or host compiler is in this environment.
+
+| Old citation (0.6.3 text) | New citation (6.0.0) | Note |
+| --- | --- | --- |
+| `doc/language.md:592-655` (case section) | `doc/language.md:657-700` | |
+| `src/nimony/sem.nim:3207` (selector) | `src/nimony/sem.nim:3828-3829` | |
+| `src/nimony/typeprops.nim:17-33` (ordinal test) | `src/nimony/typeprops.nim:17-30` | |
+| `doc/language.md:627` (cover or `else`) | `doc/language.md:692-693` | |
+| `src/nimony/sem.nim:4705` (constructor meets the error node) | `src/nimony/deferstmts.nim:38` | |
+| `src/nimony/sem.nim:3075` (sum type `else`) | `src/nimony/sem.nim:3668` | |
+| `doc/language.md:629-641` (construction) | `doc/language.md:694-698` | |
+| `src/nimony/sem.nim:4559-4578` (three rejections) | `src/nimony/sem.nim:5366-5380` | |
+| `src/nimony/sem.nim:4601-4612` (literal-only discriminator) | removed | The restriction is gone at 6.0.0 |
+| `doc/language.md:1776-1840` (case statement) | `doc/language.md:1891-1986` | |
+| `doc/language.md:2086-2100` (case expression) | `doc/language.md:2203-2215` | |
+| `src/nimony/sem.nim:2699-2748` (`checkExhaustiveness`) | `src/nimony/sem.nim:3209`; called from `semCaseImpl` at `:3920` | |
+| `src/nimony/sem.nim:3290` (one call for the object section too) | removed | The object section reports through an error node (`src/nimony/deferstmts.nim:38`) |
+| `doc/language.md:635-655` (nested variants) | `doc/language.md:700-716` | |
+| `src/nimony/sem.nim` (`FieldDefect` "nowhere") | `src/arkham/risc/value.nim:749` (one comment) | |
+| `xelim.nim(118, 3)` | `src/hexer/xelim.nim:122` | |
+| `rv12.nim` (bare value message) | `probes/ch12/bare-value` and `probes/ch12/loop-discard` | Routine form stated |
+| `c36.nim` (let assignment) | `src/nimony/derefs.nim:1385` | Mechanism cited |
+| `doc/differences.md:7` | cited again for the sum type section | Not in 0.6.3 |
+| 46 probe-file references (`cNN.nim`, `rvNN.nim`, `rN.nim`, `nim2/n1.nim`, `nim2/n2.nim` kept for the Nim 2 box) | `probes/ch12/<label>` | Nim 2 files stay as names only |
+
+### Claims changed or removed
+
+1. The named `const` discriminator was refused, with a false conflict line. At 6.0.0 it builds (row 14). The section and the
+   checks were rewritten, and the `sem.nim:4601-4612` cite was removed.
+2. The holey selector and the anonymous sum type's `else` lost their `illformed AST` wrapper. The declaration of a missing
+   alternative lost its wrapper too. The construction still shows the wrapper (rows 3, 4, 5, 9).
+3. The bare-value and `for` form: the 0.6.3 text said the bare value is refused with the `int64` message and that the `for`
+   crashed. At 6.0.0 the crash needs a value-returning routine whose loop assigns `result`. A void routine and a loop that only
+   discards its value both give clean messages (rows 32-34).
+4. `FieldDefect` no longer "appears nowhere": it appears in one comment (row 29).
+5. The `xelim` line moved from 118 to 122, and the crash output is now a long dump (row 32).
+6. The `case bool` message is printed twice at 6.0.0. The text says so (row 8).
+7. The `checkExhaustiveness` call placement changed (see the citation table). The object section reports through an error node.
+8. Added: the default value of the discriminated `Shape` (row 38), the discriminator-less sum type section (rows 39-40), and
+   the loop-discard form (row 34).
+9. The Samples section shows `nimony c -r` and `nimony n -r`. The `verify-samples.sh` lines and the dated toolchain path were
+   removed. This worker did not run `tools/verify-samples.sh`.
+10. The dated "Chapter checklist" line and its heading were removed, as the brief asked (see open item 1).
+11. The `echo` blocks now start with `import std/syncio`, which 6.0.0 requires.
+
+### Open items for the human tech review
+
+1. **Template conflict.** `CHAPTER_TEMPLATE.md` (lines 41-46 and 106-116) keeps the dated checklist line and its heading in
+   the source. The brief asked for both to be removed. This draft follows the brief. The owner should decide.
+2. **ERRATA.md rows that now disagree with the 6.0.0 probes (not edited here).**
+   - Row 68 and row 151 say the bare value with a `for` loop gives a clean diagnostic at 6.0.0 and that the `xelim` assertion is
+     gone. The probe form in this chapter (a value-returning routine whose loop assigns `result`, `probes/ch12/xelim-crash`)
+     still crashes at 6.0.0. The clean result comes from the void form and the discard-loop form (rows 33-34 above). The ERRATA
+     owner should check which form row 68 and row 151 used.
+   - Row 67 and row 150 say the `const` discriminator is accepted and prints `1.0`. That matches row 14 of this review.
+   - Row 226 says the named `const` discriminator is refused "when a branch field is named". That is no longer true at 6.0.0.
+   - Row 227 keeps the `xelim` assertion as a defect candidate at `xelim.nim(118, 3)`. The line is now 122 and the form is
+     stated in the chapter.
+   - Row 225 says the inactive-branch read and write are not checked. That still holds at 6.0.0 (rows 25-27 above).
+   - Row 194 is about `match`. Nothing in the chapter depends on it.
+3. **Nim 2 facts not re-measured.** The field-check delta (`FieldDefect` on a read and on a discriminator assignment,
+   `nim2/n1.nim` and `nim2/n2.nim`) is carried from 0.6.3. No Nim 2 host compiler is installed here.
+4. **Is a `const` discriminator intended?** At 6.0.0 it builds, and the value follows the constant. The text now teaches that as
+   the behaviour at this pin. The reviewer should decide whether the manual should say so, since `doc/language.md:692-694` does
+   not mention it.
+5. **Long compiler dump.** The `xelim` example prints about eleven lines, including the internal IR. The reviewer should decide
+   whether the chapter keeps it, shortens it to the first line, or drops it.
+6. **An unlisted crash.** A qualified-looking branch in a sum type, `of Circle.x:` in the discriminator-less form, crashes the
+   compiler with an assertion at `src/lib/nifcore.nim:1294` (`c.rem != 0`). It is not in the chapter. It is a candidate for
+   the ERRATA owner.
+7. **Dropped claim.** The 0.6.3 sentence "an `else` is not needed to trigger it: `of false` does the same (rv8.nim)" was not
+   re-probed and is removed.
+8. **Indonesian edition.** `id.md` is a first pass with the same code blocks as en.md. The Nim 2 box and the new section need a
+   glossary check in the editorial pass.
+9. **Glossary.** The `glossary_added` terms (`sum type`, `discriminator`, `exhaustive case`) are unchanged. `GLOSSARY.md` was not
+   edited.
+
+### Probe sources and raw output
+
+Each probe was compiled with `nimony c -r <file>` inside `probes/ch12/<label>/`. The file name is the label with `.nim`.
+Sources are the book's own code blocks where the book has a pair; otherwise they are the probe text used for the prose. The
+probe `xelim-crash` prints a long dump, which is kept here as raw output.
+
+#### probes/ch12/string-selector/string-selector.nim — exit 1
+
+```nim
+string-selector.nim(3, 5) Error: selector must be of an ordinal type
+```
+
+```
+string-selector.nim(3, 5) Error: selector must be of an ordinal type
+```
+
+#### probes/ch12/holey-selector/holey-selector.nim — exit 1
+
+```nim
+holey-selector.nim(5, 5) Error: selector must be of an ordinal type
+```
+
+```
+holey-selector.nim(5, 5) Error: selector must be of an ordinal type
+```
+
+#### probes/ch12/missing-branch/missing-branch.nim — exit 1
+
+```nim
+missing-branch.nim(4, 5) Error: not all cases are covered; missing: {Triangle}
+```
+
+```
+missing-branch.nim(4, 5) Error: not all cases are covered; missing: {Triangle}
+```
+
+#### probes/ch12/construct-missing/construct-missing.nim — exit 1
+
+```nim
+[Error] construct-missing.nim(4, 5) illformed AST inside case object: (err . "not all cases are covered; missing\3A \7BTriangle\7D")
+```
+
+```
+[Error] construct-missing.nim(4, 5) illformed AST inside case object: (err . "not all cases are covered; missing\3A \7BTriangle\7D")
+```
+
+#### probes/ch12/else-in-section/else-in-section.nim — exit 0
+
+```nim
+2.0
+```
+
+```
+2.0
+```
+
+#### probes/ch12/redeclare/redeclare.nim — exit 1
+
+```nim
+redeclare.nim(8, 7) Error: attempt to redeclare: radius
+```
+
+```
+redeclare.nim(8, 7) Error: attempt to redeclare: radius
+```
+
+#### probes/ch12/case-bool/case-bool.nim — exit 1
+
+```nim
+case-bool.nim(4, 5) Error: ':' or '=' expected, but got 'keyword of'
+case-bool.nim(4, 5) Error: ':' or '=' expected, but got 'keyword of'
+```
+
+```
+case-bool.nim(4, 5) Error: ':' or '=' expected, but got 'keyword of'
+case-bool.nim(4, 5) Error: ':' or '=' expected, but got 'keyword of'
+```
+
+#### probes/ch12/anon-else/anon-else.nim — exit 1
+
+```nim
+anon-else.nim(6, 5) Error: sum type case objects cannot have an else branch
+```
+
+```
+anon-else.nim(6, 5) Error: sum type case objects cannot have an else branch
+```
+
+#### probes/ch12/construct-fields/construct-fields.nim — exit 0
+
+```nim
+0.0
+0.0
+```
+
+```
+0.0
+0.0
+```
+
+#### probes/ch12/reject-conflict/reject-conflict.nim — exit 1
+
+```nim
+type
+  ShapeKind = enum
+    Circle, Rectangle, Triangle
+  Shape = object
+    case kind: ShapeKind
+    of Circle:
+      radius: float
+    of Rectangle:
+      width, height: float
+    of Triangle:
+      a, b, c: float
+let s = Shape(kind: Circle, width: 3.0)
+```
+
+```
+reject-conflict.nim(12, 14) Error: a case selecting discriminator 'kind' with value 'Circle' appears in the object construction, but the field(s) 'width' are in conflict with this value.
+```
+
+#### probes/ch12/reject-together/reject-together.nim — exit 1
+
+```nim
+type
+  ShapeKind = enum
+    Circle, Rectangle, Triangle
+  Shape = object
+    case kind: ShapeKind
+    of Circle:
+      radius: float
+    of Rectangle:
+      width, height: float
+    of Triangle:
+      a, b, c: float
+let s = Shape(kind: Circle, radius: 1.0, width: 3.0)
+```
+
+```
+reject-together.nim(12, 14) Error: The fields 'radius' and 'width' cannot be initialized together, because they are from conflicting branches in the case object.
+```
+
+#### probes/ch12/reject-nodisc/reject-nodisc.nim — exit 1
+
+```nim
+type
+  ShapeKind = enum
+    Circle, Rectangle, Triangle
+  Shape = object
+    case kind: ShapeKind
+    of Circle:
+      radius: float
+    of Rectangle:
+      width, height: float
+    of Triangle:
+      a, b, c: float
+let s = Shape(radius: 1.0)
+```
+
+```
+reject-nodisc.nim(12, 14) Error: cannot prove that it's safe to initialize 'radius' with the runtime value for the discriminator 'kind'.
+```
+
+#### probes/ch12/const-disc/const-disc.nim — exit 0
+
+```nim
+1.0
+1.0
+```
+
+```
+1.0
+1.0
+```
+
+#### probes/ch12/runtime-disc/runtime-disc.nim — exit 0
+
+```nim
+0.0
+Rectangle
+```
+
+```
+0.0
+Rectangle
+```
+
+#### probes/ch12/case-missing/case-missing.nim — exit 1
+
+```nim
+case-missing.nim(4, 3) Error: not all cases are covered; missing: {Triangle}
+```
+
+```
+case-missing.nim(4, 3) Error: not all cases are covered; missing: {Triangle}
+```
+
+#### probes/ch12/int-case/int-case.nim — exit 1
+
+```nim
+proc f(n: int): int =
+  case n
+  of 1: 10
+  of 2: 20
+```
+
+```
+int-case.nim(2, 3) Error: not all cases are covered
+```
+
+#### probes/ch12/dup-label/dup-label.nim — exit 1
+
+```nim
+type
+  ShapeKind = enum Circle, Rectangle, Triangle
+proc name(k: ShapeKind): string =
+  case k
+  of Circle: "a"
+  of Circle: "b"
+  of Rectangle: "c"
+  of Triangle: "d"
+```
+
+```
+dup-label.nim(6, 6) Error: value already handled
+```
+
+#### probes/ch12/misspell/misspell.nim — exit 1
+
+```nim
+misspell.nim(5, 6) Error: undeclared identifier: Cirlce
+misspell.nim(4, 3) Error: not all cases are covered; missing: {Circle}
+```
+
+```
+misspell.nim(5, 6) Error: undeclared identifier: Cirlce
+misspell.nim(4, 3) Error: not all cases are covered; missing: {Circle}
+```
+
+#### probes/ch12/multi-label/multi-label.nim — exit 0
+
+```nim
+poly
+few
+```
+
+```
+poly
+few
+```
+
+#### probes/ch12/else-full/else-full.nim — exit 0
+
+```nim
+round
+```
+
+```
+round
+```
+
+#### probes/ch12/bool-case/bool-case.nim — exit 0
+
+```nim
+no
+```
+
+```
+no
+```
+
+#### probes/ch12/holey-case-stmt/holey-case-stmt.nim — exit 0
+
+```nim
+other
+```
+
+```
+other
+```
+
+#### probes/ch12/no-check-read/no-check-read.nim — exit 0
+
+```nim
+1.0
+0.0
+```
+
+```
+1.0
+0.0
+```
+
+#### probes/ch12/write-inactive/write-inactive.nim — exit 0
+
+```nim
+99.0
+Circle
+```
+
+```
+99.0
+Circle
+```
+
+#### probes/ch12/kind-assign/kind-assign.nim — exit 0
+
+```nim
+3.0
+```
+
+```
+3.0
+```
+
+#### probes/ch12/let-kind/let-kind.nim — exit 1
+
+```nim
+let-kind.nim(14, 2) Error: cannot mutate expression s.kind
+```
+
+```
+let-kind.nim(14, 2) Error: cannot mutate expression s.kind
+```
+
+#### probes/ch12/sizeof-3/sizeof-3.nim — exit 0
+
+```nim
+1
+32
+```
+
+```
+1
+32
+```
+
+#### probes/ch12/sizeof-2/sizeof-2.nim — exit 0
+
+```nim
+import std/syncio
+type
+  K = enum Circle, Rectangle
+  Shape2 = object
+    case kind: K
+    of Circle:
+      radius: float
+    of Rectangle:
+      width, height: float
+echo sizeof(Shape2)
+```
+
+```
+24
+```
+
+#### probes/ch12/xelim-crash/xelim-crash.nim — exit 1
+
+```nim
+proc f(b: bool): int =
+  case b
+  of true:
+    1
+  else:
+    for i in 0..2:
+      result = result + 1
+```
+
+```
+assertions.nim(38)       raiseAssert
+Error: unhandled exception: xelim.nim(122, 3) `result.typeKind != AutoT` cannot compute type of: (expr
+ (for
+  (infix \2E..0.Ibdympw.xel2kdowa1 0 2)
+  (unpackflat
+   (let :i.0 . .
+    (i 64).))
+  (stmts
+   (asgn result.0
+    (add
+     (i 64)result.0 1))))) [AssertionDefect]
+```
+
+#### probes/ch12/bare-value/bare-value.nim — exit 1
+
+```nim
+bare-value.nim(4, 5) Error: expression of type `int64` must be discarded
+```
+
+```
+bare-value.nim(4, 5) Error: expression of type `int64` must be discarded
+```
+
+#### probes/ch12/assign-builds/assign-builds.nim — exit 0
+
+```nim
+1
+3
+```
+
+```
+1
+3
+```
+
+#### probes/ch12/tree/tree.nim — exit 0
+
+```nim
+2
+a
+6
+```
+
+```
+2
+a
+6
+```
+
+#### probes/ch12/ref-variant/ref-variant.nim — exit 0
+
+```nim
+7
+x
+```
+
+```
+7
+x
+```
+
+#### probes/ch12/default-value/default-value.nim — exit 0
+
+```nim
+Circle
+0.0
+0.0
+Circle
+```
+
+```
+Circle
+0.0
+0.0
+Circle
+```
+
+#### probes/ch12/sum-decl/sum-decl.nim — exit 0
+
+```nim
+2.0
+0.0
+```
+
+```
+2.0
+0.0
+```
+
+#### probes/ch12/sum-qualified/sum-qualified.nim — exit 1
+
+```nim
+sum-qualified.nim(11, 16) Error: identifier expected for sum type branch name
+sum-qualified.nim(12, 3) Trace: instantiation from here
+sum-qualified.nim(12, 8) Error: undeclared identifier: r
+sum-qualified.nim(10, 1) Error: not all cases are covered; missing: {Circle}
+```
+
+```
+sum-qualified.nim(11, 16) Error: identifier expected for sum type branch name
+sum-qualified.nim(12, 3) Trace: instantiation from here
+sum-qualified.nim(12, 8) Error: undeclared identifier: r
+sum-qualified.nim(10, 1) Error: not all cases are covered; missing: {Circle}
+```
+
+#### probes/ch12/loop-discard/loop-discard.nim — exit 1
+
+```nim
+loop-discard.nim(8, 12) Error: type mismatch: got: void but wanted: int64
+```
+
+```
+loop-discard.nim(8, 12) Error: type mismatch: got: void but wanted: int64
+```
+
+---
+
+## Edisi 0.6.3 (tag v0.1.29)
+
 Draft: `chapters/12-sum-types-case/en.md` (`status: drafting`).
 Sample: `samples/12-sum-types-case/sumtypes.nim`.
 Toolchain: `~/.local/opt/nimony/4ba90a7`, pin `4ba90a781b0b22d0821efaa153c129c37cef6143` (nimony 0.6.3).

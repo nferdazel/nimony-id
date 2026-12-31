@@ -2,13 +2,12 @@
 appendix: D
 title: Sources and references
 job: Name the sources this book cites, in the form its own pages cite them, so a reader can check a claim at its source instead of trusting the page.
-nimony_version: 0.6.3
-nimony_commit: 4ba90a781b0b22d0821efaa153c129c37cef6143
-toolchain: ~/.local/opt/nimony/4ba90a7
-host_compiler: ~/.local/opt/nim-2.4.0
-status: frozen
-tech_review: lists sources and their locations; describes no compiler behaviour
-editorial_pass: 2026-11-13
+nimony_version: 6.0.0
+nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
+toolchain: ~/.local/opt/nimony/6.0.0
+status: drafting
+tech_review:
+editorial_pass:
 samples: []
 glossary_added: ["references", "daftar pustaka"]
 ---
@@ -25,19 +24,24 @@ reader who doubts a page does not have to reconstruct where the page came from.
 ## How the book cites
 
 A claim about the language carries a path and a line range, relative to the root of the compiler's repository at
-the pin: `doc/language.md:126-140`, `src/nimony/sem.nim:3305`, `lib/std/system.nim:123-126`. The address of one
+the pin: `doc/language.md:126-140`, `src/nimony/sem.nim:3935`, `lib/std/system.nim:118-154`. The address of one
 citation is the tree at that commit, then the path, then the range:
 
-`https://github.com/nim-lang/nimony/blob/4ba90a781b0b22d0821efaa153c129c37cef6143/doc/language.md#L126-L140`
+`https://github.com/nim-lang/nimony/blob/a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff/doc/language.md#L126-L140`
 
-The compiler prints only the short form, `4ba90a7`. The full hash is in every chapter's frontmatter as
+The compiler prints only the short form, `a02d1c5`. The full hash is in every chapter's frontmatter as
 `nimony_commit`, and it is the one that appears in these addresses.
 
 Two limits belong on the same page as the convention:
 
-- The audit behind this edition checked that every cited path exists at the pin and every range falls inside its
+- The audit behind the 0.6.3 edition checked that every cited path exists at `4ba90a7` and every range falls inside its
   file. It did not check that the line supports the sentence drawing on it. That is the job of the per-chapter
   `review.md` probe table, which prints what was run and what came back, one row per claim.
+- The re-audit for the 6.0.0 edition (2026-12-31) checked the 506 unique `path:line` citations in Chapters 1 to 24
+  against the 6.0.0 clone (commit `a02d1c5`, dated 2026-12-29). Three ranges fall outside their file:
+  `src/hexer/cps.nim` (the file has 120 lines; the delay logic now sits in `src/hexer/coro_transform.nim`) and
+  `src/nimony/typeallowed.nim:218-235` (232 lines). Several paths are illustrative and are not in the compiler's tree,
+  and `tools/verify-samples.sh` belongs to this book's repository, not the compiler's.
 - A citation is not a quotation. The book paraphrases the reference and quotes the compiler. A chapter's evidence
   is therefore the output block and the citation together, never the citation alone.
 
@@ -46,28 +50,29 @@ Two limits belong on the same page as the convention:
 | Item | Value |
 | --- | --- |
 | Repository | `https://github.com/nim-lang/nimony` |
-| Commit | `4ba90a781b0b22d0821efaa153c129c37cef6143`, 2026-11-12 |
-| Version | `nimony 0.6.3`, as the compiler reports itself |
-| Backend | `nimony c`; `nimony n` does not exist at this commit |
-| Licence | MIT, the `LICENSE` file at that commit |
+| Commit | `a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff`, dated 2026-12-29 |
+| Version | `nimony 6.0.0`, as the compiler reports itself |
+| Backend | `nimony c` and `nimony n` both build and run the samples at this commit; `numbers.nim` crashes under `n` and is exempt in the verifier |
+| Licence | MIT, the `license.txt` file at that commit |
 
 The sources inside that tree, ordered by how often the chapters lean on them. The count is `path:line`
-citations in the English edition of Chapters 1 to 24, taken on 2026-11-13.
+citations in the English edition of Chapters 1 to 24, taken on 2026-12-31 by counting `path:line` occurrences in
+`chapters/[0-2][0-9]-*/en.md`. The counts move while those chapters are edited, so re-take them before a release.
 
 | Source | What it is | Where the book leans on it |
 | --- | --- | --- |
-| `doc/language.md` | The language reference shipped with the compiler; 149 citations | The description most chapters start from, before a sample or a probe confirms or corrects it |
-| `lib/std/system.nim` | `system`, including the hooks `move` and `=wasMoved` are built from; 32 citations | Chapters 3, 14 and 20, and the moved-from state Chapter 14 teaches |
-| `doc/differences.md` | Everything removed or changed from Nim 2; 25 citations | Every "Nim 2 delta" box, and the rows of Appendix A |
-| `src/nimony/sem.nim` | The semantic pass; 21 citations | Where a chapter explains a refusal the reference does not, such as the `elif` rule in Chapter 6 |
-| `src/nimony/contracts_fir.nim` | The analysis behind definite assignment and the checked contracts; 19 citations | Chapters 8, 15 and 24 |
-| `lib/std/syncio.nim` | The output layer `echo` and `quit` go through; 17 citations | Chapter 21's `quit(msg)` row, where the pin writes stdout and `doc/stdlib.md` says stderr |
-| `doc/porting.md` | Porting notes for code arriving from Nim 2; 8 citations | Chapters 11, 15 and 18 |
-| `doc/plugins.md` | The plugin interface; 8 citations | Chapter 19 |
+| `doc/language.md` | The language reference shipped with the compiler; 159 citations | The description most chapters start from, before a sample or a probe confirms or corrects it |
+| `lib/std/system.nim` | `system`, including the hooks `move` and `=wasMoved` are built from; 34 citations | Chapters 3, 14 and 20, and the moved-from state Chapter 14 teaches |
+| `doc/differences.md` | Everything removed or changed from Nim 2; 34 citations | Every "Nim 2 delta" box, and the rows of Appendix A |
+| `src/nimony/contracts_fir.nim` | The analysis behind definite assignment and the checked contracts; 30 citations | Chapters 8, 15 and 24 |
+| `src/nimony/sem.nim` | The semantic pass; 25 citations | Where a chapter explains a refusal the reference does not, such as the `elif` rule in Chapter 6 |
+| `lib/std/syncio.nim` | The output layer `echo` and `quit` go through; 21 citations | Chapter 21's `quit(msg)` row, where the pin wrote stdout and 6.0.0 writes stderr, as `doc/stdlib.md` says |
+| `doc/plugins.md` | The plugin interface; 11 citations | Chapter 19 |
+| `doc/porting.md` | Porting notes for code arriving from Nim 2; 7 citations | Chapters 11, 15 and 18 |
 
 Every other path in a chapter appears for one question and is named where the question is: `sizeof.nim` for the
 variant layout in Chapter 12, `duplifier.nim` for the last-usage check in Chapter 14, `tables.nim` for the hash
-map in Chapter 20, `unicode.nim` for runes in Chapter 5. Where the reference and the compiler disagree, the
+map in Chapter 20, `lib/std/unicode.nim` for runes in Chapter 5. Where the reference and the compiler disagree, the
 chapter says so and `ERRATA.md` carries the row.
 
 ## The host compiler
@@ -91,7 +96,7 @@ the answer and the host compiler is the observation.
 | `nim-lang/nimony#2988` | Pull request, merged 2026-11-13 | The fix in `#2985`: the assert becomes a call-site diagnostic |
 
 Chapter 24 quotes the assert the issue is about, Appendix A and Appendix C name the pair, and the chapter's
-`review.md` records the reproduction. Both links resolve at
+`review.md` records the reproduction. At 6.0.0 the same input gets the diagnostic (`src/hexer/coro_transform.nim:659`), so the quoted assert is what the 0.6.3 pin prints, not what the current compiler prints. Both links resolve at
 `https://github.com/nim-lang/nimony/issues/2985` and `https://github.com/nim-lang/nimony/pull/2988`.
 
 ## Standards named in the text
@@ -119,7 +124,7 @@ the compiler writes a declaration from them and the sample would not link withou
 | --- | --- | --- |
 | The text of this book, both editions | CC BY-SA 4.0 | `LICENSE`, and `https://creativecommons.org/licenses/by-sa/4.0/` |
 | The code in `samples/` and in every listing | MIT | `LICENSE-CODE`, and `https://opensource.org/license/mit` |
-| Quoted compiler source and output | MIT, the licence of Nimony at the pin | Named by file and line at each quotation; the full text is the pin's `LICENSE` |
+| Quoted compiler source and output | MIT, the licence of Nimony at the pin | Named by file and line at each quotation; the full text is the compiler's `license.txt` at that commit |
 
 Source excerpts are quoted by file and line so the reader can compare them with the commit, and compiler output is
 quoted as output. Neither is redistributed here as a file.

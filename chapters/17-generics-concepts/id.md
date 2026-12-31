@@ -2,13 +2,12 @@
 chapter: 17
 title: Generics and Concepts
 job: Parameterize routines, types and constraints that are checked structurally, using concepts instead of implicit type-class generics.
-nimony_version: 0.6.3
-nimony_commit: 4ba90a781b0b22d0821efaa153c129c37cef6143
-toolchain: ~/.local/opt/nimony/4ba90a7
-host_compiler: ~/.local/opt/nim-2.4.0
-status: frozen
-tech_review: Momo 2026-11-13
-editorial_pass: 2026-11-13
+nimony_version: 6.0.0
+nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
+toolchain: ~/.local/opt/nimony/6.0.0
+status: drafting
+tech_review:
+editorial_pass:
 samples: [samples/17-generics-concepts/generics.nim]
 glossary_added: [type parameter, static parameter, concept inheritance, Self, deferred body check]
 ---
@@ -68,6 +67,12 @@ type Box[T: Addable] = object
   v: T
 ```
 
+Constraint juga bisa menamai tipe object, dan subtipe memenuhinya. Dengan `type Sub = object of Base`,
+`proc show[T: Base](x: T): string` menerima `Sub` dan menolak object lain yang tidak berhubungan dengan pesan
+`Other does not match constraint Base`. Constraint hanya menjanjikan relasi subtipe dan tidak lebih, jadi `x.id` pada
+`T: Base` ditolak dengan `undeclared field: 'id' for type T`. Tulis `Base(x).id`, atau ambil `x: Base` saat field
+itulah yang kamu butuhkan.
+
 ## Beberapa parameter, dan apa yang kembali
 
 Parameter dipisah koma di dalam satu kurung siku, dan mereka independen: `proc pair[A, B](a: A, b: B): (A, B)`
@@ -105,10 +110,11 @@ Bentuk kurung siku adalah cara nilainya disuplai, karena tidak ada argumen untuk
 ## Diperiksa, bukan ditempel
 
 Body generic diperiksa di titik definisi terhadap apa yang dijanjikan parameternya. Menulis field yang tidak
-dimiliki parameter gagal di sana, bukan di panggilan:
+dimiliki parameter gagal di sana, bukan di panggilan. Untuk body yang berisi `result = x.nonexistent`, compiler mencetak
+baris ini sebelum panggilan mana pun ada:
 
 ```
-main.nim(2, 28) Error: undeclared field: 'nonexistent' for type T
+main.nim(2, 13) Error: undeclared field: 'nonexistent' for type T
 ```
 
 Konsekuensinya, routine generic ter-compile untuk tiap tipe yang memenuhi atau tidak sama sekali, dan compiler tidak
@@ -157,9 +163,9 @@ type Addable = concept
   proc `+`(a, b: Self): Self
 ```
 
-`Self` berarti tipe yang sedang diperiksa (`doc/language.md:4319`). Sebuah tipe memenuhi concept saat tiap
+`Self` berarti tipe yang sedang diperiksa (`doc/language.md:4768`). Sebuah tipe memenuhi concept saat tiap
 requirement, dibaca sebagai panggilan dengan `Self` diganti tipe itu, resolve lewat overload resolution biasa dan
-mengembalikan sesuatu yang bisa di-assign ke hasil yang dideklarasikan (`doc/language.md:4317-4339`). Jadi ini
+mengembalikan sesuatu yang bisa di-assign ke hasil yang dideklarasikan (`doc/language.md:4766-4782`). Jadi ini
 menerima `int` karena `+` pada dua `int` ada dan mengembalikan `int`:
 
 ```nim
@@ -180,7 +186,7 @@ type Findable[T] = concept
 proc find[T; C: Findable[T]](x: C; elem: T): int = ...
 ```
 
-Dengan `MyCollection` yang menyediakan `items`, `find(myCollection, 3)` mencetak `2` (`doc/language.md:4429-4441`).
+Dengan `MyCollection` yang menyediakan `items`, `find(myCollection, 3)` mencetak `2` (`doc/language.md:4859-4875`).
 Parameter `C: Findable[T]` juga bukan hiasan; bagian terakhir bab ini menunjukkan apa yang dilakukan ejaan
 `x: Findable[T]` sebagai gantinya.
 
@@ -248,29 +254,23 @@ nilai, dan mutasi yang dijanjikan requirement itu tidak pernah terjadi; requirem
 meneruskan `x`, dan `run[T](x: T)` tidak bisa — `cannot pass x to var/out T parameter`. Tulis qualifier yang kamu
 maksud, lalu biarkan panggilan di body yang jadi pemeriksanya, bukan requirement-nya.
 
-## Dua aturan manual yang tidak dijaga pin ini
+## Dua aturan manual, diperiksa di 6.0.0
 
-Dua-duanya ada di `doc/language.md`, dan dua-duanya salah di commit ini. Layak diketahui karena pembaca yang
-mengikutinya menulis kode yang jalan tapi percaya seharusnya tidak.
+Dua-duanya ada di `doc/language.md`. Di nimony 6.0.0 manual dan compiler sepakat pada keduanya. Edisi 0.6.3 bab ini
+melaporkan kebalikannya untuk masing-masing, jadi pembaca yang mengikuti teks lama sebaiknya memeriksa kodenya lagi.
 
-Yang pertama adalah batasan inferensi. `doc/language.md:4477-4499` bilang `var T` tidak bisa diinfer, dan contohnya
-ditolak. Di pin ini program yang sama ter-compile, jalan, dan memutasi variabel si pemanggil lewat parameter `var` —
-`g(v, i)` meninggalkan `i` di `100` — dan bentuk eksplisit `g[var int](v, i)` juga build. Perlakukan inferensi
-`var T` sebagai didukung, sambil tetap menulis signature eksplisit saat inferensinya akan melakukan kerja nyata:
-compiler adalah separuh yang kurang bisa diandalkan dari pasangan itu.
+Yang pertama adalah batasan inferensi. `doc/language.md:4927-4948` bilang `var T` dan `typedesc[T]` tidak bisa diinfer
+dalam instansiasi generic, dan contohnya ditolak. Di 6.0.0 compiler menolaknya seperti yang dikatakan manual:
+`g(v, i)` gagal dengan `invalid type 'var int64' for a generic argument`, dan bentuk eksplisit `g[var int](v, i)`
+juga ditolak. Untuk mengubah variabel si pemanggil lewat routine generic, tulis `var` pada parameter-nya, seperti
+`proc run[T: Bumpable](x: var T)` di bagian `Self` dan `var Self`, supaya `T` diinfer dari nilainya.
 
-Yang kedua adalah kalimat di `doc/language.md:4427`: concept "hanya bisa dipakai sebagai constraint sebuah type
-parameter". Pin ini menerima concept di posisi parameter biasa, `proc f(x: Addable)`, dan satu instansiasi jalan:
-
-```nim
-proc f(x: Addable) = echo "took it"
-f(3)              # took it
-```
-
-Panggil dengan tipe kedua yang memenuhi dan build-nya mati di backend dengan `Symbol not found in NIF module:
-Addable.0` dan `AssertionDefect`. Jadi deklarasinya diterima, instansiasi pertamanya jalan, dan programnya
-tidak bisa dipakai. Itu defect, bukan fitur untuk dipelajari; bab ini menulis constraint-nya di type parameter,
-`[T: Addable]`, setiap kali.
+Yang kedua adalah kalimat di `doc/language.md:4877`: concept "hanya bisa dipakai sebagai constraint sebuah type
+parameter". Compiler menegakkannya. Deklarasi `proc f(x: Addable) = echo "took it"` ditolak di definisinya dengan
+`type class 'Addable' cannot be used as a parameter type`, dan pesannya lalu menyarankan parameter generic yang
+eksplisit. Tidak ada panggilan yang sampai. Edisi 0.6.3 menunjukkan panggilan pertama jalan dan panggilan kedua
+membuat backend crash. Jalur itu sekarang berada di balik feature `implicitGenerics`, yang dijelaskan di Nim 2 delta
+di bawah. Bab ini tetap menulis constraint di type parameter, `[T: Addable]`, setiap kali.
 
 Contoh manual yang berhubungan, `proc find[T](x: Findable[T]; elem: T)`, gagal satu langkah lebih awal dan karena
 sebab yang sama: ia ditolak di definisinya, pada `items(x)` dan pada `a == elem`, sebelum ada panggilan. Memanggilnya
@@ -279,9 +279,10 @@ memperbaikinya; signature-nya. Tulis container-nya sebagai parameter sendiri, `p
 elem: T)`, yang merupakan bentuk yang dipakai bagian di atas.
 
 Bentuk yang sama muncul saat nama concept itu sendiri dipakai di tempat `Self`. Requirement di dalam concept-nya,
-``proc `<`(a, b: Comparable): bool``, diterima tanpa satu diagnostik pun; proc yang lalu mengambil `Comparable`
-sebagai tipe parameter ditolak di definisinya sendiri, dan panggilannya mengulangnya sebagai `expected: Comparable
-but got: int64`. Di dalam concept, nama yang ditulis adalah `Self`; di luarnya, concept bukan tipe parameter.
+``proc `<`(a, b: Comparable): bool``, ditolak di 6.0.0 dengan `type class 'Comparable' cannot be used as a parameter
+type` pada baris requirement itu sendiri. Proc yang mengambil `Comparable` sebagai tipe parameter ditolak di
+definisinya sendiri, dan panggilan seperti `sortOne(3)` melaporkan `invalid parameter type`. Di dalam concept, nama
+yang ditulis adalah `Self`; di luarnya, concept bukan tipe parameter.
 
 ## Nim 2 delta
 
@@ -291,18 +292,22 @@ tanpa memeriksanya lebih dulu. Template, concept dan generic semuanya berbagi ra
 sebuah body bisa memuat akses field yang hanya gagal untuk tipe yang tidak memilikinya.
 
 *Apa yang Nimony lakukan.* Bentuk kurung siku `[T]` adalah generic-nya, concept ditulis sebagai `[T: Addable]` di
-tempat yang seharusnya, dan body-nya diperiksa di definisi. Concept di posisi parameter biasa diterima front end
-tapi merusak backend pada instansiasi kedua, jadi itu bukan jalur sama sekali. `{.untyped.}` adalah opt-out
-eksplisit untuk kebiasaan tempel-lalu-coba itu.
+tempat yang seharusnya, dan body-nya diperiksa di definisi. Concept di posisi parameter biasa ditolak di definisinya
+kecuali modul mengatur `{.feature: "implicitGenerics".}` di level atas modul. Dengan feature itu ia build untuk tiap
+tipe yang memenuhi. Dengan feature itu juga, `proc twice(x: SomeInteger): int` yang polos bisa di-compile, tapi
+body-nya harus melakukan konversi: `x + x` yang mengembalikan `int` ditolak, dan `int(x) + int(x)` build.
+`{.untyped.}` adalah opt-out eksplisit untuk kebiasaan tempel-lalu-coba itu.
 
-*Apa yang rusak kalau kebiasaannya dibawa.* `proc f(x: Addable)` memindahkan generic-nya jadi crash runtime
-alih-alih compile error, dan body yang ditulis untuk satu tipe gagal di definisi walau tiap call site-nya
-sebenarnya baik-baik saja. Tulis kurung sikunya, taruh concept di type parameter, dan raih `{.untyped.}` hanya saat
-body-nya benar-benar perlu melihat tipenya.
+*Apa yang rusak kalau kebiasaannya dibawa.* `proc f(x: Addable)` adalah compile error di definisinya kecuali
+`implicitGenerics` diaktifkan, dan mengaktifkannya membawa kembali kebiasaan tempel-lalu-coba yang diperingatkan bab
+ini. Body yang ditulis untuk satu tipe juga gagal di definisi walau tiap call site-nya sebenarnya baik-baik saja.
+Tulis kurung sikunya, taruh concept di type parameter, dan raih `{.untyped.}` hanya saat body-nya benar-benar perlu
+melihat tipenya.
 
 ## Samples
 
-`samples/17-generics-concepts/generics.nim`, di-compile dan dijalankan di pin commit:
+`samples/17-generics-concepts/generics.nim`, di-compile dan dijalankan di nimony 6.0.0. `nimony n -r` pada berkas yang
+sama mencetak tiga baris yang sama:
 
 ```
 $ nimony c -r samples/17-generics-concepts/generics.nim
@@ -325,9 +330,6 @@ yang sama.
    deklarasikan namanya sebelum `when` dan pastikan ia build.
 4. Tulis concept dengan dua requirement dan `concept of` sebuah concept ketiga. Hapus salah satu routine induk
    dari tipe itu dan sebutkan constraint mana yang dinamai pesannya.
-5. Tulis `proc f(x: Addable)`, panggil sekali dengan `int`, lalu dengan tipe kedua yang memenuhi. Catat apa yang
-   terjadi di tiap langkah dan bentuk mana yang seharusnya kamu tulis.
-
-## Chapter checklist
-
-`draft 2026-11-13 · tech_review Momo 2026-11-13 · editorial_pass 2026-11-13 · frozen 2026-11-13`
+5. Tulis `proc f(x: Addable) = echo "took it"` dan panggil dengan `int`. Catat baris mana yang ditolak compiler dan
+   apa isi pesannya. Lalu tulis ulang signature-nya sebagai `proc f[T: Addable](x: T)`, panggil dengan `int` dan
+   dengan tipe kedua yang memenuhi, dan pastikan kedua panggilan itu build.

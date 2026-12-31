@@ -1,3 +1,107 @@
+## Re-pin to nimony 6.0.0 (2026-12-31, status drafting, tech_review pending)
+
+Pin: nimony 6.0.0, tag v6.0.0, commit a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff. Source for every `src/...`
+citation: the clone at `~/.local/opt/nimony/src-6.0.0`. The probe programs were short scratch files, one per
+row below. They are not committed, so each row names the construct it tests.
+
+### Claim table
+
+| Claim in en.md | Verdict | Probe | Exit | Key output |
+| --- | --- | --- | --- | --- |
+| Sample `refs.nim` prints five lines | HOLDS | sample, c and n | 0, 0 | `2 6 0 42 20` |
+| `bump(c)` writes reach the cell without `var` | HOLDS | sample | 0 | `2` |
+| `c = Counter(n: 9)` is refused | HOLDS | c13-cannot-mutate | 1 | `cannot mutate expression c` |
+| `c[].n` is legal and equal to `c.n` | HOLDS | w13-index-deref | 0 | `2`, `2` |
+| `a == b` on refs is identity | HOLDS | c13-refeq | 0 | `false`, `true`, `true` |
+| `addr arr[1]` writes into the array | HOLDS | c13-addr-elem | 0 | `20` |
+| Not-nil module global refused, message quoted | HOLDS | c13-global-obj | 1 | `'base' is of type 'ref Node.Obj not nil', which has no default value (it contains a not-nil pointer): give it an initial value` |
+| Array, object field, proc type variants refused | HOLDS | c13-global-arr, -field, -proc | 1 | `'a' is of type 'array[0..2, ref Node.Obj not nil]'`, `'pr' is of type 'Pair'`, `'cb' is of type 'proc (x: int64)'` |
+| Not-nil `ptr` global refused (added) | HOLDS | c13-ptr-global | 1 | `'p' is of type 'ptr int64 not nil'` |
+| `var r: Node = nil` refused | HOLDS | c13-nil-assign | 1 | `expected non-nil value` |
+| Read before write of a local | HOLDS | c13-local-uninit | 1 | `cannot prove that r has been initialized` |
+| Write first, then read | HOLDS | c13-local-ok | 0 | `4` |
+| Global under `if g != nil` | HOLDS | c13-global-analyze | 1 | `cannot analyze expression is not nil: g` |
+| Copy of a global into a local | HOLDS, adds one error (new) | c13-global-copy | 1 | `unsynchronized access to global variable 'g'`, then `cannot prove expression is not nil: l` |
+| `if q != nil: echo q[].data` on a local | HOLDS | c13-local-deref-ok | 0 | `5` |
+| Unguarded deref of a nilable local | HOLDS | c13-local-no-fact | 1 | `cannot prove expression is not nil: x` |
+| Guard, then `x = nil`, then deref | HOLDS | c13-assign-after-guard | 1 | `cannot prove expression is not nil: x` |
+| `let m: nil Node = Node(...)` then `m.data` | HOLDS | c13-let-m, c13-let-m-guard | 1, 0 | `cannot prove expression is not nil: m`, then `3` |
+| `h.n` narrowing refused, copy to local passes | HOLDS | c13-field-narrow, c13-field-copy | 1, 0 | `cannot prove expression is not nil: h.n`, then `1` |
+| `total(nil)` against a not-nil parameter | HOLDS | c13-total-notnil-param | 1 | `expected non-nil value`, at the call |
+| `new` into a not-nil local, no guard | HOLDS | c13-new-notnil | 0 | `41` |
+| `tmp = nil` after `new` | HOLDS | c13-new-notnil-assign-nil | 1 | `expected non-nil value` |
+| `tmp == nil` after `new` compiles to false | HOLDS | c13-new-notnil-eq-nil | 0 | `false` |
+| Nullable `boxed` without guard | HOLDS | c13-boxed-noguard | 1 | `cannot prove expression is not nil: tmp` |
+| `var p: pointer = nil` refused | HOLDS | c13-ptr-pointer-nil | 1 | `expected non-nil value` |
+| `unchecked ref int` field gives a default | HOLDS | c13-unchecked | 0 | `ok` |
+| `nil ref`, `nil ptr`, `nil cstring`, `nil pointer`, `nil proc` syntax | HOLDS | c13-nil-syntax | 0 | `ok` |
+| Narrowing by `return`, `and`, `while` | HOLDS | c13-guard-return, c13-and-guard, c13-while-ok | 0 | `-1`, `7`; `false`; `3` |
+| `list = list.next` on a parameter refused | HOLDS | c13-list-mutate-param | 1 | `cannot mutate expression list` |
+| Check 1: copy of global to local | HOLDS, with a second error | c13-global-copy | 1 | see above |
+| Check 1: pass `g` as a parameter, or copy at module level, compiles | HOLDS | c13-check1-param, c13-check1-modcopy | 0, 0 | `ok`, `ok2` |
+| Check 3: uninitialised `h` | HOLDS | c13-holder-uninit | 1 | first error `cannot prove that h has been initialized` |
+| Check 4: `total(nil)` rejected at the call | HOLDS, message added | c13-check4-body | 1 | `expected non-nil value`; body not reached |
+| Nim 2 delta: `lenientnils` module global deref | CHANGED in scope (see below) | c13-lenient-mod | build 0, run 139 | no output flushed before the fault |
+| Nim 2 delta: "old code compiles again" for a local | CHANGED | c13-lenient-local | 1 | `cannot prove that p has been initialized` |
+| `src/nimony/...` line citations | RE-LOCATED (below) | source reads | n/a | 17 citations |
+| `[]` does the same for indexed access (old sentence) | REMOVED from prose (not re-verified) | n/a | n/a | n/a |
+| "Maybe this needs a better solution" quote | REMOVED (not in the 6.0.0 source) | n/a | n/a | n/a |
+
+Result: 32 rows HOLDS (one of them adds a second error and one adds a message), 2 CHANGED, 1 REMOVED comment
+quote, 1 REMOVED prose clause.
+
+### Sample verification (scratch copy, real exit codes)
+
+| Sample | `nimony c -r` | `nimony n -r` | Matches book block |
+| --- | --- | --- | --- |
+| `samples/13-references-pointers-nil/refs.nim` | exit 0, 5 lines | exit 0, 5 lines | yes, both (`2 6 0 42 20`) |
+
+### Citations re-located (old -> new, all in clone at `~/.local/opt/nimony/src-6.0.0`)
+
+- `doc/language.md:774-783` -> `:839-846` (traced and untraced references)
+- `doc/language.md:794-807` -> `:866-872` (automatic dereference; the indexed-access clause was removed)
+- `src/nimony/magics.nim:64` -> unchanged (`EqRef`)
+- `doc/language.md:839` -> `:902-907` (the Nil section)
+- `doc/lenientnils.md:7-19` -> `:7-20`
+- `doc/language.md:841-853` -> `:906-917`
+- `doc/lenientnils.md:65-75`, `:102-115` -> unchanged
+- `doc/language.md:867-877` -> `:932-942` (unchecked)
+- `doc/lenientnils.md:141-155` -> `:141-156`
+- `lib/std/system.nim:200` -> `:213` (`func new*[T: ref]`)
+- `src/nimony/contracts.nim:249-275` -> `src/nimony/contracts_fir.nim:3591-3615` (`analysableRoot`). The file `contracts.nim` is not imported by any module at 6.0.0; `semmain.nim` imports `contracts_fir`.
+- `src/nimony/contracts.nim:280` -> `contracts_fir.nim:3678` (`wantNotNil`), reached from `checkNilMatch` at `:3715`
+- `src/nimony/contracts_fir.nim:5798-5821` -> `:6850-6859` (in `traverseLocal`, which starts at `:6819`)
+- `src/nimony/contracts_fir.nim:5805-5811` -> `:6846-6849`
+- `src/nimony/contracts.nim:357` -> `contracts_fir.nim:4668` (read-before-write of a local)
+- `src/nimony/inferle.nim:137-142` -> `:157-162` (`isNotNil`, `isNil`)
+
+Not re-located: none. Count: 17 file:line citations in this chapter, all re-located. Two of them pointed at a
+file that the 6.0.0 pipeline does not compile (`contracts.nim`), so the claim now cites the live file.
+
+### Claims changed or removed
+
+- Lenientnils box: the old text said the old code compiles again. At 6.0.0 a module-level nilable global
+  compiles and faults at run time. A local that is read before any write still fails `cannot prove that p has
+  been initialized`.
+- The "Maybe this needs a better solution" quote came from the non-compiled file. The live comment states the
+  same rule as an assumption about threads (`contracts_fir.nim:3611`).
+- The indexed-access clause for `[]` was removed. It was not re-verified.
+
+### Open items for the human technical review
+
+1. The Nim 2 side of the delta box (zeroed storage and the SIGSEGV text) was not re-measured. The host compiler
+   on this machine is Nim 2.4.4, not the 2.4.0 the book cited.
+2. Exit 139 for the lenientnils fault is one measurement on macOS arm64. Its output lines are lost because
+   stdout is not flushed before the fault.
+3. The rule that a global is assumed shared between threads (`contracts_fir.nim:3611`) is a source assumption.
+   The reader should know it is not a proof.
+4. Glossary: no new term in this chapter.
+5. Scratch state. The interruption cleared the probe outputs and the probe sources from the first run. The
+   rows above keep the results recorded at that time. They were not re-run in the second pass. Only the sample
+   block (line 53) was re-verified under both backends.
+
+## Edisi 0.6.3 (tag v0.1.29)
+
 # Chapter 13 — technical review packet
 
 Chapter: 13, References, Pointers, and Explicit Nilability

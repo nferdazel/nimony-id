@@ -1,5 +1,85 @@
 # Chapter 24 review note — Passive Procs and Concurrency
 
+## Re-pin to nimony 6.0.0 (2026-12-31, status drafting, tech_review pending)
+
+Pin: nimony 6.0.0, commit `a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff`, toolchain `~/.local/opt/nimony/6.0.0`. Every
+`lib/` and `src/` citation was re-located against the clone `~/.local/opt/nimony/src-6.0.0` (not the archive). Probe
+logs and sources: `/tmp/nimony6-swarm/g6/probes/probes.log` and `/tmp/nimony6-swarm/g6/probes/c24-*/`. The sample
+`samples/24-passive-procs/passive.nim` gained the rendezvous section and the `both tasks met` line in this pass.
+
+### Claim table (verdict at 6.0.0)
+
+| Claim in the chapter | Verdict | Evidence |
+|---|---|---|
+| A passive proc that never suspends, called from plain code, returns its value as a plain call (`42`) | HOLDS | `c24-locals` (exit 0) |
+| `complete` runs the coroutine until it parks; a parked coroutine waits for whoever resumes it | HOLDS | `c24-drive` (c and n, exit 0) |
+| A passive proc that parks with no resumer never returns from `complete` | HOLDS (stdout must be flushed to show the pre-park line) | `c24-park-hang`; flushed copy prints `start a`, killed at 5 s with exit 124 |
+| Two-level chain: `outer 1`, `inner 1`, `outer parked`, `inner 2` | HOLDS | `c24-chain` (c and n) |
+| Counter that parks sees one tick at park and two after resume | CHANGED: 0.6.3 said "sees two ticks" | `c24-counting` (c and n, `ticks after park: 1`, `ticks after resume: 2`) |
+| Locals survive the park: `1` before, `41` added after, prints `42` | HOLDS | `c24-locals` (exit 0) |
+| Swapping the last two `drive` calls makes `worker c end` appear before `worker b end` | HOLDS | `c24-swap` (c, run log) |
+| Bare `suspend()` with no preceding `delay()`: `before`, `after`, `end` and a normal return | HOLDS | `c24-bare-suspend` (c, exit 0) |
+| `delay()` with no following suspension point is a clean `[Error] ... (delay0)` | CHANGED: 0.6.3 gave an `AssertionDefect` | `c24-delay-nosuspend` (exit 1) |
+| `delay` with a plain (non-passive) callee: `delay` requires a `.passive` routine | HOLDS | `c24-delay-plain` (exit 1) |
+| Passive proc passed where a `nimcall` proc type is expected: `type mismatch` that prints `{.passive.}` | CHANGED: 0.6.3 gave `[1] .passive mismatch` | `c24-passive-mismatch` (exit 1); `sigmatch.nim:286` |
+| Parameter `var` that would alias a scheduled continuation: `delay` refuses it | HOLDS, citation moved | `c24-var-alias` (exit 1); `sem.nim:4606-4608` |
+| Value-returning routine under `delay`: refused, nothing can receive the value | HOLDS, citation moved | `c24-value-return` (exit 1); `sem.nim:4581`, `:4600` |
+| Global continuation variable touched from a routine: `unsynchronized access` | HOLDS | `c24-unsync-cont` (exit 1); `contracts_fir.nim:4588` |
+| 100000 passive calls finish; the trampoline keeps the stack flat | HOLDS | `c24-100k` (c, exit 0, prints `100000`) |
+| `spawn plain()` is refused with the `delay` message | HOLDS | `c24-spawn-plain` (exit 1; trace at `threadpool.nim(227, 15)`) |
+| `sleepAsync` needs `import std / [ioring]`; without it, `undeclared identifier: 'sleepAsync'` | ADDED: the 0.6.3 text did not state this import | `c24-sleepasync-noimp` (exit 1), `c24-sleepasync-imp` (exit 0); `ioring.nim:195` |
+| Rendezvous with `initPool(2)`: two `.passive` tasks overlap, `both tasks met: true` | HOLDS (new section) | `c24-rendezvous` (c and n logs); scratch re-run: 10 of 10 binary runs print `true` |
+| Rendezvous with `initPool(1)`: `both tasks met: false` | HOLDS (new section) | `c24-rendezvous-1` (c and n logs); scratch re-run under c and n: `false` |
+| 0.6.3 pool-overlap claims: two submitted coroutines finish one after the other; two `sleep(200)` tasks finish together | REMOVED from the chapter: not probed; the rendezvous verdict replaces them | `c24-swap`; rendezvous section |
+| 0.6.3 warning that a scheduler must not dispatch unrelated continuations inside a trampoline (`doc/passive_procs.md:149-161`) | NO LONGER CITED in the threadpool paragraph; the page text exists in the clone | source read, `doc/passive_procs.md:149-161` |
+| Hold the continuation in a `ref object` in real code | DESIGN INTENT, not probed | open item |
+| Generated C names `workerX60Qcoro`, `workerX60Qs0`, `workerX60Qs1` | CARRIED from phase 1, not re-run; the names depend on the compiler's hashing | open item |
+
+### Sample verification (`samples/24-passive-procs/passive.nim`, scratch copy)
+
+| Backend | Command | Exit | Output lines |
+|---|---|---|---|
+| c | `nimony c -r` | 0 | 11 |
+| n | `nimony n -r` | 0 | 11 |
+
+Output identical under c and n, and identical to the expected block in `en.md` and `id.md` (the block ends with
+`both tasks met: true`). The rendezvous section and the `std / [threadpool]` import were added in this pass.
+
+### Citations re-located (old 0.6.3 to new 6.0.0)
+
+Old citations: 33 distinct. Unchanged: `doc/differences.md:8-9`, `:8-11`, `threadpool.nim:12`, `:114`, `:198` (5).
+Re-located (25): `system.nim:272-275` to `:285-288`; `:277` to `:290`; `:272-278` to `:291`; `:281-283` to `:294`;
+`:285-286` to `:298-299`; `:295-298` to `:309`; `:300-303` to `:313-316`; `:340-370` (twice) to `:388-398`; `:421-433`
+to `:488-500`; `:706-709` to `:808-811`; `design.md:97-101` to `:93-101`; `passive_procs.md:468-471` to `:95-115`;
+`coro_transform.nim:600-608` to `:1028`; `contracts_fir.nim:4119-4128` to `:4588`; `sigmatch.nim:245` to `:286`;
+`sem.nim:3885-3906` and `:3908-3927` to `:4606-4608`, `:4581`, `:4600`; and the bare `src/hexer/cps.nim` references
+to `coro_transform.nim` (`:392-401`, `:455-462`, `:487-491`, `:659`, `:662-680`). `cps.nim` still exists at 6.0.0 but is
+a 120-line pass driver (`transformToCps`, line 64); the transform bodies live in `coro_transform.nim`.
+Removed (3): `threadpool.nim:376` and `:417` (the sentence was rewritten), `passive_procs.md:149-161` (claim dropped).
+New (4): `ioring.nim:195`, `threadpool.nim:224`, `:442`, `:484`. Not re-locatable: none.
+
+### Claims changed or removed
+
+- `delay()` with no suspension point: clean `[Error] ... (delay0)` (was `AssertionDefect`).
+- `.passive` mismatch: `type mismatch` printing `{.passive.}` (was `[1] .passive mismatch`).
+- Counting scheduler: one tick at park, two after resume (was "sees two ticks").
+- `sleepAsync` needs `import std / [ioring]` (added; the 0.6.3 text did not state it).
+- Threadpool paragraph: rewritten. The 0.6.3 pool-overlap claims (submitted coroutines finishing in turn; two `sleep(200)`
+  tasks finishing together) are dropped, and the warning about dispatching unrelated continuations is no longer cited.
+  Overlap is shown by the rendezvous verdict, which proves overlap for that program only.
+- Nim 2 box: not re-checked against Nim 2.4.0.
+
+### Open items
+
+- Nim 2 side of the delta boxes was not re-run (no Nim 2.4.0 in this pass).
+- `ref object` continuation holding (real code) is design intent, not probed.
+- Generated C names are hash- and compiler-specific; carried from phase 1.
+- Non-blocking overlap (two non-blocking coroutines on two workers) was not probed; the chapter no longer claims it.
+- The park-with-no-resumer probe needs a flush to show the pre-park line through a pipe. An earlier probe note of
+  exit 142 at 15 s could not be reproduced: the current probe source has no alarm, and the run is killed by `timeout`.
+
+## Edisi 0.6.3 (tag v0.1.29)
+
 Status: `drafting`. Reviewer: **Momo**. This note is the claim table, the open questions and the errata
 candidates. Append your verdict at end of file; do not edit the table rows in place.
 

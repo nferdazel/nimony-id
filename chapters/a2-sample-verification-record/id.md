@@ -2,13 +2,12 @@
 appendix: B
 title: The sample verification record
 job: Record the exact command, pin and output format behind every code sample in this book, so a reader can reproduce a chapter's evidence instead of trusting the page.
-nimony_version: 0.6.3
-nimony_commit: 4ba90a781b0b22d0821efaa153c129c37cef6143
-toolchain: ~/.local/opt/nimony/4ba90a7
-host_compiler: ~/.local/opt/nim-2.4.0
-status: frozen
-tech_review: Momo 2026-11-12 to 2026-11-13, chapter by chapter; this appendix restates the verifier behaviour Chapter 23 teaches
-editorial_pass: 2026-11-13
+nimony_version: 6.0.0
+nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
+toolchain: ~/.local/opt/nimony/6.0.0
+status: drafting
+tech_review:
+editorial_pass:
 samples: []
 glossary_added: []
 ---
@@ -26,11 +25,11 @@ yang sama yang dibutuhkan pembaca untuk memeriksa buku alih-alih memercayainya.
 
 | Item | Nilai |
 | --- | --- |
-| Compiler | `nimony` 0.6.3 |
-| Commit | `4ba90a781b0b22d0821efaa153c129c37cef6143` (2026-11-12) |
-| Path toolchain | `~/.local/opt/nimony/4ba90a7`, tetap; `$NIMONY_HOME` menimpanya dan diperiksa terhadap pin yang sama |
+| Compiler | `nimony` 6.0.0 |
+| Commit | `a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff` (2026-12-29) |
+| Path toolchain | `~/.local/opt/nimony/6.0.0`, tetap; `$NIMONY_HOME` menimpanya dan diperiksa terhadap pin yang sama |
 | Compiler host | Nim 2.4.0, tarball resmi, sha256 `93a1e638289077b972b684e6e71cb11b2029602ccac4f8fd8dfa70f193fac7df` |
-| Backend yang dipakai | Hanya `nimony c`; `nimony n` tidak ada di pin ini dan di luar cakupan |
+| Backend yang dipakai | `nimony c` dan `nimony n`. Verifier menjalankan keduanya; `numbers.nim` ada di daftar `NATIVE_EXEMPT` dan dilewati di `n` |
 
 Path-nya tetap dengan sengaja. Toolchain di direktori sementara, Nim dari Homebrew, atau checkout kedua dari commit
 yang sama bukan pin: skrip menolak compiler yang versi atau commit-nya tidak cocok, dan menolaknya sebelum
@@ -45,18 +44,20 @@ Dari akar repositori buku:
 ```
 
 `./task check` menjalankan verifier yang sama lalu merender kedua edisi; itulah gerbang sebelum commit. Kedua
-perintah mencari toolchain lewat `$NIMONY_HOME` dan jatuh ke `~/.local/opt/nimony/4ba90a7`.
+perintah mencari toolchain lewat `$NIMONY_HOME` dan jatuh ke `~/.local/opt/nimony/6.0.0`.
 
 ## Arti output-nya
 
-Verifier membaca setiap `samples/*/*.nim`, mengompilasi masing-masing dengan `nimony c -r`, dan mencetak satu baris
-per sample diikuti ringkasan:
+Verifier membaca setiap `samples/*/*.nim`, mengompilasi masing-masing dengan `nimony c -r` lalu `nimony n -r`, dan mencetak satu baris per sample dan backend, lalu
+satu baris ringkasan untuk tiap backend. Sample di daftar `NATIVE_EXEMPT` mencetak baris `SKIP n` beserta alasannya, dan skip bukan kegagalan:
 
 ```
-toolchain ~/.local/opt/nimony/4ba90a7/bin/nimony 0.6.3 pin 4ba90a7
-PASS samples/02-pinned-toolchain/hello.nim exit=0
+toolchain ~/.local/opt/nimony/6.0.0/bin/nimony 6.0.0 pin a02d1c5 (tag v6.0.0)
+PASS c samples/02-pinned-toolchain/hello.nim exit=0
+PASS n samples/02-pinned-toolchain/hello.nim exit=0
 ...
-SUMMARY 23/23 passed, 0 failed
+SUMMARY c 24/24 passed, 0 failed
+SUMMARY n 23/23 passed, 0 failed, 1 exempt
 ```
 
 Tiga exit code, dan ketiganya tidak bisa ditukar:
@@ -70,8 +71,8 @@ Tiga exit code, dan ketiganya tidak bisa ditukar:
 tercetak di bab itu, byte per byte, oleh editor dan independen oleh reviewer; verifier sendiri hanya menilai status
 exit, karena nilai tercetak yang sekadar masuk akal justru hal yang tidak boleh diterima buku.
 
-Cakupan gate ini perlu disebut di tarikan napas yang sama: ia menjalankan satu program per bab — 23 berkas untuk
-24 bab, karena Bab 1 tidak menampilkan kode — bukan setiap listing yang tercetak di halaman, jadi run hijau
+Cakupan gate ini perlu disebut di tarikan napas yang sama: ia menjalankan satu program per berkas sample — 24 berkas untuk
+23 bab yang punya kode — bukan setiap listing yang tercetak di halaman, jadi run hijau
 berarti program-program itu kompil dan keluar 0, bukan bahwa setiap blok di buku ini akan begitu.
 
 Satu akibat `nimony c -r` penting saat membaca exit code mana pun di buku ini: driver mengubah exit non-nol anak
@@ -79,40 +80,69 @@ jadi `1` dan mencetak `FAILURE: <path biner>`, sementara biner hasil kompilasi m
 yang mengajarkan status exit tertentu mengatakan bahwa status itu datang dari biner di `nimcache/c/<hash>/main`,
 bukan dari driver. Temuan itu ada di Bab 23.
 
-## Run di pin
+## Run di 6.0.0
 
-Output lengkap `./task verify`, 2026-11-13, macOS arm64, direktori home disingkat jadi `~`:
+Verifier dijalankan dua kali berturut-turut pada 2026-12-31, di macOS arm64, dengan toolchain di
+`~/.local/opt/nimony/6.0.0`. Kedua run mencetak baris yang sama dan dua ringkasan yang sama. Output di bawah adalah
+run kedua, dengan direktori home disingkat jadi `~`.
 
 ```
-toolchain ~/.local/opt/nimony/4ba90a7/bin/nimony 0.6.3 pin 4ba90a7
-PASS samples/02-pinned-toolchain/hello.nim exit=0
-PASS samples/03-values-names-mutability/values.nim exit=0
-PASS samples/04-numbers-types-conversion/numbers.nim exit=0
-PASS samples/05-strings/strings.nim exit=0
-PASS samples/06-branching/branching.nim exit=0
-PASS samples/07-loops-ranges/loops.nim exit=0
-PASS samples/08-procedures/procedures.nim exit=0
-PASS samples/09-overloading/overloading.nim exit=0
-PASS samples/10-arrays-sequences-tuples/collections.nim exit=0
-PASS samples/11-objects-enums-distinct/objects.nim exit=0
-PASS samples/12-sum-types-case/sumtypes.nim exit=0
-PASS samples/13-references-pointers-nil/refs.nim exit=0
-PASS samples/14-ownership-borrow/ownership.nim exit=0
-PASS samples/15-errors-as-values/errors.nim exit=0
-PASS samples/16-modules-visibility/modules.nim exit=0
-PASS samples/17-generics-concepts/generics.nim exit=0
-PASS samples/18-templates-compiletime/templates.nim exit=0
-PASS samples/19-plugins-nif/plugins.nim exit=0
-PASS samples/20-stdlib/stdlib.nim exit=0
-PASS samples/21-files-processes/files.nim exit=0
-PASS samples/22-cinterop/cinterop.nim exit=0
-PASS samples/23-testing/testing.nim exit=0
-PASS samples/24-passive-procs/passive.nim exit=0
-SUMMARY 23/23 passed, 0 failed
+toolchain ~/.local/opt/nimony/6.0.0/bin/nimony 6.0.0 pin a02d1c5 (tag v6.0.0)
+PASS c samples/02-pinned-toolchain/hello.nim exit=0
+PASS n samples/02-pinned-toolchain/hello.nim exit=0
+PASS c samples/03-values-names-mutability/values.nim exit=0
+PASS n samples/03-values-names-mutability/values.nim exit=0
+PASS c samples/04-numbers-types-conversion/numbers.nim exit=0
+SKIP n samples/04-numbers-types-conversion/numbers.nim (exempt, see NATIVE_EXEMPT)
+PASS c samples/05-strings/strings.nim exit=0
+PASS n samples/05-strings/strings.nim exit=0
+PASS c samples/06-branching/branching.nim exit=0
+PASS n samples/06-branching/branching.nim exit=0
+PASS c samples/07-loops-ranges/loops.nim exit=0
+PASS n samples/07-loops-ranges/loops.nim exit=0
+PASS c samples/08-procedures/procedures.nim exit=0
+PASS n samples/08-procedures/procedures.nim exit=0
+PASS c samples/09-overloading/overloading.nim exit=0
+PASS n samples/09-overloading/overloading.nim exit=0
+PASS c samples/10-arrays-sequences-tuples/collections.nim exit=0
+PASS n samples/10-arrays-sequences-tuples/collections.nim exit=0
+PASS c samples/11-objects-enums-distinct/objects.nim exit=0
+PASS n samples/11-objects-enums-distinct/objects.nim exit=0
+PASS c samples/12-sum-types-case/sumtypes.nim exit=0
+PASS n samples/12-sum-types-case/sumtypes.nim exit=0
+PASS c samples/13-references-pointers-nil/refs.nim exit=0
+PASS n samples/13-references-pointers-nil/refs.nim exit=0
+PASS c samples/14-ownership-borrow/ownership.nim exit=0
+PASS n samples/14-ownership-borrow/ownership.nim exit=0
+PASS c samples/15-errors-as-values/errors.nim exit=0
+PASS n samples/15-errors-as-values/errors.nim exit=0
+PASS c samples/15-errors-as-values/result.nim exit=0
+PASS n samples/15-errors-as-values/result.nim exit=0
+PASS c samples/16-modules-visibility/modules.nim exit=0
+PASS n samples/16-modules-visibility/modules.nim exit=0
+PASS c samples/17-generics-concepts/generics.nim exit=0
+PASS n samples/17-generics-concepts/generics.nim exit=0
+PASS c samples/18-templates-compiletime/templates.nim exit=0
+PASS n samples/18-templates-compiletime/templates.nim exit=0
+PASS c samples/19-plugins-nif/plugins.nim exit=0
+PASS n samples/19-plugins-nif/plugins.nim exit=0
+PASS c samples/20-stdlib/stdlib.nim exit=0
+PASS n samples/20-stdlib/stdlib.nim exit=0
+PASS c samples/21-files-processes/files.nim exit=0
+PASS n samples/21-files-processes/files.nim exit=0
+PASS c samples/22-cinterop/cinterop.nim exit=0
+PASS n samples/22-cinterop/cinterop.nim exit=0
+PASS c samples/23-testing/testing.nim exit=0
+PASS n samples/23-testing/testing.nim exit=0
+PASS c samples/24-passive-procs/passive.nim exit=0
+PASS n samples/24-passive-procs/passive.nim exit=0
+SUMMARY c 24/24 passed, 0 failed
+SUMMARY n 23/23 passed, 0 failed, 1 exempt
 ```
 
-Dua puluh tiga sample untuk dua puluh empat bab, dan jumlah itu bukan salah hitung: Bab 1 tidak punya sample. Bab
-itu yang mengatakan apa itu Nimony, dan sample di sana berarti harus jalan sebelum pembaca punya toolchain.
+Dua puluh empat berkas sample untuk dua puluh tiga bab. Bab 1 tidak punya sample. Bab itu yang mengatakan apa itu
+Nimony, dan sample di sana berarti harus jalan sebelum pembaca punya toolchain. Bab 15 punya dua berkas, karena
+operator `?` dari `std/result` punya sample sendiri.
 
 ## Bab mana di belakang sample mana
 
@@ -132,6 +162,7 @@ itu yang mengatakan apa itu Nimony, dan sample di sana berarti harus jalan sebel
 | 13 | `samples/13-references-pointers-nil/refs.nim` | |
 | 14 | `samples/14-ownership-borrow/ownership.nim` | |
 | 15 | `samples/15-errors-as-values/errors.nim` | |
+| 15 | `samples/15-errors-as-values/result.nim` | Berkas kedua Bab 15: operator `?` dari `std/result`. |
 | 16 | `samples/16-modules-visibility/modules.nim` | Satu-satunya sample yang lebih dari satu berkas: modul pendukungnya ada di `support/`. |
 | 17 | `samples/17-generics-concepts/generics.nim` | |
 | 18 | `samples/18-templates-compiletime/templates.nim` | |
@@ -150,5 +181,6 @@ jelaskan.
 
 Sample baru adalah satu berkas, `samples/NN-slug/nama.nim`, dengan output yang diharapkan tercetak di bagian
 **Samples** bab itu dan diulang di catatan review. Ia dibuktikan oleh perintah yang sama, dan barisnya bergabung ke
-blok output di atas. Tidak ada sample yang dikecualikan, dan tidak ada bab yang beku di atas sample yang dijalankan
-dengan tangan.
+blok output di atas. Satu sample dikecualikan dari backend `n`, yaitu `numbers.nim`, dan alasannya ada di daftar
+`NATIVE_EXEMPT` milik verifier serta di `ERRATA.md`. Pengecualian itu bukan lulus: run `c`-nya tetap dihitung.
+Tidak ada bab yang beku di atas sample yang dijalankan dengan tangan.

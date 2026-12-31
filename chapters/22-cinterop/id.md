@@ -1,14 +1,13 @@
 ---
 chapter: 22
 title: The C Boundary
-job: Bind a C function, map its types, and cross the cstring boundary deliberately.
-nimony_version: 0.6.3
-nimony_commit: 4ba90a781b0b22d0821efaa153c129c37cef6143
-toolchain: ~/.local/opt/nimony/4ba90a7
-host_compiler: ~/.local/opt/nim-2.4.0
-status: frozen
-tech_review: Momo 2026-11-13
-editorial_pass: 2026-11-13
+job: Bind a C function, map its types, and cross the `cstring` boundary deliberately.
+nimony_version: 6.0.0
+nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
+toolchain: ~/.local/opt/nimony/6.0.0
+status: drafting
+tech_review:
+editorial_pass:
 samples: [samples/22-cinterop/cinterop.nim]
 glossary_added: [importc, exportc, cdecl, header, dynlib, cstring array]
 ---
@@ -29,7 +28,7 @@ padahal C membiarkannya null, callback yang daftar parameternya beda satu `const
 ## Mendeklarasikan fungsi C
 
 `{.importc.}` menamai simbol C dan `header` menamai berkas yang harus di-include oleh C yang dihasilkan
-(`src/nimony/sempragmas.nim:346` menerima pasangan itu). Deklarasi lengkap terkecil adalah routine libc:
+(`src/nimony/sempragmas.nim:361-378` menerima pasangan itu). Deklarasi lengkap terkecil adalah routine libc:
 
 ```nim
 import std / [syncio]
@@ -40,7 +39,8 @@ echo strlen(cstring"hello")
 
 Itu mencetak `5`. Namanya diambil dari identifier Nimony kecuali pragma membawa string, dan header bukan yang
 memunculkan simbolnya: Nimony menulis sendiri prototipe dari deklarasi kamu, dan tanpa header ia memancarkan
-prototipe dengan nama C ditempel lewat label assembler, `cstrlen_0(...) __asm__("strlen")`. Yang ditambahkan
+prototipe dengan nama yang di-mangle, `strlen_0_<hash>(...) __asm__(NIM_ASM_PREFIX "strlen")`, dan linker
+menyelesaikan label itu ke simbol libc. Yang ditambahkan
 `header` adalah deklarasi aslinya. `major` adalah buktinya — ia mencetak `0` dengan `<sys/types.h>` di pragma,
 dan tanpa header itu link gagal dengan `_major` yang tidak terdefinisi, karena `major` adalah macro di header
 tersebut dan simbol dengan nama itu tidak ada. Sebut header kapan pun sisi C punya header.
@@ -58,27 +58,30 @@ discard printf(cstring"%s %d\n", cstring"hi", 42)
 ```
 
 Satu detail di baris itu bukan trik `printf`: literal setelah `cstring` adalah *generalized string literal*, dan
-lexer membacanya mentah (`src/nifler2/nimlexer.nim:1061-1064`), jadi `\n` tetap dua karakter. Output panggilan itu
-adalah `hi 42\n` dalam satu baris, backslash ikut tercetak. Nim 2.4.0 membacanya dengan cara yang sama, jadi ini
-lubang di manual, bukan perubahan di pin.
+lexer membacanya mentah (`src/nifler2/nimlexer.nim:1060-1064`), jadi `\n` tetap dua karakter. Output panggilan itu
+adalah `hi 42\n` dalam satu baris, backslash ikut tercetak. Baris C ditulis lewat stdio C, bukan lewat `echo`, dan
+kedua output itu tidak berurutan satu sama lain: dalam satu probe, `echo` setelah panggilan tercetak sebelum baris
+`printf`. Jangan mengandalkan urutannya di sebuah sample.
 
 Callable yang di C berupa macro bisa dideklarasikan sebagai routine, dan header-nya yang membuat itu jalan:
 compiler C mengembangkan namanya sebelum sempat meminta simbol, itulah sebabnya `major` mengembalikan `0` ketika
 pragma menyebut `<sys/types.h>`. Macro yang bukan panggilan fungsi — expression seperti `sizeof`, `offsetof`,
 sebuah konstanta — perkara lain: `{.importc: "sizeof(struct stat)".}` dengan header ditolak compiler C sebagai
-`called object type 'unsigned long' is not a function`, dan tanpa header link gagal pada simbol
+`called object type 'unsigned long' is not a function or function pointer`, dan tanpa header link gagal pada simbol
 `sizeof(struct stat)`.
 
 ## Tipe yang dibutuhkan sebuah signature
 
-Alias selebar C datang bersama `system`, jadi tidak perlu import: `cint` adalah `int32`, `cdouble` adalah
-`float64`, `csize_t` adalah `uint`, `clong` mengikuti platform (`int` di mesin ini). `sizeof` menjawab dalam byte
+Alias selebar C datang bersama `system` (`lib/std/system.nim` meng-include `system/ctypes`), jadi tidak perlu import:
+`cint` adalah `int32` (`lib/std/system/ctypes.nim:40`), `cdouble` adalah `float64` (`:48`), `csize_t` adalah `uint`
+(`:42`), dan `clong` mengikuti platform (`int` di mesin ini, `:28`; `int32` di Windows, `:22`). `sizeof` menjawab dalam byte
 di pin, dan empat nilai yang penting di sini adalah `4` untuk `cint`, `8` untuk `cdouble`, `8` untuk `pointer`,
 dan `8` untuk `csize_t`.
 
 Alias-alias itulah inti aturan pertama bab ini. `cint` bukan `int`, dan nilai yang sudah bertipe harus
-dikonversi: `csize_t(sizeof(cint))` ditulis eksplisit karena `sizeof` mengembalikan `int`, sementara literal
-telanjang seperti `3` di bawah berkonversi sendiri.
+dikonversi: `csize_t(sizeof(cint))` ditulis eksplisit karena `sizeof` mengembalikan `int` (`int64` di sini), dan melewatkannya
+telanjang adalah type mismatch (`expected: uint64 but got: int64`). Literal telanjang seperti `3` di bawah
+berkonversi sendiri.
 
 ```nim
 proc memset(p: pointer, c: cint, n: csize_t): pointer {.importc, header: "<string.h>".}
@@ -101,14 +104,14 @@ let d = cdiv(7, 2)
 ```
 
 `d.quot` dan `d.rem` mencetak `3` dan `1`: struct kecil kembali by value dan dibaca field demi field. Pemetaan
-yang sama berlaku untuk parameter output — `stat` POSIX mengisi object `Stat` lewat `ptr Stat` dan mengembalikan
-`0`, dan C yang dihasilkan memuat `struct stat` serta panggilan `stat(...)` yang asli. `out Stat` adalah
-pointer yang sama dengan aturan inisialisasi dari Bab 8 menempel padanya: deklarasi yang manualnya sendiri
-tunjukkan (`doc/language.md:2778`) memancarkan `stat("main.nim", (&st))` dan mengisi object-nya.
+yang sama berlaku untuk parameter output — `stat` POSIX yang dideklarasikan dengan `out Stat` mengisi object `Stat` dan mengembalikan `0`, dan C yang
+dihasilkan memanggil `stat("<source>.nim", (&st_...))` yang asli. `out Stat` adalah pointer yang sama dengan aturan
+inisialisasi dari Bab 8 menempel padanya: deklarasi yang manualnya sendiri tunjukkan (`doc/language.md:3004`) adalah
+yang dipakai probe.
 
 `sizeof` pada tipe seperti itu bertanya ke C, bukan ke Nimony: object `{.importc: "struct stat".}` yang hanya
 mendeklarasikan satu field tetap melaporkan `144`, karena emitter C menulis `sizeof(struct stat)`
-(`src/lengc/genexprs.nim:527-533`). Daftar field itu untuk membaca field, bukan untuk memberi tahu compiler
+(`src/lengc/genexprs.nim:633-639`). Daftar field itu untuk membaca field, bukan untuk memberi tahu compiler
 seberapa besar object C-nya.
 
 ## String di batas
@@ -116,7 +119,7 @@ seberapa besar object C-nya.
 `string` Nimony membawa panjang dan boleh berisi byte apa pun; `char*` C berhenti di byte nol pertama. Pin
 memberimu tiga jalan menyeberang, dan ketiganya tidak bisa saling menggantikan.
 
-`cstring"..."` adalah literal di memori read-only, mentah seperti dijelaskan di atas. `toCString(s)` mengambil
+`cstring"..."` adalah literal, mentah seperti dijelaskan di atas. `toCString(s)` mengambil
 `var string` dan mengembalikan pointer ke byte string itu sendiri, jadi pandangannya bisa ditulis dan string-nya
 tidak disalin:
 
@@ -130,12 +133,13 @@ echo greeting
 
 Itu mencetak `hello` lalu `Hello`. `let` tidak bisa dikirim: `toCString` pada `let` adalah
 `cannot pass s to var/out T parameter`, dan `cstring(x)` pada apa pun selain literal ditolak dengan pesan
-`Only string literals can be converted to cstring. Use` ``toCString`` `for safe conversion.`
-(`src/nimony/sem.nim:880`).
+``Only string literals and const strings can be converted to cstring. Use `toCString` for safe conversion.``
+(`src/nimony/sem.nim:1017`).
 
-`fromCString(c)` menyalin arah sebaliknya. `$c` juga menyalin, tapi `$` untuk `cstring` di pin tinggal di
-`std/strutils`, bukan di `system`: tanpa import itu, `$c` gagal sebagai type mismatch terhadap setiap kandidat
-`$`. `echo c` gagal karena alasan yang Bab 20 berikan: sembilan overload `write` tidak memuat `cstring`.
+`fromCString(c)` menyalin arah sebaliknya. `$c` juga menyalin, dan di pin ia tidak butuh import: program tanpa baris
+import sama sekali meng-compile `let s = $c`. `echo c` pada variabel `cstring` mencetak teksnya (probe `c22-cstring-echo-var`),
+jadi `cstring` tidak butuh `$` untuk dicetak. `borrowCStringUnsafe` tidak dideklarasikan di pin (`undeclared
+identifier`); pakai `fromCString` untuk menyalin.
 
 Dua model itu berbeda pendapat di byte nol pertama, dan perselisihannya diam:
 
@@ -165,8 +169,8 @@ compiler percaya janjinya dan tidak menyisipkan pemeriksaan, karena kembalian C 
 satu-satunya penjaga yang ada.
 
 Hal yang sama berlaku di arah masuk. Parameter yang boleh dibiarkan null oleh C mengambil `nil pointer` atau
-`nil cstring`, dan argumen `nil` telanjang ke parameter `pointer` adalah `expected non-nil value`
-(`src/nimony/contracts.nim:280`). Dengan `nil pointer` di signature, `gettimeofday(addr tv, nil)` jalan dan
+`nil cstring`, dan `nil` yang diberikan ke `pointer` atau `cstring` adalah `expected non-nil value`
+(`src/nimony/contracts.nim:280`; `var p: pointer = nil` dan `var c: cstring = nil` sama-sama memberikannya). Dengan `nil pointer` di signature, `gettimeofday(addr tv, nil)` jalan dan
 mencetak `true` untuk timestamp yang wajar.
 
 Array string C butuh elemen `nil cstring`, karena terminator null array itu adalah pointer null:
@@ -180,14 +184,12 @@ if first != nil:
   echo strlen(first)
 ```
 
-Baik assignment maupun pemeriksaannya lebih rewel dari kelihatannya, dan keributannya mulai dari deklarasi.
-`var slots: array[2, cstring]` ditolak sebelum apa pun di-assign:
-`'slots' is of type 'array[0..1, cstring not nil]', which has no default value`. Dengan elemen `nil cstring`
-array-nya ada, tapi `nil` yang di-assign ke elemen bertipe lain adalah `expected non-nil value`; memeriksa
-`slots[0] != nil` di tempat adalah `cannot analyze expression is not nil: slots[0]`
-(`src/nimony/contracts.nim:293`), dan `isNil(slots[0])` gagal dengan cara yang sama, jadi menyalinnya ke `first`
-yang membuat pemeriksaan itu bekerja. `cast[cstring](slots[0])` juga lolos, dengan menjanjikan apa yang tidak
-bisa dibuktikan pemeriksaan tadi.
+Keributannya mulai dari deklarasi. `var slots: array[2, cstring]` ditolak sebelum apa pun di-assign:
+`'slots' is of type 'array[0..1, cstring not nil]', which has no default value (it contains a not-nil pointer)`
+(`src/nimony/contracts_fir.nim:6858`). Dengan elemen `nil cstring` array-nya ada, dan pemeriksaannya berperilaku
+sesuai tipenya: `slots[0] != nil` di tempat adalah `true`, dan `isNil(slots[1])` pada slot `nil` adalah `true`
+(probe `c22-slot-check`). Menyalin ke `first` tetap menamai nilainya sekali, tapi tidak lagi dibutuhkan agar pemeriksaan
+ter-compile.
 
 ## Memanggil balik, dan satu hal yang C periksa
 
@@ -203,12 +205,12 @@ proc helper_call(x: cint): cint {.importc, header: "helper2.h".}
 Dengan `helper2.c` mendeklarasikan `book_cb` dan memanggilnya, `helper_call(41)` mencetak `42`. Simbolnya benar-
 benar ada: `nm` pada binary menunjukkan `_book_add` untuk probe `exportc` biasa, dengan underscore yang
 ditambahkan toolchain C platform ini. `{.cdecl.}` mendarat di C yang dihasilkan sebagai `N_CDECL(int, book_add)(...)`,
-dan di platform ini macro-nya mengembang jadi kosong karena konvensi default-nya memang C.
+dan di platform ini macro-nya mengembang jadi `rettype name` biasa (`src/lengc/cprelude.nim:250`), karena konvensi
+default-nya memang C.
 
 Satu-satunya tempat compiler C benar-benar memeriksa kamu adalah prototipe callback, dan ia lebih ketat dari sisi
 Nimony. `qsort` meminta `int (*)(const void *, const void *)`; pin memancarkan proc Nimony `{.cdecl.}` dengan
-parameter `pointer` sebagai `int (void *, void *)` — tanpa `const` — dan clang menolaknya dengan
-`incompatible function pointer types`. Mendeklarasikan parameternya `pointer` lalu mengirim `cast[pointer](cmp)`
+parameter `pointer` sebagai `int (void *, void *)` — tanpa `const` — dan clang menolak prototipe itu dengan `incompatible function pointer types` (probe `c22-qsort-direct`). Mendeklarasikan parameternya `pointer` lalu mengirim `cast[pointer](cmp)`
 ter-compile dan mengurutkan `3 1 2` jadi `123`. Cast itu bukan kosmetik: itu sistem tipe C yang diberi tahu bahwa
 dua signature cukup dekat, janji yang sama dengan yang dipakai seluruh batas ini.
 
@@ -216,13 +218,14 @@ dua signature cukup dekat, janji yang sama dengan yang dipakai seluruh batas ini
 
 Tidak ada apa pun tentang routine `importc` yang dianalisis. Body-nya diperlakukan eksternal, jadi effect tag-nya
 apa pun yang kamu tulis dan signature-nya tidak dibandingkan dengan header C:
-`src/nimony/contracts_fir.nim:6036-6041` melewati penelusuran body untuk proc extern sepenuhnya. `cint` yang
-salah di tempat C punya `long` ter-compile di kedua sisi dan membaca byte yang salah; `proc` yang mengambil dua
-parameter lalu dipanggil dengan tiga paling banter jadi error C.
+`src/nimony/contracts_fir.nim:7040-7049` menandai proc extern (`isExternProc`), dan `:7107` melewati penelusuran body
+untuk proc itu. `cint` yang salah di tempat C punya `long` ter-compile di kedua sisi dan membaca byte yang salah.
+Pemanggilan dengan tiga argumen ke proc `importc` berparameter dua ditolak Nimony dengan error `too many arguments`,
+jadi sisi C tidak pernah tercapai.
 
 Global C adalah binding, bukan salinan: `var errno {.importc, header: "<errno.h>".}: cint` membaca `7` setelah
 ditulis, dan setelah `open` pada berkas yang tidak ada mengembalikan `-1`, variabel yang sama membaca `2` — `errno`
-yang asli (`src/nimony/contracts_fir.nim:5791`). Mendeklarasikannya `cint` benar di sini; mendeklarasikan `long`
+yang asli (`src/nimony/contracts_fir.nim:6828-6832`). Mendeklarasikannya `cint` benar di sini; mendeklarasikan `long`
 C sebagai `cint` akan ter-compile dan membaca separuh nilai.
 
 Itulah metode seluruh bab: baca prototipe C, tulis tipe Nimony yang cocok persis, dan perlakukan setiap
@@ -230,21 +233,19 @@ penyimpangan sebagai bug yang kamu temukan saat jalan, bukan saat compile.
 
 ## Nim 2 delta
 
-*Apa yang Nim 2 lakukan:* `cstring(x)` mengonversi `var string` langsung, `$` untuk `cstring` terjangkau dari
-`system`, `allocCStringArray` membangun array argumen, dan `ptr`/`pointer`/`cstring` nullable kecuali dinyatakan
-lain.
-*Apa yang Nimony lakukan:* hanya literal string yang berkonversi ke `cstring`; `var string` lewat `toCString`, dan
-`let` tidak bisa sama sekali. `$` untuk `cstring` datang dari `std/strutils`. Tidak ada `allocCStringArray`:
-array-nya adalah `alloc0` plus `cast` ke `ptr UncheckedArray[nil cstring]`, lalu `dealloc` di akhir. Nullability
-terbalik — tipe telanjang non-null dan tipe nullable ditulis `nil cstring`.
+*Apa yang Nim 2 lakukan:* `cstring(x)` mengonversi `var string` langsung, `allocCStringArray` membangun array
+argumen, dan `ptr`/`pointer`/`cstring` nullable kecuali dinyatakan lain.
+*Apa yang Nimony lakukan:* hanya literal string atau const string yang berkonversi ke `cstring`; `var string` lewat
+`toCString`, dan `let` tidak bisa sama sekali. `$` untuk `cstring` tidak butuh import di pin. Tidak ada
+`allocCStringArray`: bangun array sendiri sebagai `array[N, nil cstring]`. Nullability terbalik — tipe telanjang
+non-null dan tipe nullable ditulis `nil cstring`.
 *Apa yang rusak kalau kamu bawa kebiasaannya:* `cstring(someVar)` adalah error konversi yang dikutip di atas,
-`echo cstringValue` adalah mismatch terhadap sembilan overload `write`, `allocCStringArray` adalah
-`undeclared identifier`, dan `getenv` yang dideklarasikan mengembalikan `cstring` ter-compile sambil menjanjikan
-sesuatu yang tidak ditepati fungsi C-nya.
+`allocCStringArray` dan `borrowCStringUnsafe` adalah `undeclared identifier`, dan `getenv` yang dideklarasikan
+mengembalikan `cstring` ter-compile sambil menjanjikan sesuatu yang tidak ditepati fungsi C-nya.
 
 ## Samples
 
-`samples/22-cinterop/cinterop.nim`, dijalankan di commit yang di-pin:
+`samples/22-cinterop/cinterop.nim`, dijalankan di pin 6.0.0. `nimony n -r` mencetak output yang sama:
 
 ```
 nimony c -r samples/22-cinterop/cinterop.nim
@@ -286,7 +287,3 @@ Nimony dengan nol di dalamnya melawan hitungan C (`3 1`); elemen array yang dipe
 6. Deklarasikan `memset` dan isi tiga byte dari `array[4, char]` dengan `'x'`. Harapan: `xxx` dan byte keempat
    nol.
 7. Taruh proc `{.exportc.}` di program kamu dan cari namanya dengan `nm`. Harapan: simbolnya ada.
-
-## Chapter checklist
-
-draft 2026-11-13 · tech_review 2026-11-13 · editorial_pass 2026-11-13 · frozen 2026-11-13
