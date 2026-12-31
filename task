@@ -41,7 +41,7 @@ usage: ./task <command>
 environment:
   QUARTO      path to the quarto binary (default: quarto on PATH,
               then $HOME/.local/opt/bin/quarto); must be 1.10.19
-  NIMONY_HOME fixed toolchain install (default: $HOME/.local/opt/nimony/4ba90a7)
+  NIMONY_HOME fixed toolchain install (default: $HOME/.local/opt/nimony/6.0.0)
 TXT
 }
 
