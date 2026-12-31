@@ -184,9 +184,9 @@ Dua bentuk terlihat tersedia dan ternyata tidak:
   `echo args` dengan type mismatch pada `write stdout, args`, dan `for a in args`, yang ditolak compiler di
   `items(args)` dengan `expected: typedesc[T] but got: varargs[untyped]`. Hanya `discard args` yang terlihat build
   dalam pass ini. Jangan ditulis.
-- **`typed`** ditolak. `template typedSlot(x: typed) = echo x` gagal di definisinya dengan type mismatch, bahkan saat
+- **`typed`** ditolak kalau body memakainya sebagai nilai. `template typedSlot(x: typed) = echo x` gagal di definisinya dengan type mismatch, bahkan saat
   tidak ada yang memanggilnya, dan `template passThrough(x: typed): int = x` gagal dengan `got: typed but wanted: int64`.
-  Argumennya hanya di-resolve jika body memakainya. Dengan body yang tidak pernah menyebut `x`,
+  `template typedSlot(x: typed) = discard x` build dengan argumen yang valid, seperti `typedSlot(41)`. Argumennya hanya di-resolve jika body menyebutnya. Dengan body yang tidak pernah menyebut `x`,
   `typedSlot(notDeclared)` build tanpa diagnostik; dengan `template typedSlot(x: typed) = discard x`, panggilan yang sama
   melapor `undeclared identifier: notDeclared`. Sisi Nim 2 mencetak `41` dan `42` untuk
   `typedSlot(41)` dan `typedSlot(42)` di Nim 2.4.4, host Nim 2 edisi ini; edisi 0.6.3 mencatat keluaran yang sama di
@@ -288,13 +288,13 @@ proc dengan `type mismatch: got: array[0..0, int64] but wanted: array[0..2, int6
 
 ## Nim 2 delta
 
-*Apa yang Nim 2 lakukan.* Sintaks template-nya sama, dan parameter `typed` bekerja: Nim 2.4.4 mencetak `41` dan `42`
-untuk dua template yang ditolak nimony 6.0.0. Edisi 0.6.3 mencatat keluaran yang sama di Nim 2.4.0. Edisi ini menjalankannya ulang di Nim 2.4.4, host Nim 2 di sini. `macro` adalah cara biasa untuk membangkitkan kode, dan template `{.dirty.}` adalah escape hatch untuk body yang
+*Apa yang Nim 2 lakukan.* Sintaks template-nya sama, dan parameter `typed` bekerja: Nim 2.4.4 mencetak `41` dan `42` untuk
+`typedSlot(41)` dan `typedSlot(42)`, panggilan ke template yang ditolak nimony 6.0.0. Edisi 0.6.3 mencatat keluaran yang sama di Nim 2.4.0. Edisi ini menjalankannya ulang di Nim 2.4.4, host Nim 2 di sini. `macro` adalah cara biasa untuk membangkitkan kode, dan template `{.dirty.}` adalah escape hatch untuk body yang
 butuh nama milik pemanggil. Di nimony 6.0.0, `{.feature: "untyped".}` yang mengaktifkannya harus berada di level atas
 modul.
 
 *Apa yang Nimony lakukan.* Template adalah alat pengulangan yang didukung, diperiksa per call site, dengan nama di
-body terikat di tempat ia ditulis. Parameter `typed` ditolak di definisinya, jadi `untyped` atau tipe
+body terikat di tempat ia ditulis. Parameter `typed` yang dipakai sebagai nilai di body ditolak di definisinya, jadi `untyped` atau tipe
 sungguhan adalah jalurnya. `macro` dengan parameter `untyped` masih build dan jalan di pin ini, sementara
 `doc/differences.md` mendaftar macro sebagai digantikan plugin: cakupan kompatibilitas, bukan teknik yang diajarkan
 buku ini (Bab 19). `const` dihitung oleh evaluator yang batasnya tidak didokumentasikan manual, jadi jaga

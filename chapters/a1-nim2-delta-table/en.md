@@ -105,7 +105,7 @@ expensive kind.
 | Area | Nim 2.4.0 | Nimony at `6.0.0` | Established by |
 | --- | --- | --- | --- |
 | A type class in a parameter position (changed) | An implicit generic, substituted per call. | Refused: `type class 'SomeInteger' cannot be used as a parameter type` (probe `g01`; `src/nimony/semdecls.nim:541` at `6.0.0`). It is accepted only under `{.feature: "implicitGenerics".}` (probe `g02b`). Write `[T: Addable]`. | Ch 17; `doc/differences.md:69` at `6.0.0`; `src/nimony/sigmatch.nim:1825-1827` at `4ba90a7` |
-| A `typed` template parameter (changed) | Worked; Nim 2.4.0 prints `41` and `42` for the two templates the pin refuses. | Accepted and unusable; write `untyped` or a real type. | Ch 18 |
+| A `typed` template parameter (changed) | Worked; Nim 2.4.0 prints `41` and `42` for `typedSlot(41)` and `typedSlot(42)`. | Refused when the body uses it as a value; `discard x` builds. Write `untyped` or a real type. | Ch 18 |
 | Code generation (changed) | A `macro` returning a `NimNode` from `std/macros`. | A plugin: a separate program, NIF in and NIF out, no in-process tree. A `macro` with an `untyped` parameter still compiles at 6.0.0 (probe `x01`) — compatibility surface, not the route. | Ch 18, Ch 19; `doc/differences.md:19` |
 | `{.dirty.}` (changed) | The escape hatch for a body that needs the caller's names. | Inert without `{.feature: "untyped".}`, and then it injects in both directions. Probes `d1`-`d3` at `6.0.0`: inert without the feature (`undeclared identifier: tmp`), and with it the body reads the caller's identifier. | Ch 18; `doc/porting.md:283-293` at `6.0.0`; `src/nimony/semuntyped.nim:217` |
 

@@ -233,7 +233,7 @@ secara otomatis.
 > **Nim 2 delta — `echo` tidak lagi menerapkan `$` milikmu**
 >
 > *Apa yang dilakukan Nim 2* → `echo p` menemukan overload `$` dan mencetak `P1`, dari source yang sama
-> (`~/.local/opt/nim-2.4.0`, probe `nim2check.nim`).
+> (diukur di edisi 0.6.3, di `~/.local/opt/nim-2.4.0`, probe `nim2check.nim`).
 > *Apa yang dilakukan Nimony* → template `echo` di atas menulis nilainya sendiri; `$` buatan kamu adalah routine
 > yang kamu panggil, jadi tulis `echo $p`.
 > *Apa yang rusak kalau kebiasaannya dibawa* → `echo` pada object gagal dengan `write stdout, P(x: 1)` plus

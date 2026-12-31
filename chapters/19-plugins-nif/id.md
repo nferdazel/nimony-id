@@ -320,6 +320,8 @@ di tempat pada berkas di dalamnya terlihat. Tanpa `dependsOn`, plugin tetap di-c
 terlihat. Dokumentasi dan compiler tidak sepakat di sini, jadi sebut setiap berkas yang penting, dan uji kasus direktori
 sendiri sebelum mengandalkannya.
 
+Sumber plugin itu sendiri adalah satu-satunya berkas yang tidak jatuh ke jebakan itu. Ia adalah input bagi node modul, jadi menyuntingnya menjalankan ulang plugin dan memeriksa ulang modul, sementara berkas data yang dibaca plugin tetap tak terlihat sampai `dependsOn` menyebutnya.
+
 Ada satu hal lagi sebelum menulis plugin yang membaca berkas: di 6.0.0, `readFile` dideklarasikan `.raises`
 (`lib/std/syncio.nim:616`), jadi plugin yang memanggilnya harus menangkapnya:
 

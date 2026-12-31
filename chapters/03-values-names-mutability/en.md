@@ -76,11 +76,12 @@ The guide also says a `let` must define a value when it is declared, with an exc
 `let x: int` with no value compiles and reads as `0`. A local `let x: int` compiles when every path assigns it before
 use, and the strict-definitions section allows that form (`doc/language.md:2497-2499`). If some path does not assign
 it, the compiler stops with `cannot prove that x has been initialized` (`src/nimony/contracts_fir.nim:4668`). The
-`importc` exception holds only at module level. A module-level
+`importc` exception holds at module level. A module-level
 `let maxPath {.importc: "PATH_MAX", header: "<limits.h>".}: cint` with no value compiles under both backends, but
 they print different values: `nimony c` reads the header and prints `1024` on macOS, and `nimony n` prints `0`,
-because the native backend does not take the value from the C header. The same `let` inside a proc is refused, with
-`an importc/exportc variable must be global` (`src/nimony/semdecls.nim:602-603`).
+because the native backend does not take the value from the C header. Inside a proc the same `let` is refused, with
+`an importc/exportc variable must be global` (`src/nimony/semdecls.nim:602-603`), unless it also has `{.global.}`. With
+`{.global.}` the proc version builds and shows the same split: `1024` under `nimony c`, `0` under `nimony n`.
 
 ### `var`: the one that can be written again
 

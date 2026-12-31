@@ -178,9 +178,9 @@ Two shapes look available and are not:
   mismatch on `write stdout, args`, and `for a in args`, which the compiler refuses at `items(args)` with
   `expected: typedesc[T] but got: varargs[untyped]`. Only `discard args` was seen to build in this pass. Do not write
   it.
-- **`typed`** is refused. `template typedSlot(x: typed) = echo x` fails at its definition with a type mismatch, even
-  when nothing calls it, and `template passThrough(x: typed): int = x` fails with `got: typed but wanted: int64`. The
-  argument is resolved only when the body uses it. With a body that never mentions `x`, `typedSlot(notDeclared)` builds
+- **`typed`** is refused when the body uses it as a value. `template typedSlot(x: typed) = echo x` fails at its definition with a type mismatch, even
+  when nothing calls it, and `template passThrough(x: typed): int = x` fails with `got: typed but wanted: int64`. A body of
+  `discard x` builds with a valid argument such as `typedSlot(41)`. The argument is resolved only when the body mentions it. With a body that never mentions `x`, `typedSlot(notDeclared)` builds
   with no diagnostic; with `template typedSlot(x: typed) = discard x`, the same call reports
   `undeclared identifier: notDeclared`. The Nim 2 side prints `41` and `42` for `typedSlot(41)` and
   `typedSlot(42)` on Nim 2.4.4, this edition's Nim 2 host; the 0.6.3 edition recorded the same output on Nim 2.4.0.
@@ -279,13 +279,13 @@ body with `type mismatch: got: array[0..0, int64] but wanted: array[0..2, int64]
 
 ## Nim 2 delta
 
-*What Nim 2 did.* The template syntax was the same, and a `typed` parameter worked: Nim 2.4.4 prints `41` and `42`
-for the two templates that nimony 6.0.0 refuses. The 0.6.3 edition recorded the same output under Nim 2.4.0. This edition re-ran it on Nim 2.4.4, the Nim 2 host here. A `macro` was the ordinary way to generate code, and `{.dirty.}` templates were the escape hatch for a body
+*What Nim 2 did.* The template syntax was the same, and a `typed` parameter worked: Nim 2.4.4 prints `41` and `42` for
+`typedSlot(41)` and `typedSlot(42)`, the calls to the template that nimony 6.0.0 refuses. The 0.6.3 edition recorded the same output under Nim 2.4.0. This edition re-ran it on Nim 2.4.4, the Nim 2 host here. A `macro` was the ordinary way to generate code, and `{.dirty.}` templates were the escape hatch for a body
 that needed the caller's names. At nimony 6.0.0 the `{.feature: "untyped".}` that enables them must sit at module top
 level.
 
 *What Nimony does.* Templates are the supported repetition tool, checked per call site, with the body's names bound
-where they were written. A `typed` parameter is refused at its definition, so `untyped` or a real type is the route.
+where they were written. A `typed` parameter that the body uses as a value is refused at its definition, so `untyped` or a real type is the route.
 A `macro` with an `untyped` parameter still compiles and runs at the pin, while `doc/differences.md` lists macros as
 replaced by plugins: compatibility surface, not the technique this book teaches (Chapter 19). `const` is computed by
 an evaluator whose limits the manual leaves undocumented, so keep constant expressions to the shapes shown above.

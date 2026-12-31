@@ -105,7 +105,7 @@ melakukan hal lain, dan yang ini yang mahal.
 | Area | Nim 2.4.0 | Nimony di `6.0.0` | Ditetapkan oleh |
 | --- | --- | --- | --- |
 | Type class di posisi parameter (berubah) | Generic implisit, disubstitusi per panggilan. | Ditolak: `type class 'SomeInteger' cannot be used as a parameter type` (probe `g01`; `src/nimony/semdecls.nim:541` di 6.0.0). Hanya diterima di bawah `{.feature: "implicitGenerics".}` (probe `g02b`). Tulis `[T: Addable]`. | Bab 17; `doc/differences.md:69` di 6.0.0; `src/nimony/sigmatch.nim:1825-1827` di `4ba90a7` |
-| Parameter `typed` pada template (berubah) | Jalan; Nim 2.4.0 mencetak `41` dan `42` untuk dua template yang ditolak pin. | Diterima dan tidak bisa dipakai; tulis `untyped` atau tipe sungguhan. | Bab 18 |
+| Parameter `typed` pada template (berubah) | Jalan; Nim 2.4.0 mencetak `41` dan `42` untuk `typedSlot(41)` dan `typedSlot(42)`. | Ditolak kalau body memakainya sebagai nilai; `discard x` build. Tulis `untyped` atau tipe sungguhan. | Bab 18 |
 | Pembangkitan kode (berubah) | `macro` yang mengembalikan `NimNode` dari `std/macros`. | Plugin: program terpisah, NIF masuk dan NIF keluar, tanpa pohon di dalam proses. `macro` dengan parameter `untyped` masih kompil di 6.0.0 (probe `x01`) — surface kompatibilitas, bukan jalan yang diajarkan. | Bab 18, Bab 19; `doc/differences.md:19` |
 | `{.dirty.}` (berubah) | Jalan keluar untuk body yang butuh nama pemanggil. | Inert tanpa `{.feature: "untyped".}`, dan setelah itu menyuntik dua arah. Probe `d1`-`d3` di `6.0.0`: inert tanpa fitur (`undeclared identifier: tmp`), dan dengan fitur body membaca identifier pemanggil. | Bab 18; `doc/porting.md:283-293` di 6.0.0; `src/nimony/semuntyped.nim:217` |
 

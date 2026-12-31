@@ -231,7 +231,7 @@ define one for the object type. For a distinct type, `doc/porting.md:390` says `
 > **Nim 2 delta — `echo` no longer applies your `$`**
 >
 > *What Nim 2 did* → `echo p` found the `$` overload and printed `P1`, with the same source
-> (`~/.local/opt/nim-2.4.0`, probe `nim2check.nim`).
+> (measured in the 0.6.3 edition, at `~/.local/opt/nim-2.4.0`, probe `nim2check.nim`).
 > *What Nimony does* → the `echo` template above writes the value itself; a user-defined `$` is a routine you
 > call, so write `echo $p`.
 > *What breaks if you keep the habit* → `echo` of an object fails with `write stdout, P(x: 1)` and a candidate

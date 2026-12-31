@@ -197,7 +197,7 @@ proc book_cb(x: cint): cint {.exportc: "book_cb", cdecl.} = cint(x + 1)
 proc helper_call(x: cint): cint {.importc, header: "helper2.h".}
 ```
 
-With `helper2.c` declaring `book_cb` and calling it, `helper_call(41)` printed `42` under `nimony c -r`. The same program under `nimony n -r` stops at the link step with `nifasm: --emit-obj does not yet support thread-local variables`, exit 1, so `{.compile.}` is a C-backend path at this pin. A plain `exportc` routine with no `{.compile.}` runs under both. The symbol is really there:
+With `helper2.c` declaring `book_cb` and calling it, `helper_call(41)` printed `42` under `nimony c -r`. The same program under `nimony n -r` stops at object emission (`nifasm --emit-obj`) with `nifasm: --emit-obj does not yet support thread-local variables`, exit 1, so `{.compile.}` is a C-backend path at this pin. A plain `exportc` routine with no `{.compile.}` runs under both. The symbol is really there:
 `nm` on the binary shows `_book_add` for the plain `exportc` probe, with the underscore the platform's C
 toolchain adds. `{.cdecl.}` lands in the generated C as `N_CDECL(int, book_add)(...)`, and on this platform the
 macro expands to a plain `rettype name` (`src/lengc/cprelude.nim:250`), because the default convention is already C's.
