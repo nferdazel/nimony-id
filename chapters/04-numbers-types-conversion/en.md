@@ -80,8 +80,11 @@ not a runtime condition.
 Integer `div` and `mod` by zero are not wraps, and nothing catches them. A divisor that is zero at compile time, such
 as `1 div 0` or a zero `const`, is a compile error: `division by zero: '0' is 0` (`src/nimony/contracts_fir.nim:4553`).
 A divisor that is zero at run time writes `division by zero` to stderr and terminates the program
-(`lib/std/system/panics.nim:124-129`; `doc/differences.md:27`). The language guide also describes a `-d:danger` build
-that removes the run-time check, which makes the result undefined. This edition did not test that build.
+(`lib/std/system/panics.nim:124-129`; `doc/differences.md:27`). A `-d:danger` build removes that run-time check
+(`src/nimony/nimony.nim:275-276`), and the language guide says the result is then undefined. At 6.0.0 the build does
+remove the check. The program that stops under the default build and under `-d:release` runs on under `-d:danger`:
+it prints `0` for `7 div z` and exits 0, under both `nimony c` and `nimony n`. The value printed is not a defined
+result, so do not ship a `-d:danger` build on the strength of this run.
 
 ## Two number families that do not mix
 

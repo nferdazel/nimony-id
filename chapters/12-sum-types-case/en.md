@@ -817,8 +817,8 @@ anon-else.nim(6, 5) Error: sum type case objects cannot have an else branch
 > plausible number instead, and a port that switched `kind` on an existing value keeps the old bytes. Guard
 > with `case` before every branch read; do not rely on the compiler to catch the others.
 
-The Nim 2 facts in this box are carried from the 0.6.3 edition. They were not re-measured at 6.0.0, because no
-Nim 2 host compiler is installed.
+The Nim 2 facts in this box were measured again on Nim 2.4.4 (Homebrew) for this edition, and they hold there.
+Nim 2.4.0, the host of the 0.6.3 edition, is not installed here, so its measurements are carried from 0.6.3.
 
 ## Samples
 

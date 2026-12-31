@@ -82,9 +82,12 @@ source, bukan kondisi runtime.
 Pembagian dan modulo integer dengan nol bukan wrap, dan tidak ada yang menangkapnya. Divisor yang nol saat compile
 time, misalnya `1 div 0` atau `const` yang bernilai nol, adalah compile error: `division by zero: '0' is 0`
 (`src/nimony/contracts_fir.nim:4553`). Divisor yang nol saat runtime menulis `division by zero` ke stderr lalu
-menghentikan program (`lib/std/system/panics.nim:124-129`; `doc/differences.md:27`). Language guide juga menjelaskan
-build `-d:danger` yang menghapus pengecekan runtime, yang membuat hasilnya tidak terdefinisi. Edisi ini tidak menguji
-build itu.
+menghentikan program (`lib/std/system/panics.nim:124-129`; `doc/differences.md:27`). Build `-d:danger` menghapus
+pengecekan runtime itu (`src/nimony/nimony.nim:275-276`), dan language guide menyatakan hasilnya kemudian tidak
+terdefinisi. Di 6.0.0 build itu memang menghapus pengecekan: program yang berhenti di build default dan `-d:release`
+tetap berjalan di `-d:danger`, mencetak `0` untuk `7 div z` dan keluar dengan exit 0, di `nimony c` maupun
+`nimony n`. Nilai yang tercetak bukan hasil yang terdefinisi, jadi jangan mengirim build `-d:danger` berdasarkan satu
+run ini.
 
 ## Dua keluarga angka yang tidak bercampur
 

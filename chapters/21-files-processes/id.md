@@ -131,8 +131,7 @@ harus benar dan tidak ada shell yang terlibat, karena shell sudah menyelesaikan 
 cetak elemennya di loop, bukan sequence-nya.
 
 Nama lain di modul itu tidak seperti yang diharapkan pembaca. `getAppFilename` mengembalikan executable yang
-sedang jalan (`lib/std/os.nim:158-163`), dan di pin itu berkas di dalam `nimcache` — `nimcache/c/<hash>/<program-name>`
-di sebuah probe, dinamai menurut berkas sumber — bukan nama sumber yang kamu compile. Pakai ia untuk tahu prosesnya apa, jangan untuk menemukan berkas
+sedang jalan (`lib/std/os.nim:158-163`), dan di pin itu berkas di dalam `nimcache` — `nimcache/c/<hash>/<program-name>` di `nimony c` dan `nimcache/n/<hash>/<program-name>` di `nimony n` (di probe, nama program-nya `main`), bukan path sumber yang kamu compile. Pakai ia untuk tahu prosesnya apa, jangan untuk menemukan berkas
 yang bersebelahan dengan sumber kamu. `getAppDir` adalah direktori yang sama dengan nama lain
 (`lib/std/os.nim:167`).
 
@@ -221,8 +220,7 @@ string selalu dalam jangkauan.
 dan ia `{.raises.}` (`lib/std/files.nim:101`), dengan `tryRemoveFile` mengembalikan alasannya sebagai `ErrorCode`.
 Ia masih toleran pada berkas yang tidak ada (`lib/std/files.nim:104-108`), jadi yang berubah adalah modul dan tipenya,
 bukan toleransinya. Predikatnya tetap di `std/os` dan menerima `string` atau `Path` (`lib/std/os.nim:17`), jadi
-panggilan `fileExists` dari Nim 2 ter-compile tanpa perubahan. Perubahan exit code juga berlaku: `quit(msg)` menulis
-ke stderr di pin (`lib/std/syncio.nim:595`), jadi skrip yang membaca pesannya dari stdout tidak mendapat apa-apa.
+panggilan `fileExists` dari Nim 2 ter-compile tanpa perubahan. Kebiasaan exit code-nya sama di kedua sisi: `quit(msg)` menulis ke stderr di pin (`lib/std/syncio.nim:595`) dan di Nim 2.4.4 (`system.nim:2677`), jadi skrip yang membaca pesannya dari stdout tidak mendapat apa-apa.
 *Apa yang rusak kalau kamu pertahankan kebiasaannya:* `removeFile("x.txt")` menjadi
 `undeclared identifier: 'removeFile'` dengan hanya `std/os` yang diimpor, dan setelah impornya diperbaiki, string-nya
 type mismatch sampai jadi `path("x.txt")`. Kebiasaan mengabaikan hasilnya juga jadi compile error, karena

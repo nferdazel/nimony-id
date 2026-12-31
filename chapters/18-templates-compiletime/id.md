@@ -184,12 +184,13 @@ Dua bentuk terlihat tersedia dan ternyata tidak:
   `echo args` dengan type mismatch pada `write stdout, args`, dan `for a in args`, yang ditolak compiler di
   `items(args)` dengan `expected: typedesc[T] but got: varargs[untyped]`. Hanya `discard args` yang terlihat build
   dalam pass ini. Jangan ditulis.
-- **`typed`** diterima dan tidak bisa dipakai. `template typedSlot(x: typed) = echo x` menolak `typedSlot(41)` dengan
-  `expected: string but got: typed` untuk tiap overload `echo`, dan `template passThrough(x: typed): int = x` menolak
-  dengan `got: typed but wanted: int64`. Argumennya bahkan tidak di-resolve di panggilan: `typedSlot(notDeclared)`
-  build tanpa satu pun diagnostik, jadi parameternya placeholder, bukan argumen yang diperiksa. Nim 2.4.0 menjalankan
-  kedua template itu dan mencetak `41` dan `42`. Hasil Nim 2 itu tidak dijalankan ulang untuk edisi ini. Probe
-  menyarankan bahwa di nimony 6.0.0 parameter `typed` mewakili meta-type `typed` di body, bukan tipe argumennya.
+- **`typed`** ditolak. `template typedSlot(x: typed) = echo x` gagal di definisinya dengan type mismatch, bahkan saat
+  tidak ada yang memanggilnya, dan `template passThrough(x: typed): int = x` gagal dengan `got: typed but wanted: int64`.
+  Argumennya hanya di-resolve jika body memakainya. Dengan body yang tidak pernah menyebut `x`,
+  `typedSlot(notDeclared)` build tanpa diagnostik; dengan `template typedSlot(x: typed) = discard x`, panggilan yang sama
+  melapor `undeclared identifier: notDeclared`. Sisi Nim 2 mencetak `41` dan `42` untuk
+  `typedSlot(41)` dan `typedSlot(42)` di Nim 2.4.4, host Nim 2 edisi ini; edisi 0.6.3 mencatat keluaran yang sama di
+  Nim 2.4.0. Pesannya menyebut `typed`, meta-type, yang menyarankan bahwa body melihat `typed`, bukan tipe argumennya.
   Itu inferensi dari pesan-pesannya, bukan klaim yang diperiksa di source. Tulis `untyped`, atau tipe sungguhan.
 
 ## Statement atau expression, dan tanda kurung
@@ -294,13 +295,13 @@ butuh nama milik pemanggil. Di nimony 6.0.0, `{.feature: "untyped".}` yang menga
 modul.
 
 *Apa yang Nimony lakukan.* Template adalah alat pengulangan yang didukung, diperiksa per call site, dengan nama di
-body terikat di tempat ia ditulis. Parameter `typed` diterima dan tidak bisa dipakai, jadi `untyped` atau tipe
+body terikat di tempat ia ditulis. Parameter `typed` ditolak di definisinya, jadi `untyped` atau tipe
 sungguhan adalah jalurnya. `macro` dengan parameter `untyped` masih build dan jalan di pin ini, sementara
 `doc/differences.md` mendaftar macro sebagai digantikan plugin: cakupan kompatibilitas, bukan teknik yang diajarkan
 buku ini (Bab 19). `const` dihitung oleh evaluator yang batasnya tidak didokumentasikan manual, jadi jaga
 constant expression pada bentuk-bentuk di atas.
 
-*Apa yang rusak kalau kebiasaan itu dibawa.* Template berparameter `typed` hasil port gagal di pemakaian pertamanya
+*Apa yang rusak kalau kebiasaan itu dibawa.* Template berparameter `typed` hasil port gagal
 dengan type error soal `typed` yang tidak mengatakan apa pun tentang template-nya, dan perbaikannya adalah mengubah
 tipe parameternya, bukan body-nya. `macro` hasil port tetap build sementara desainnya bergerak menjauhinya. Dan `let`
 yang dipakai menginisialisasi `const` gagal sebagai `undeclared identifier`, yang terbaca seperti salah tulis

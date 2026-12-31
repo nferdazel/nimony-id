@@ -85,12 +85,12 @@ $ grep '^nimony-commit:' ~/.local/opt/nimony/6.0.0/NIGHTLY.txt
 nimony-commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 ```
 
-## Build dari source (belum diverifikasi ulang di pin ini)
+## Build dari source (terverifikasi di 6.0.0, macOS arm64)
 
 Arsip adalah jalur yang dipakai buku ini. Repositori source menjelaskan jalur lain. `doc/install.md:3` menyatakan
 Nimony "must be built from source" dan meminta Nim 2.0 atau yang lebih baru, dan README membangun dengan `hastur`
-(`README.md:23-28`). Edisi ini tidak menjalankan build source, jadi langkah-langkah di bawah adalah langkah yang
-terdokumentasi. Langkah itu belum diverifikasi di 6.0.0:
+(`README.md:23-28`). Edisi ini menjalankan jalur itu di pin ini, di macOS arm64, dengan Nim 2.4.4 sebagai host
+seperti dijelaskan di bagian berikutnya:
 
 ```
 git clone https://github.com/nim-lang/nimony.git
@@ -98,6 +98,11 @@ cd nimony
 git checkout v6.0.0
 nim c -r src/hastur/hastur build all
 ```
+
+Build selesai dengan exit 0 setelah sekitar satu menit empat puluh detik. Ia menghasilkan empat belas tool di `bin/`,
+di antaranya `nifler`, `nifler2` dan `nimony`. `nimony --version` mencetak `6.0.0 [macosx; arm64]`, dan program
+hello-world berjalan di bawah `nimony c -r` maupun `nimony n -r`. Linux tidak di-build, jadi klaim untuk Linux tidak
+dibuat di sini.
 
 Jalur arsip tidak membutuhkan Nim di host dan tidak membutuhkan build. Hanya jalur source yang membutuhkannya.
 
@@ -112,12 +117,27 @@ FAILURE nim c ... -o:bin/nifler src/nifler/nifler.nim
 
 Pada pin itu penyebabnya adalah packaging, bukan ketidakcocokan versi. `nifler` mengimpor `ast2nif.nim` dari
 compiler host, dan modul itu membutuhkan pohon `dist/checksums` yang bersebelahan. Tarball Nim resmi menyertakan
-pohon itu, sedangkan formula Homebrew tidak. Kegagalan ini belum dijalankan ulang di 6.0.0, jadi anggap penyebabnya
-yang lama, bukan diagnosis yang berlaku sekarang.
+pohon itu, sedangkan formula Homebrew tidak.
+
+Jebakan ini masih berlaku di 6.0.0. `nim 2.4.4` dari Homebrew hanya memasang `bin`, `compiler`, `config`, `doc`,
+`lib` dan `nim.nimble`, tanpa `dist/` di sebelah `compiler/`. Jalankan `build all` yang sama dengannya dan build gagal
+di tool yang sama, dengan path sekarang berada di Cellar 2.4.4:
+
+```
+/opt/homebrew/Cellar/nim/2.4.4/nim/compiler/ast2nif.nim(19, 42) Error: cannot open file: ../dist/checksums/src/checksums/sha1
+FAILURE nim c ... -o:bin/nifler src/nifler/nifler.nim
+```
+
+Menambahkan hanya `dist/checksums` memindahkan kegagalan ke `compiler/nifstreams.nim(30, 33)`, yang membutuhkan
+`../dist/nimony/src/lib/nifpools`. Jadi di 6.0.0 dua pohon `dist/` yang hilang, bukan satu.
+
+Build yang berhasil memakai binary Nim 2.4.4 yang sama, ditempatkan dalam tata letak direktori dari
+`nim-2.4.4.tar.xz` resmi, yang menyertakan pohon `dist/`-nya. Binary-nya sama di kedua run (checksum sama); yang
+berbeda hanya direktori di sekitarnya.
 
 Mengapa ini penting: `build all` berhenti di tool pertama yang gagal (`src/hastur/builders.nim:259-262`), dan parser
 `nifler2` dibangun setelah tool host, paling akhir (`src/hastur/builders.nim:263`). Build yang mati lebih awal tidak
-punya parser yang bekerja. Perbaikannya pada pin lama adalah tarball resmi, bukan sebuah flag.
+punya parser yang bekerja. Perbaikannya tetap tarball resmi dengan tata letaknya, bukan sebuah flag.
 
 ## `nimony n` berfungsi di pin ini
 

@@ -210,9 +210,9 @@ proc p(a: int; b: var int): var int =
 
 The message states the rule. At 0.6.3 it read `cannot borrow from b`, which named the expression and not the
 reason. Now it says what the result must derive from, and what `b` is. The compiler prints `int64` for `int`
-on this 64-bit target. The manual states the rule at `doc/language.md:2599-2612`, with a `forward` example that
-this edition does not re-run; the manual's wording of the message differs from the one the compiler prints at
-this pin.
+on this 64-bit target. The manual states the rule at `doc/language.md:2599-2612`, with a `forward`
+example. Run as written at 6.0.0, `forward` builds and `forward(q) = 5` prints 5, and the borrowing use is refused
+with `cannot borrow from forward(x)`, not with the manual's wording.
 
 Reading a value through a borrow copies it, so it leaves freely. A proc that walks a seq and returns the first
 element is not returning a view:
@@ -257,8 +257,10 @@ show(s[0], clear(s))  # Error: 's' is borrowed and cannot be mutated
 A view carried by a value keeps the borrow too. `let r = reader(s)` borrows `s`, and `s.add 4` is refused
 while `r` is still used below it (`doc/language.md:2799-2817`). The manual's `establishesBorrow` pragma
 (`doc/language.md:2825-2840`) tells the compiler that a routine's result keeps the borrow of its first
-parameter. That is the manual's design intent. This edition only checks that an annotated routine is accepted
-and runs; it does not test that the borrow holds across the caller's mutations.
+parameter. That is the manual's design intent, and this edition checks it. An annotated routine that returns a `ptr` holder is
+accepted, and the borrow holds across the caller's mutations: after `grab(s)`, `s.add 4` is refused with
+`'s' is borrowed and cannot be mutated` while the holder is in scope, under `c` and `n`. The borrow lasts while the
+holder is in scope, not to its last use: `s.add 4` after the last read is refused too.
 
 ## `move` is a library call; `ensureMove` is the checked one
 

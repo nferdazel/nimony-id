@@ -142,8 +142,8 @@ program lolos pemeriksaan tipe, dan build berhenti di back end dengan `[Bug] cou
 Rantai yang sama dengan arm `ref` ditambahkan (`except ParseError as p:`) bisa di-build, dan binding kedua bisa
 dibaca. Itu punya sebab di lowering, bukan keberuntungan. Rantai yang memuat arm `ref` di-lower oleh
 `emitDispatcher` (`src/nimony/derefs.nim:1739`, dipanggil dari `:1924`), yang melipat seluruh rantai menjadi satu
-handler sintetis. Pembacaan itu berasal dari sumber dan tidak dilacak. Tetap saja, ini bukan bentuk untuk
-dirancang di sekitarnya. Dispatch-nya terjadi di dalam satu arm.
+handler sintetis. Pembacaan itu berasal dari sumber, dan output build mengonfirmasinya: hanya rantai dengan arm `ref` yang membawa
+temporary dispatcher `err.1`. Tetap saja, ini bukan bentuk untuk dirancang di sekitarnya. Dispatch-nya terjadi di dalam satu arm.
 
 ### `finally` dan `defer`
 
@@ -319,7 +319,8 @@ routine yang tidak mendeklarasikannya. Raise menjadi `return` biasa (`src/hexer/
 `:776`), jadi statement setelah `raise` tidak pernah jalan. Routine berhenti lebih awal dan tetap melaporkan sukses.
 
 Di backend C (`nimony c -r`) program yang sama gagal di-build. C yang dihasilkan punya `return` dengan nilai di dalam
-fungsi `void`, dan clang berhenti dengan ``error: void function 'f_0_…' should not return a value``, exit 1.
+fungsi `void`, dan clang berhenti dengan ``error: void function 'f_0_…' should not return a value``, exit 1. `raise` bersyarat gagal dengan cara yang sama, dan routine yang mengembalikan
+nilai membuat compiler berhenti dengan assertion internal.
 Fitur ini karena itu memberi dua hasil dari satu sumber: return dini yang diam-diam di satu backend dan kegagalan
 build di backend lain. Routine `{.raises.}` di modul yang sama tetap bekerja normal; yang tanpa anotasi itulah yang
 kehilangan kegagalannya. Jangan pakai fitur ini untuk membungkam compiler.

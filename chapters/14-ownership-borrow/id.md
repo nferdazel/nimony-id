@@ -214,8 +214,8 @@ proc p(a: int; b: var int): var int =
 Pesannya menyatakan aturannya. Di 0.6.3 pesannya berbunyi `cannot borrow from b`, yang menyebut expression-nya
 dan bukan alasannya. Sekarang ia menyebut apa yang harus diturunkan oleh hasilnya, dan apa `b` itu. Compiler
 mencetak `int64` untuk `int` di target 64-bit ini. Manual menyatakan aturannya di `doc/language.md:2599-2612`,
-dengan contoh `forward` yang edisi ini tidak jalankan ulang; kata-kata pesan di manual berbeda dengan yang
-dicetak compiler di pin ini.
+dengan contoh `forward`. Dijalankan apa adanya di 6.0.0, `forward` ter-build dan `forward(q) = 5` mencetak 5, dan
+pemakaian yang meminjam ditolak dengan `cannot borrow from forward(x)`, bukan dengan kata-kata manual.
 
 Membaca nilai lewat borrow menyalinnya, jadi ia bebas keluar. Proc yang menyusuri seq dan mengembalikan elemen
 pertamanya bukan mengembalikan view:
@@ -260,8 +260,10 @@ show(s[0], clear(s))  # Error: 's' is borrowed and cannot be mutated
 View yang dibawa sebuah nilai juga memegang borrow. `let r = reader(s)` meminjam `s`, dan `s.add 4` ditolak
 selama `r` masih dipakai di bawahnya (`doc/language.md:2799-2817`). Pragma `establishesBorrow` di manual
 (`doc/language.md:2825-2840`) memberi tahu compiler bahwa hasil sebuah routine tetap memegang borrow atas
-parameter pertamanya. Itu design intent manual. Edisi ini hanya memeriksa bahwa routine yang diberi anotasi
-diterima dan jalan; ia tidak menguji bahwa borrow itu bertahan melewati mutasi pemanggil.
+parameter pertamanya. Itu design intent manual, dan edisi ini memeriksanya. Routine beranotasi yang mengembalikan holder `ptr` diterima,
+dan borrow itu bertahan melewati mutasi pemanggil: setelah `grab(s)`, `s.add 4` ditolak dengan
+`'s' is borrowed and cannot be mutated` selama holder masih di scope, di `c` dan `n`. Borrow bertahan selama holder
+masih di scope, bukan sampai pembacaan terakhirnya: `s.add 4` setelah pembacaan terakhir juga ditolak.
 
 ## `move` itu panggilan library; yang diperiksa adalah `ensureMove`
 

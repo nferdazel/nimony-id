@@ -60,8 +60,7 @@ discard printf(cstring"%s %d\n", cstring"hi", 42)
 Satu detail di baris itu bukan trik `printf`: literal setelah `cstring` adalah *generalized string literal*, dan
 lexer membacanya mentah (`src/nifler2/nimlexer.nim:1060-1064`), jadi `\n` tetap dua karakter. Output panggilan itu
 adalah `hi 42\n` dalam satu baris, backslash ikut tercetak. Baris C ditulis lewat stdio C, bukan lewat `echo`, dan
-kedua output itu tidak berurutan satu sama lain: dalam satu probe, `echo` setelah panggilan tercetak sebelum baris
-`printf`. Jangan mengandalkan urutannya di sebuah sample.
+kedua output itu tidak berurutan satu sama lain. Lewat pipe, baris C datang terakhir di `nimony c -r` (`before`, `after`, lalu `hi 42`), dan di `nimony n -r` ia tidak muncul sama sekali. Jangan mengandalkan urutannya di sebuah sample, dan jangan mengandalkan baris C di `nimony n`.
 
 Callable yang di C berupa macro bisa dideklarasikan sebagai routine, dan header-nya yang membuat itu jalan:
 compiler C mengembangkan namanya sebelum sempat meminta simbol, itulah sebabnya `major` mengembalikan `0` ketika
@@ -202,7 +201,7 @@ proc book_cb(x: cint): cint {.exportc: "book_cb", cdecl.} = cint(x + 1)
 proc helper_call(x: cint): cint {.importc, header: "helper2.h".}
 ```
 
-Dengan `helper2.c` mendeklarasikan `book_cb` dan memanggilnya, `helper_call(41)` mencetak `42`. Simbolnya benar-
+Dengan `helper2.c` mendeklarasikan `book_cb` dan memanggilnya, `helper_call(41)` mencetak `42` di `nimony c -r`. Program yang sama di `nimony n -r` berhenti di langkah link dengan `nifasm: --emit-obj does not yet support thread-local variables`, exit 1, jadi `{.compile.}` adalah jalur backend C di pin ini. Routine `exportc` biasa tanpa `{.compile.}` jalan di kedua backend. Simbolnya benar-
 benar ada: `nm` pada binary menunjukkan `_book_add` untuk probe `exportc` biasa, dengan underscore yang
 ditambahkan toolchain C platform ini. `{.cdecl.}` mendarat di C yang dihasilkan sebagai `N_CDECL(int, book_add)(...)`,
 dan di platform ini macro-nya mengembang jadi `rettype name` biasa (`src/lengc/cprelude.nim:250`), karena konvensi

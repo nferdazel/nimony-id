@@ -178,13 +178,14 @@ Two shapes look available and are not:
   mismatch on `write stdout, args`, and `for a in args`, which the compiler refuses at `items(args)` with
   `expected: typedesc[T] but got: varargs[untyped]`. Only `discard args` was seen to build in this pass. Do not write
   it.
-- **`typed`** is accepted and unusable. `template typedSlot(x: typed) = echo x` refuses `typedSlot(41)` with
-  `expected: string but got: typed` for every `echo` overload, and `template passThrough(x: typed): int = x` refuses
-  with `got: typed but wanted: int64`. The argument is not even resolved at the call: `typedSlot(notDeclared)` builds
-  with no diagnostic, so the parameter is a placeholder, not a checked argument. Nim 2.4.0 runs both templates and
-  prints `41` and `42`. That Nim 2 result was not re-run for this edition. The probes suggest that at nimony 6.0.0 a `typed` parameter stands for the meta-type `typed` in the body,
-  not for the argument's type. That is an inference from the messages, not a claim checked in the source. Write
-  `untyped`, or a real type.
+- **`typed`** is refused. `template typedSlot(x: typed) = echo x` fails at its definition with a type mismatch, even
+  when nothing calls it, and `template passThrough(x: typed): int = x` fails with `got: typed but wanted: int64`. The
+  argument is resolved only when the body uses it. With a body that never mentions `x`, `typedSlot(notDeclared)` builds
+  with no diagnostic; with `template typedSlot(x: typed) = discard x`, the same call reports
+  `undeclared identifier: notDeclared`. The Nim 2 side prints `41` and `42` for `typedSlot(41)` and
+  `typedSlot(42)` on Nim 2.4.4, this edition's Nim 2 host; the 0.6.3 edition recorded the same output on Nim 2.4.0.
+  The error names `typed`, the meta-type, which suggests the body sees `typed` rather than the argument's type. That
+  is an inference from the messages, not a claim checked in the source. Write `untyped`, or a real type.
 
 ## Statement or expression, and the parentheses
 
@@ -285,12 +286,12 @@ that needed the caller's names. At nimony 6.0.0 the `{.feature: "untyped".}` tha
 level.
 
 *What Nimony does.* Templates are the supported repetition tool, checked per call site, with the body's names bound
-where they were written. A `typed` parameter is accepted and not usable, so `untyped` or a real type is the route.
+where they were written. A `typed` parameter is refused at its definition, so `untyped` or a real type is the route.
 A `macro` with an `untyped` parameter still compiles and runs at the pin, while `doc/differences.md` lists macros as
 replaced by plugins: compatibility surface, not the technique this book teaches (Chapter 19). `const` is computed by
 an evaluator whose limits the manual leaves undocumented, so keep constant expressions to the shapes shown above.
 
-*What breaks if you keep the habit.* A ported `typed`-parameter template fails at its first use with a type error
+*What breaks if you keep the habit.* A ported `typed`-parameter template fails with a type error
 about `typed` that says nothing about the template, and the fix is to change the parameter type rather than the
 body. A ported `macro` keeps compiling while the design moves away from it. And a `let` used to initialize a
 `const` fails as `undeclared identifier`, which reads like a typo rather than a rule.

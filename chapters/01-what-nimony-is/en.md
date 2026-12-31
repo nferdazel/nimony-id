@@ -91,11 +91,10 @@ the constraint is checked when the generic body is declared, not when it is inst
 default; `proc` is not; there is no inference (`doc/differences.md:31-35`). A `func` that calls `echo` is
 refused (`src/nimony/derefs.nim:801`; Chapters 8 and 15).
 
-**Accessors are polymorphic (design intent).** Nim 2 needed one accessor for a mutable container and another
-for an immutable one. The design page says Nimony will declare one, ``func `[]`(x: Container): var Element``,
-and will let the type system track whether a write is allowed (`doc/differences.md:36-51`; Chapter 9). This
-edition did not show a write through such an accessor compile at the pin. Until Chapter 9 shows it, this is
-design intent, not shipped behaviour.
+**Accessors are polymorphic.** Nim 2 needed one accessor for a mutable container and another for an immutable one.
+Nimony declares one, ``func `[]`(x: var Container, i: int): var int``, and the type system decides whether a write is
+allowed. Through a `var` argument, `(c[1]) = 5` writes, and a `let` is refused. A bare `c[1] = 5` still needs a
+`[]=` (`doc/differences.md:36-51`; Chapter 9). This edition checked those forms at 6.0.0 under both backends.
 
 **The small rules changed too**, and these are the ones that quietly break code you copy from the internet:
 `string` lost its terminating zero, and a `string` held in a `var` or a `let` no longer converts to `cstring`

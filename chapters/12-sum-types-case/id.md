@@ -823,8 +823,8 @@ anon-else.nim(6, 5) Error: sum type case objects cannot have an else branch
 > byte lama. Jaga dengan `case` sebelum setiap pembacaan cabang; jangan bergantung pada compiler untuk menangkap
 > yang lain.
 
-Fakta Nim 2 di dalam box ini dibawa dari edisi 0.6.3. Fakta itu tidak diukur ulang di 6.0.0, karena tidak ada host
-compiler Nim 2 yang terpasang.
+Fakta Nim 2 di dalam box ini diukur ulang di Nim 2.4.4 (Homebrew) untuk edisi ini, dan berlaku di sana. Nim 2.4.0,
+host edisi 0.6.3, tidak terpasang di sini, jadi pengukurannya dibawa dari 0.6.3.
 
 ## Samples
 

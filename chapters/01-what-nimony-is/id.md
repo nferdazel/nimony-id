@@ -93,11 +93,11 @@ menulis `await`, kamu tidak menulis apa pun. Event loop dan multi-threading mema
 default; `proc` tidak; tidak ada inferensi (`doc/differences.md:31-35`). `func` yang memanggil `echo` ditolak
 (`src/nimony/derefs.nim:801`; Bab 8 dan 15).
 
-**Accessor bersifat polimorfik (niat desain).** Nim 2 membutuhkan satu accessor untuk container yang mutable dan
-satu lagi untuk yang immutable. Halaman desain menyatakan bahwa Nimony akan mendeklarasikan satu, ``func `[]`(x:
-Container): var Element``, dan akan membiarkan type system melacak apakah penulisan diizinkan
-(`doc/differences.md:36-51`; Bab 9). Edisi ini belum menunjukkan bahwa penulisan lewat accessor seperti itu
-compile di pin. Sampai Bab 9 menunjukkannya, ini adalah niat desain, bukan perilaku yang sudah dikirim.
+**Accessor bersifat polimorfik.** Nim 2 membutuhkan satu accessor untuk container yang mutable dan satu lagi untuk
+yang immutable. Nimony mendeklarasikan satu, ``func `[]`(x: var Container, i: int): var int``, dan type system
+memutuskan apakah penulisan diizinkan. Lewat argumen `var`, `(c[1]) = 5` menulis, dan `let` ditolak. Penulisan
+`c[1] = 5` tanpa kurung tetap membutuhkan `[]=` (`doc/differences.md:36-51`; Bab 9). Edisi ini memeriksa bentuk-bentuk
+itu di 6.0.0 untuk kedua backend.
 
 **Aturan kecilnya juga berubah**, dan inilah yang diam-diam merusak kode yang kamu salin dari internet:
 `string` kehilangan terminating zero, dan `string` yang dipegang dalam `var` atau `let` tidak lagi terkonversi

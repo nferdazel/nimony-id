@@ -437,8 +437,8 @@ dari source, bukan hasil ukuran: `staticRangeBounds` di `src/nimony/contracts_fi
 mengembalikan batas untuk tipe range (`RangetypeT`), dan enum bukan tipe range.
 
 Nim 2 menolak literal `Color(7)` saat compile, me-raise `RangeDefect` untuk nilai yang dihitung, dan me-raise
-`OverflowDefect` pada `inc blue`. Fakta Nim 2 itu dibawa dari edisi 0.6.3. Fakta itu tidak diukur ulang di 6.0.0,
-karena tidak ada host compiler Nim 2 yang terpasang. Kasus enum dicatat di `ERRATA.md` sebagai watch row, bukan
+`OverflowDefect` pada `inc blue`. Fakta Nim 2 itu diukur ulang di Nim 2.4.4 (Homebrew) untuk edisi ini, dan
+berlaku di sana. Nim 2.4.0, host edisi 0.6.3, tidak terpasang di sini, jadi pengukurannya dibawa dari 0.6.3. Kasus enum dicatat di `ERRATA.md` sebagai watch row, bukan
 diajarkan sebagai perilaku benar. Jangan menelusuri enum melewati nilai terakhirnya, dan validasi integer hasil
 konversi sebelum kamu mempercayainya.
 

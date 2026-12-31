@@ -308,7 +308,7 @@ proc bump() =
 
 Saran pesan itu sendiri adalah jalur keempat dan itu nyata: serahkan global — atau salah satu field atau elemennya — ke
 parameter `var` atau `ptr` sebuah routine `.sync`, yang boleh kamu tulis sendiri: `proc own(p: var int) {.sync.}` lalu
-`own(counter)` ter-build; nilainya tidak dicetak dalam pemeriksaan ini. `.sync` dipercaya, tidak diperiksa. Jadi jalurnya
+`own(counter)` ter-build, dan dua panggilan seperti itu diikuti pembacaan di bawah `{.cast(assumeSync).}` mencetak `2`. `.sync` dipercaya, tidak diperiksa. Jadi jalurnya
 adalah statement level-modul, `{.cast(assumeSync).}:`, `{.feature: "assumeSync".}`, dan routine `.sync`. Keempatnya
 adalah janji yang kamu buat, bukan pemeriksaan yang dijatuhkan compiler. Fitur itu adalah pragma modul:
 `{.feature: "assumeSync".}` di awal modul membiarkan routine-nya membaca global tanpa cast (baris manualnya ada di

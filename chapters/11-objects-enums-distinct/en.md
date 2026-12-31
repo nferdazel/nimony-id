@@ -434,8 +434,8 @@ the source and not a measurement: `staticRangeBounds` in `src/nimony/contracts_f
 only for a range type (`RangetypeT`), and an enum is not one.
 
 Nim 2 refuses a literal `Color(7)` at compile time, raises `RangeDefect` for a computed value, and raises
-`OverflowDefect` on `inc blue`. Those Nim 2 facts are carried from the 0.6.3 edition. They were not re-measured
-at 6.0.0, because no Nim 2 host compiler is installed. The enum case is recorded in `ERRATA.md` as a watch row,
+`OverflowDefect` on `inc blue`. Those Nim 2 facts were measured again on Nim 2.4.4 (Homebrew) for this edition, and they hold there. Nim 2.4.0,
+the host of the 0.6.3 edition, is not installed here, so its measurements are carried from 0.6.3. The enum case is recorded in `ERRATA.md` as a watch row,
 not taught as correct behaviour. Do not walk an enum past its last value, and validate a converted integer
 before you trust it.
 

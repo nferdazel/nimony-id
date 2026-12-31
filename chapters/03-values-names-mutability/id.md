@@ -80,8 +80,11 @@ Guide juga bilang `let` wajib mendefinisikan nilai saat dideklarasikan, dengan s
 `let x: int` di level modul tanpa nilai ter-compile dan terbaca `0`. `let x: int` lokal ter-compile saat setiap
 jalur menetapkannya sebelum dipakai, dan bagian strict definitions memang mengizinkan bentuk itu
 (`doc/language.md:2497-2499`). Jika ada jalur yang tidak menetapkannya, compiler berhenti dengan
-`cannot prove that x has been initialized` (`src/nimony/contracts_fir.nim:4668`). Pengecualian `importc` belum
-diuji ulang di edisi ini.
+`cannot prove that x has been initialized` (`src/nimony/contracts_fir.nim:4668`). Pengecualian `importc` hanya berlaku di level modul. `let maxPath {.importc: "PATH_MAX", header: "<limits.h>".}: cint`
+di level modul tanpa nilai ter-compile di kedua backend, tetapi keduanya mencetak nilai yang berbeda: `nimony c`
+membaca header dan mencetak `1024` di macOS, sedangkan `nimony n` mencetak `0`, karena backend native tidak mengambil
+nilai dari header C. `let` yang sama di dalam proc ditolak dengan `an importc/exportc variable must be global`
+(`src/nimony/semdecls.nim:602-603`).
 
 ### `var`: yang boleh ditulis ulang
 

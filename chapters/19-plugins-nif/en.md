@@ -70,7 +70,11 @@ shape(a + 1)
 typedShape(a + 1)
 ```
 
-A plugin that prints the first argument's tag reports `infix` for the first call and `add` for the second. The difference is in the cached input files, and the compiler keeps them: each invocation writes its input to a `.in.nif` file under `nimcache`, in NIF's binary form behind the usual extension. The 0.6.3 edition named `tools/niftools bif2nif` as the decoder. That tool is not in the nimony 6.0.0 distribution, so the decode step cannot be run from the shipped toolchain. With `strings` you can still read the symbol names in the binary file. The decoded forms below come from the 0.6.3 edition, and the 6.0.0 pass did not decode them. The `untyped` input for the call above reads, with paths and indices left out and `+` escaped as `\2B`, the way the file stores it:
+A plugin that prints the first argument's tag reports `infix` for the first call and `add` for the second. The difference is in the cached input files, and the compiler keeps them: each invocation writes its input to a `.in.nif` file under `nimcache`, in NIF's binary form behind the usual extension. The 0.6.3 edition named `tools/niftools bif2nif` as the decoder. At 6.0.0 the release archive does not ship that
+tool, but its source is in the tag as `tools/niftools.nim`. Build it from the clone with the host Nim
+(`nim c -d:release -o:niftools tools/niftools.nim`), and `niftools bif2nif <file>.in.nif out.nif` decodes the input.
+Without it, `strings` still shows the symbol names in the binary file. The decoded forms below were produced this way
+at 6.0.0. The `untyped` input for the call above reads, with paths and indices left out and `+` escaped as `\2B`, the way the file stores it:
 
 ```
 (stmts shape (infix \2B a 1))
@@ -134,7 +138,7 @@ The compiler validates what comes back, and it does that while building the plug
 
 ```
 deps/double.nim(7, 3) Error: expected 3..3 children, got 2 [transform builds (add)]
-FAILURE: .../bin/validator --nimcache:nimcache/double_v deps/double.nim
+FAILURE: .../bin/validator --nimcache:nimcache/<name>_v deps/double.nim
 ```
 
 Three children, because the arithmetic tags carry more than the two operands the source shows: a type in slot 0, then the left and the right operand. The compiler's own input for `a + 1` writes `(add (i 64)a.0.<build id> 1)`, the same three slots: the type, then the symbol, then the literal. A hand-built operator supplies the type itself:
@@ -177,8 +181,10 @@ That is `iterator countTo(n: int): int {.plugin: "deps/peek".}` with a body read
 
 ```
 (stmts
- (discard i.0
-  (err (infix ...) "Type mismatch at [position] i + 1 ... expected: int8 but got: void")))
+ (discard
+  (err
+   (infix (ochoice ...) i.0 1)
+   "Type mismatch at [position] i + 1 ... expected: int8 but got: void")))
 ```
 
 So the kind is usable for a body transformation as long as the iterator says what it yields, and the body a plugin receives is fully checked, which is what makes type-aware rewrites possible. The documentation lists the kind in one table row (`doc/plugins.md:12-18`) and states neither the rule nor an example, so this chapter states the scope and the condition together rather than teaching the kind.
@@ -224,7 +230,12 @@ no dependsOn    first                  first
 dependsOn       first                  second
 ```
 
-Two limits matter when the file is not a single path. Only a path that exists is recorded, so creating a file the plugin looked for and did not find invalidates nothing. Naming a directory is not naming its contents. The documentation says it tracks only the add and remove of the directory's direct entries (`doc/plugins.md:719-724`), so an edit to an existing file inside it is not seen. Track each file when the contents of a tree matter.
+Two limits matter when the file is not a single path. Only a path that exists is recorded, so creating a file the plugin
+looked for and did not find invalidates nothing. A directory is a different case. The documentation says it tracks only
+the add and remove of the directory's direct entries (`doc/plugins.md:719-724`). At 6.0.0 that is not what happens: with
+`dependsOn` on a directory the plugin reruns on every build, even with no change, and an in-place edit to a file inside it
+is seen. Without `dependsOn` the plugin stays cached, and the same edit is not seen. The documentation and the compiler
+disagree here, so name each file that matters, and test the directory case yourself before you rely on it.
 
 The plugin's own source is the one file that never falls into that trap. It is an input to the module node, so editing it re-runs the plugin and re-checks the module, while a data file the plugin read stays invisible until `dependsOn` names it.
 
@@ -312,8 +323,7 @@ Three lines. The first two come from one plugin used twice, once through an `unt
 ## Checks
 
 1. Write a template plugin that takes one `untyped` argument and returns it unchanged, then call it with an expression whose value you print. Explain why the program's output is the expression and not the plugin's input.
-2. Change the parameter to `typed` and compare the two cached inputs. `tools/niftools bif2nif` is not in the nimony 6.0.0
-   distribution, so use `strings` on the `.in.nif` files. List three differences between them, one of which must be a symbol.
+2. Change the parameter to `typed` and compare the two cached inputs. Decode both with `tools/niftools bif2nif` (built from the 6.0.0 source, see above), or read them with `strings`. List three differences between them, one of which must be a symbol.
 3. Write a plugin that reads a text file and emits its contents as a string literal. Build twice with the file edited in between, note that the output does not change, then add `dependsOn` and build again.
 4. Make the plugin emit `(add ...)` by hand with two children and record the validator's message. Then put a type node in the first slot and two int literals after it, and record what the program prints. Try passing a typed argument where the type belongs as well.
 5. Move the plugin source to a second directory and leave a decoy with the same name in the calling module's directory. Record which one runs, and where the executable is written.

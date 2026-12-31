@@ -167,9 +167,9 @@ index out of bounds: 5 notin 0..2
 
 Exit code 1, tanpa nilai yang dicetak.
 
-Tiga bentuk di pin ini lolos dari pemeriksaan — pembacaan di handler `except` setelah body menulis ulang indeksnya,
-penyimpanan yang menjalankan hook dengan efek samping, dan pemanggilan yang mengoper nilai ke parameter `sink` — dan
-`ERRATA.md` mencatatnya di bawah `nim-lang/nimony#3001`.
+Dua bentuk di 6.0.0 masih lolos dari pemeriksaan: penyimpanan yang hook salin atau hapusnya punya efek samping, dan
+pemanggilan yang mengoper nilai ke parameter `sink`. Pembacaan di handler `except` setelah body menulis ulang
+indeksnya dulu lolos di 0.6.3; sekarang diperiksa. `ERRATA.md` mencatat dua bentuk yang tersisa di bawah `nim-lang/nimony#3001`.
 
 Tipe ordinal apa pun bisa mengindeks array (`doc/language.md:379`), termasuk enum:
 

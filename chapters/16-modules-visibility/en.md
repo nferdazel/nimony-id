@@ -305,7 +305,7 @@ proc bump() =
 
 The message's own suggestion is the fourth route and it is a real one: hand the global — or one of its fields or
 elements — to a `var` or `ptr` parameter of a `.sync` routine, which may be one you write yourself:
-`proc own(p: var int) {.sync.}` then `own(counter)` builds; the value was not printed in this pass. `.sync` is trusted, not checked. So the
+`proc own(p: var int) {.sync.}` then `own(counter)` builds, and two such calls followed by a read under `{.cast(assumeSync).}` print `2`. `.sync` is trusted, not checked. So the
 routes are module-level statements, `{.cast(assumeSync).}:`, `{.feature: "assumeSync".}`, and a `.sync` routine.
 All four are promises you are making, not checks the compiler has dropped. The feature is a module pragma:
 `{.feature: "assumeSync".}` at the top of the module lets its routines read the globals without the cast (the

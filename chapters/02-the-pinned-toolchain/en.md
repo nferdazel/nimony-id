@@ -81,12 +81,12 @@ $ grep '^nimony-commit:' ~/.local/opt/nimony/6.0.0/NIGHTLY.txt
 nimony-commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 ```
 
-## Source build (not re-verified at this pin)
+## Source build (verified at 6.0.0, macOS arm64)
 
 The archive is the path this book uses. The source repository describes another path. `doc/install.md:3` says
 Nimony "must be built from source" and asks for Nim 2.0 or later, and the README builds with `hastur`
-(`README.md:23-28`). This edition did not run a source build, so the steps below are the documented ones. They are
-unverified at 6.0.0:
+(`README.md:23-28`). This edition ran that path at the pin, on macOS arm64, with the host Nim 2.4.4 described in
+the next section:
 
 ```
 git clone https://github.com/nim-lang/nimony.git
@@ -94,6 +94,10 @@ cd nimony
 git checkout v6.0.0
 nim c -r src/hastur/hastur build all
 ```
+
+The build exited 0 after about one minute and forty seconds. It left fourteen tools in `bin/`, among them
+`nifler`, `nifler2` and `nimony`. `nimony --version` printed `6.0.0 [macosx; arm64]`, and a hello-world program
+ran under `nimony c -r` and under `nimony n -r`. Linux was not built, so that claim is not made here.
 
 The archive path needs no host Nim and no build. Only the source path needs one.
 
@@ -108,12 +112,27 @@ FAILURE nim c ... -o:bin/nifler src/nifler/nifler.nim
 
 At that pin the cause was packaging, not a version mismatch. `nifler` imported `ast2nif.nim` from the host compiler,
 and that module needed a sibling `dist/checksums` tree. The official Nim tarball ships that tree, and Homebrew's
-formula did not. This failure was not re-run at 6.0.0, so treat the cause as the old one, not as a current
-diagnosis.
+formula did not.
+
+The trap still holds at 6.0.0. A Homebrew `nim 2.4.4` installs only `bin`, `compiler`, `config`, `doc`, `lib` and
+`nim.nimble`, with no `dist/` beside `compiler/`. Run the same `build all` with it and the build fails at the same
+tool, with the path now under the 2.4.4 Cellar:
+
+```
+/opt/homebrew/Cellar/nim/2.4.4/nim/compiler/ast2nif.nim(19, 42) Error: cannot open file: ../dist/checksums/src/checksums/sha1
+FAILURE nim c ... -o:bin/nifler src/nifler/nifler.nim
+```
+
+Adding only `dist/checksums` moves the failure on to `compiler/nifstreams.nim(30, 33)`, which needs
+`../dist/nimony/src/lib/nifpools`. So at 6.0.0 two `dist/` trees are missing, not one.
+
+The build that worked used the same Nim 2.4.4 binary, placed in the directory layout of the official
+`nim-2.4.4.tar.xz`, which includes its `dist/` trees. The binary was the same in both runs (same checksum); only the
+directory around it differed.
 
 Why it matters: `build all` stops at the first failing tool (`src/hastur/builders.nim:259-262`), and the parser
 `nifler2` is built after the host tools, last of all (`src/hastur/builders.nim:263`). A build that dies early has no
-working parser. The fix at the old pin was the official tarball, not a flag.
+working parser. The fix is still the official tarball's layout, not a flag.
 
 ## `nimony n` works at this pin
 

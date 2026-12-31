@@ -91,9 +91,10 @@ typedShape(a + 1)
 Plugin yang mencetak tag argumen pertama melaporkan `infix` untuk panggilan pertama dan `add` untuk yang kedua.
 Bedanya ada di berkas input yang di-cache, dan compiler menyimpannya: tiap invocation menulis input-nya ke berkas
 `.in.nif` di bawah `nimcache`, dalam bentuk biner NIF dengan ekstensi yang biasa. Edisi 0.6.3 menyebut
-`tools/niftools bif2nif` sebagai decoder-nya. Tool itu tidak ada di distribusi nimony 6.0.0, jadi langkah decode tidak
-bisa dijalankan dari toolchain yang dikirim. Dengan `strings` kamu tetap bisa membaca nama simbol di berkas biner itu.
-Bentuk yang sudah di-decode di bawah ini berasal dari edisi 0.6.3, dan pass 6.0.0 tidak men-decode-nya. Input `untyped` untuk panggilan di atas berbunyi, dengan path dan indeks dihilangkan
+`tools/niftools bif2nif` sebagai decoder-nya. Di 6.0.0 tool itu tidak ada di archive rilis, tetapi source-nya ada di tag sebagai `tools/niftools.nim`. Build dari
+clone dengan Nim host (`nim c -d:release -o:niftools tools/niftools.nim`), lalu `niftools bif2nif <berkas>.in.nif out.nif`
+men-decode input-nya. Tanpa itu, `strings` tetap menampilkan nama simbol di berkas biner. Bentuk yang di-decode di bawah
+ini dihasilkan dengan cara ini di 6.0.0. Input `untyped` untuk panggilan di atas berbunyi, dengan path dan indeks dihilangkan
 dan `+` di-escape jadi `\2B` sebagaimana berkas menyimpannya:
 
 ```
@@ -180,7 +181,7 @@ Builder yang menghasilkan `(add ...)` dengan dua anak ditolak dengan sumber plug
 
 ```
 deps/double.nim(7, 3) Error: expected 3..3 children, got 2 [transform builds (add)]
-FAILURE: .../bin/validator --nimcache:nimcache/double_v deps/double.nim
+FAILURE: .../bin/validator --nimcache:nimcache/<name>_v deps/double.nim
 ```
 
 Tiga anak, karena tag aritmetika membawa lebih dari dua operand yang kelihatan di sumber: satu tipe di slot 0,
@@ -237,8 +238,10 @@ berbunyi "must not be discarded":
 
 ```
 (stmts
- (discard i.0
-  (err (infix ...) "Type mismatch at [position] i + 1 ... expected: int8 but got: void")))
+ (discard
+  (err
+   (infix (ochoice ...) i.0 1)
+   "Type mismatch at [position] i + 1 ... expected: int8 but got: void")))
 ```
 
 Jadi jenis ini bisa dipakai untuk transformasi body asal iterator-nya bilang apa yang ia hasilkan, dan body yang
@@ -309,14 +312,13 @@ tanpa dependsOn    first                  first
 dependsOn          first                  second
 ```
 
-Ada dua batas saat berkasnya bukan satu path. Hanya path yang ada yang dicatat, jadi membuat berkas yang plugin
-cari dan tidak temukan tidak membatalkan apa pun. Menyebut direktori bukan berarti menyebut isinya. Dokumentasi mencatat bahwa ia hanya melacak tambah dan hapus
-entri langsung dari direktori itu (`doc/plugins.md:719-724`), jadi suntingan pada berkas yang sudah ada di dalamnya
-tidak terlihat. Sebut tiap berkas kalau isi sebuah pohon penting.
-
-Sumber plugin itu sendiri satu-satunya berkas yang tidak jatuh ke perangkap itu. Ia input bagi node modul, jadi
-mengubahnya menjalankan ulang plugin dan memeriksa ulang modul, sementara berkas data yang dibaca plugin tetap
-tak terlihat sampai `dependsOn` menyebutnya.
+Ada dua batas saat berkasnya bukan satu path. Hanya path yang ada yang dicatat, jadi membuat berkas yang dicari plugin
+tetapi tidak ditemukan tidak membatalkan apa pun. Direktori adalah kasus lain. Dokumentasi mencatat bahwa ia hanya
+melacak tambah dan hapus entri langsung dari direktori itu (`doc/plugins.md:719-724`). Di 6.0.0 itu tidak terjadi:
+dengan `dependsOn` pada direktori, plugin dijalankan ulang di setiap build, meski tidak ada yang berubah, dan suntingan
+di tempat pada berkas di dalamnya terlihat. Tanpa `dependsOn`, plugin tetap di-cache dan suntingan yang sama tidak
+terlihat. Dokumentasi dan compiler tidak sepakat di sini, jadi sebut setiap berkas yang penting, dan uji kasus direktori
+sendiri sebelum mengandalkannya.
 
 Ada satu hal lagi sebelum menulis plugin yang membaca berkas: di 6.0.0, `readFile` dideklarasikan `.raises`
 (`lib/std/syncio.nim:616`), jadi plugin yang memanggilnya harus menangkapnya:
@@ -448,8 +450,7 @@ keempat yang dicek sample ini.
 1. Tulis template plugin yang menerima satu argumen `untyped` dan mengembalikannya apa adanya, lalu panggil
    dengan expression yang nilainya kamu cetak. Jelaskan kenapa output program adalah expression-nya, bukan input
    plugin-nya.
-2. Ubah parameternya ke `typed` dan bandingkan kedua input yang di-cache. `tools/niftools bif2nif` tidak ada di
-   distribusi nimony 6.0.0, jadi pakai `strings` pada berkas `.in.nif`. Sebutkan tiga perbedaan di antara keduanya,
+2. Ubah parameternya ke `typed` dan bandingkan kedua input yang di-cache. Decode keduanya dengan `tools/niftools bif2nif` (build dari source 6.0.0, lihat di atas), atau baca dengan `strings`. Sebutkan tiga perbedaan di antara keduanya,
    satu di antaranya harus berupa simbol.
 3. Tulis plugin yang membaca berkas teks dan mengeluarkan isinya sebagai string literal. Build dua kali dengan berkas
    diubah di antaranya, catat bahwa output-nya tidak berubah, lalu tambahkan `dependsOn` dan build lagi.

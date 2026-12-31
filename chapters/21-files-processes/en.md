@@ -129,8 +129,7 @@ to get right and no shell involved, because the shell already did its work befor
 its elements in a loop, not the sequence.
 
 The other name in the module is not what a reader expects. `getAppFilename` returns the running executable
-(`lib/std/os.nim:158-163`), and under the pin that is a file inside `nimcache` — `nimcache/c/<hash>/<program-name>`
-in a probe, named after the source file — not the name of the source you compiled. Use it to find out what the process is, never to find files
+(`lib/std/os.nim:158-163`), and under the pin that is a file inside `nimcache` — `nimcache/c/<hash>/<program-name>` under `nimony c` and `nimcache/n/<hash>/<program-name>` under `nimony n` (in the probe, the program name was `main`), not the path of the source you compiled. Use it to find out what the process is, never to find files
 that sit beside your source. `getAppDir` is the same directory by another name (`lib/std/os.nim:167`).
 
 ## The environment you inherit
@@ -219,8 +218,7 @@ always within reach.
 `{.raises.}` (`lib/std/files.nim:101`), with `tryRemoveFile` returning the reason as an `ErrorCode`. It is still
 tolerant of a missing file (`lib/std/files.nim:104-108`), so the change is the module and the type, not the
 tolerance. The predicates stay in `std/os` and take a `string` or a `Path` (`lib/std/os.nim:17`), so the Nim 2
-`fileExists` call compiles unchanged. The exit-code habit changes: `quit(msg)` writes to stderr at the pin
-(`lib/std/syncio.nim:595`), so a script that reads the message from stdout reads nothing.
+`fileExists` call compiles unchanged. The exit-code habit is the same on both sides: `quit(msg)` writes to stderr at the pin (`lib/std/syncio.nim:595`) and in Nim 2.4.4 (`system.nim:2677`), so a script that reads the message from stdout reads nothing.
 *What breaks if you keep the habit:* `removeFile("x.txt")` is `undeclared identifier: 'removeFile'` with only
 `std/os` imported, and after the import is fixed, the string is a type mismatch until it becomes
 `path("x.txt")`. The habit of ignoring the result becomes a compile error too, since an `ErrorCode` cannot be

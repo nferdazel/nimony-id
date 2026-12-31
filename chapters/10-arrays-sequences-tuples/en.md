@@ -166,9 +166,9 @@ index out of bounds: 5 notin 0..2
 
 Exit code 1, no value printed.
 
-Three shapes at this pin escape the check — a read in an `except` handler after the body rewrote the index,
-a store that runs a side-effecting hook, and a call that passes a value to a `sink` parameter — and
-`ERRATA.md` records them under `nim-lang/nimony#3001`.
+Two shapes still escape the check at 6.0.0: a store whose copy or destroy hook has a side effect, and a call
+that passes a value to a `sink` parameter. A read in an `except` handler after the body rewrote the index used to
+escape at 0.6.3; it is checked now. `ERRATA.md` records the two that remain under `nim-lang/nimony#3001`.
 
 Any ordinal type can index an array (`doc/language.md:379`), an enum included:
 

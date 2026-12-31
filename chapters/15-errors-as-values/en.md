@@ -138,7 +138,8 @@ the program type-checks, and the build stops at the back end with `[Bug] could n
 The same chain with a `ref` arm added (`except ParseError as p:`) builds, and the second binding can be read.
 That has a cause in the lowering, not luck. A chain that holds a `ref` arm is lowered by `emitDispatcher`
 (`src/nimony/derefs.nim:1739`, called from `:1924`), which folds the whole chain into one synthesized handler.
-That reading comes from the source and was not traced. It is still not a shape to design around. The dispatch
+That reading comes from the source, and the build output confirms it: only the chain with a `ref` arm carries the
+dispatcher's temporary `err.1`. It is still not a shape to design around. The dispatch
 goes inside one arm.
 
 ### `finally` and `defer`
@@ -311,7 +312,8 @@ no catch. The lowering has no error channel for a routine that does not declare 
 The routine stops early and still reports success.
 
 On the C backend (`nimony c -r`) the same program fails to build. The generated C has `return` with a value
-inside a `void` function, and clang stops with ``error: void function 'f_0_…' should not return a value``, exit 1.
+inside a `void` function, and clang stops with ``error: void function 'f_0_…' should not return a value``, exit 1. A conditional `raise` fails the same way, and a routine that returns a value
+stops the compiler on an internal assertion instead.
 The feature therefore gives two results for one source: a silent early return on one backend and a build failure
 on the other. A `{.raises.}` routine in the same module still works normally; it is the unannotated one that loses
 the failure. Do not use this feature to quiet the compiler.
