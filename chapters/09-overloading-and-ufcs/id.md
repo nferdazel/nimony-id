@@ -384,9 +384,10 @@ Apa yang Nim 2 lakukan → apa yang Nimony lakukan → apa yang rusak kalau kamu
 - **Nimony:** satu accessor `[]`, yang boleh mengembalikan `var` kalau ia punya jalur untuk dipinjam — parameter
   `var`, atau indireksi seperti field `seq`; penulisan lewat `[]=` terpisah yang kamu deklarasikan.
 - **Yang rusak:** container hasil port yang meng-overload `var T` ter-compile sebagai dua kandidat yang tampak
-  identik dan setiap panggilannya ambigu; accessor hasil port yang mengembalikan `var` dari field inline milik
-  parameter by-value berhenti ter-compile dengan ``a `var` result must be derived from the first parameter``; dan
-  tipe hasil port yang mengandalkan write-through implisit mulai gagal di assignment dengan daftar kandidat bawaan.
+  identik dan setiap panggilannya ambigu; dan tipe hasil port yang mengandalkan write-through implisit mulai gagal
+  di assignment dengan daftar kandidat bawaan. Accessor yang mengembalikan `var` dari field inline milik parameter
+  by-value tidak ada di daftar ini: Nim 2.4.4 juga menolaknya, dengan ``expression has no address``, jadi pola itu
+  memang tidak pernah ter-compile di baseline Nim 2 edisi ini. Nimony hanya mengubah pesannya.
 
 Ini bab yang deltanya bukan catatan kaki. Baca `doc/differences.md:36-49` sebelum mem-port tipe container apa pun.
 

@@ -339,7 +339,8 @@ Nim 2 compiles the calls Nimony refuses, and the difference is when you find out
 *What Nim 2 did.* `take(s, s)` with `(var seq[int], seq[int])` compiled and printed `1` under Nim 2.4.0; so did
 a loop that appends to the seq it is iterating, which then died at run time with
 `the length of the seq changed while iterating over it`. The 0.6.3 edition measured both under Nim 2.4.0. This
-edition re-ran the loop under Nim 2.4.4, and it still dies with that message.
+edition re-ran the loop under Nim 2.4.4, and it still dies with that message. It also checked that `take(s, s)` still
+compiles there. The printed `1` depends on the body, and the 0.6.3 body was not kept, so that value is carried from 0.6.3.
 
 *What Nimony does.* Both are refused before anything runs, on the offending line:
 `mutable argument aliases with immutable parameter` and `'s' is borrowed and cannot be mutated`.

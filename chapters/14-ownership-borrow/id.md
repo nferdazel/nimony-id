@@ -343,7 +343,8 @@ Nim 2 meng-compile panggilan yang Nimony tolak, dan bedanya ada pada kapan kamu 
 *Apa yang Nim 2 lakukan.* `take(s, s)` dengan `(var seq[int], seq[int])` compile dan mencetak `1` di Nim 2.4.0;
 begitu juga loop yang menambahkan ke seq yang sedang ia iterasi, yang lalu mati saat runtime dengan
 `the length of the seq changed while iterating over it`. Edisi 0.6.3 mengukur keduanya di Nim 2.4.0. Edisi ini
-menjalankan ulang loop-nya di Nim 2.4.4, dan ia tetap mati dengan pesan itu.
+menjalankan ulang loop-nya di Nim 2.4.4, dan ia tetap mati dengan pesan itu. Edisi ini juga memastikan `take(s, s)`
+masih ter-compile di sana. Angka `1` yang dicetak bergantung pada body-nya, dan body 0.6.3 tidak disimpan, jadi nilai itu dibawa dari 0.6.3.
 
 *Apa yang Nimony lakukan.* Keduanya ditolak sebelum apa pun berjalan, di baris yang bermasalah:
 `mutable argument aliases with immutable parameter` dan `'s' is borrowed and cannot be mutated`.

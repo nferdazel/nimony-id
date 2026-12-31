@@ -379,9 +379,10 @@ What Nim 2 did → what Nimony does → what breaks if you keep the habit:
 - **Nimony:** one `[]` accessor, which may return `var` when it has a path to borrow from — a `var` parameter,
   or indirection such as a `seq` field; writes go through a separate `[]=` you declare.
 - **What breaks:** a ported container that overloaded on `var T` compiles as two identical-looking candidates
-  and every call to it is ambiguous; a ported accessor that returned `var` from an inline field of a by-value
-  parameter stops compiling with ``a `var` result must be derived from the first parameter``; and a ported type
-  that relied on implicit write-through starts failing at the assignment with a built-in candidate list.
+  and every call to it is ambiguous; and a ported type that relied on implicit write-through starts failing at
+  the assignment with a built-in candidate list. An accessor that returned `var` from an inline field of a
+  by-value parameter is not on this list: Nim 2.4.4 refuses it too, with ``expression has no address``, so it
+  never compiled on this edition's Nim 2 baseline. Nimony changes only the message.
 
 This is a chapter where the delta is not a footnote. Read `doc/differences.md:36-49` before porting any
 container type.
