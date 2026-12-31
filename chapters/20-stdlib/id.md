@@ -48,8 +48,8 @@ terpakai untuk keperluan kamu.
 Mode kegagalannya layak dikenali dari pesannya. Modul yang hilang ditolak di import dengan `cannot open file: <path>`,
 sambil menyebut path yang dicoba compiler: `std/strformat`, `std/re`, `std/seqs` dan `std/regex` semuanya gagal
 begitu di nimony 6.0.0. Dua yang pertama adalah modul Nim 2 biasa. Edisi 0.6.3 menyebut bahwa compiler host
-mencetak `a2` untuk `fmt"a{1 + 1}"` dan `true` untuk satu pencocokan regex. Output host itu tidak dijalankan
-ulang untuk edisi ini. `std/seqs` dan `std/regex` bukan modul di pohon 6.0.0. `std/cookies` ada di pohon dan
+mencetak `a2` untuk `fmt"a{1 + 1}"` dan `true` untuk satu pencocokan regex. Edisi ini menjalankan dua panggilan itu di
+Nim 2.4.4, host Nim 2 di sini: `a2`, dan `true` untuk `match("abc", re"a")`. `std/seqs` dan `std/regex` bukan modul di pohon 6.0.0. `std/cookies` ada di pohon dan
 bisa di-import, jadi ia tidak masuk daftar ini. Modul yang ada tapi tidak mengekspor yang kamu mau gagal
 belakangan, di panggilannya. Kedua pesan itu sama-sama jawaban.
 

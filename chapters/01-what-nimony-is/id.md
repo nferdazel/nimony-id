@@ -145,7 +145,7 @@ jalan demi kompatibilitas Nim 2. Setiap macro dikompilasi menjadi executable ter
 Buku ini mengajarkan plugin dan proc, dan memperlakukan `macro` yang masih berfungsi sebagai permukaan
 kompatibilitas, bukan sebagai bukti bahwa desainnya tidak berubah. Plugin dengan parameter `typed` menerima seluruh block
 sebagai NIF yang sudah diperiksa secara semantik (`doc/plugins.md:217-227`). Bagian guide itu tidak menjelaskan bentuk
-`untyped`, dan edisi ini belum mengujinya.
+`untyped`; Bab 19 menjalankan kedua bentuk di 6.0.0.
 
 Baca itu sebagai tepi peta, bukan sebagai daftar tugas untukmu. Jika sebuah teknik yang kamu kenal bergantung
 pada salah satu fitur di atas, jawabannya dalam buku ini adalah penggantinya, bukan jalan pintas yang berpura-pura

@@ -280,8 +280,8 @@ body with `type mismatch: got: array[0..0, int64] but wanted: array[0..2, int64]
 ## Nim 2 delta
 
 *What Nim 2 did.* The template syntax was the same, and a `typed` parameter worked: Nim 2.4.0 prints `41` and `42`
-for the two templates that nimony 6.0.0 refuses. That Nim 2 claim comes from the 0.6.3 edition and was not re-run at
-6.0.0. A `macro` was the ordinary way to generate code, and `{.dirty.}` templates were the escape hatch for a body
+for the two templates that nimony 6.0.0 refuses. That Nim 2 claim comes from the 0.6.3 edition. This edition re-ran it on Nim 2.4.4, the Nim 2 host here, and got the
+same output. A `macro` was the ordinary way to generate code, and `{.dirty.}` templates were the escape hatch for a body
 that needed the caller's names. At nimony 6.0.0 the `{.feature: "untyped".}` that enables them must sit at module top
 level.
 

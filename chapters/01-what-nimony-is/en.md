@@ -139,7 +139,7 @@ single dispatch methods (`doc/differences.md:20-21`). But `macro` and `method` s
 compatibility. Each macro is compiled into a separate executable (`doc/differences.md:20`). The book teaches
 plugins and procs, and it treats a working `macro` as compatibility surface, not as evidence that the design did
 not change. A plugin with a `typed` parameter receives the whole block as typed, semantically checked NIF
-(`doc/plugins.md:217-227`). The guide's passage does not describe the `untyped` form, and this edition did not test it.
+(`doc/plugins.md:217-227`). The guide's passage does not describe the `untyped` form; Chapter 19 runs both forms at 6.0.0.
 
 Read that as the edge of the map, not as a to-do list for you. If a technique you know depends on one of those
 features, the answer in this book is the replacement, not a workaround that pretends the feature exists. The

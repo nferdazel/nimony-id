@@ -47,8 +47,8 @@ and not usable for your purpose.
 The failure modes are worth recognising by their messages. A missing module is refused at the import with
 `cannot open file: <path>`, naming the path the compiler tried: `std/strformat`, `std/re`, `std/seqs` and
 `std/regex` all fail this way at nimony 6.0.0. The first two are ordinary Nim 2 modules. The 0.6.3 edition said
-that the host compiler prints `a2` for `fmt"a{1 + 1}"` and `true` for a regex match. That host output was not
-re-run for this edition. `std/seqs` and `std/regex` are not modules in the 6.0.0 tree. `std/cookies` is in the tree
+that the host compiler prints `a2` for `fmt"a{1 + 1}"` and `true` for a regex match. This edition ran those two
+calls on Nim 2.4.4, the Nim 2 host here: `a2`, and `true` for `match("abc", re"a")`. `std/seqs` and `std/regex` are not modules in the 6.0.0 tree. `std/cookies` is in the tree
 and imports, so it is not on this list. A module that exists but does not export what you wanted fails later, at
 the call. Both messages are answers.
 
