@@ -1,6 +1,6 @@
 # Glossary
 
-Terms that will otherwise be ambiguous across chapters. Each term has a one-line definition and an explicit source field naming where the definition came from (`nim-id glossary`, or `not yet verified`).
+Terms that will otherwise be ambiguous across chapters. Each term has a one-line definition and an explicit source field naming where the definition came from (`nim-id glossary`, or a 6.0.0 citation in the row). Every row that makes a claim about Nimony was checked at 6.0.0; general definitions have no version claim.
 
 | Term | One-line definition | Source |
 | --- | --- | --- |
