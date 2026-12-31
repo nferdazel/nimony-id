@@ -28,17 +28,17 @@ source column carries a chapter and no line, the behaviour was demonstrated by a
 
 ## How to read a row
 
-*Nim 2.4.0* is what the same source does on the official Nim 2.4.0 tarball. *Nimony at `6.0.0`* is what it does
-on the pinned toolchain, `nimony 6.0.0`. The Nim 2 column is the 0.6.3 baseline. Where a chapter re-ran a row on Nim 2.4.4, that chapter says so. Neither column is a recommendation; the third column of the book is the
+*Nim 2.4.4* is what the same source does on Nim 2.4.4, the Homebrew build on the verifier host. *Nimony at `6.0.0`* is what it does
+on the pinned toolchain, `nimony 6.0.0`. Every Nim 2 result in this table was measured on Nim 2.4.4 for this edition; the 0.6.3 edition keeps its Nim 2.4.0 results in its frozen text. Neither column is a recommendation; the third column of the book is the
 route, and it is the chapter, not this table.
 
 Two kinds of row sit in this table, and they read the same way but fail differently. A **removed** row means the
 Nim 2 lines no longer compile. A **changed** row means they still compile and now do something else, which is the
-expensive kind.
+expensive kind. A third kind, marked **message changed**, is refused on both sides: the Nim 2 lines never compiled, so nothing breaks, and only the diagnostic differs.
 
 ## Spelling and constants
 
-| Area | Nim 2.4.0 | Nimony at `6.0.0` | Established by |
+| Area | Nim 2.4.4 | Nimony at `6.0.0` | Established by |
 | --- | --- | --- | --- |
 | Identifier spelling (changed) | Style-insensitive: `myValue`, `my_value` and `myvalue` are one name. | Exact spelling; `{.feature: "ignoreStyle".}` restores the old reading per module. | Ch 3; `doc/language.md:7` |
 | What `const` may contain (changed) | Evaluated by a restricted compile-time evaluator. | A routine call is accepted while every argument can be evaluated at compile time, so `const Twice = double(4)` builds. | Ch 3; `doc/language.md:24-31` |
@@ -46,23 +46,23 @@ expensive kind.
 
 ## Numbers
 
-| Area | Nim 2.4.0 | Nimony at `6.0.0` | Established by |
+| Area | Nim 2.4.4 | Nimony at `6.0.0` | Established by |
 | --- | --- | --- | --- |
-| Signed overflow (changed) | Raised `OverflowDefect` with checks on, which a debug build did and a release build did not. | Wraps always; the C backend is built with `-fwrapv`. | Ch 4; `doc/differences.md:24`, `doc/language.md:76-90` |
+| Signed overflow (changed) | Raised `OverflowDefect` with checks on, which a debug build and a `-d:release` build both did; only `-d:danger` (or `overflowChecks: off`) wrapped. | Wraps always; the C backend is built with `-fwrapv`. | Ch 4; `doc/differences.md:24`, `doc/language.md:76-90` |
 | Noticing an overflow (removed) | `try`/`except OverflowDefect`, or `overflowChecks: off`. | Refused at 6.0.0: `OverflowDefect` is an `undeclared identifier` (probe `n03`), so the `try` does not build; `{.keepOverflowFlag.}` plus `overflowFlag()` is the explicit route. | Ch 4; `doc/language.md:76-90` |
-| An overflowing constant (changed) | Not measured for this book. | `expression overflow at compile time`. | Ch 4, Ch 18 |
+| An overflowing constant (changed) | Refused at compile time with `over- or underflow`. | `expression overflow at compile time`. | Ch 4, Ch 18 |
 
 ## Strings and C strings
 
-| Area | Nim 2.4.0 | Nimony at `6.0.0` | Established by |
+| Area | Nim 2.4.4 | Nimony at `6.0.0` | Established by |
 | --- | --- | --- | --- |
-| Terminator (removed) | A `'\0'` past the last character; `s[s.len]` reads it. | No terminator; a runtime `s[s.len]` stops the program with an `AssertionDefect`, and a literal index past the end (`"hello"[5]`) is refused at compile time as `contract violated` (probes `st01b`, `y04`). | Ch 5; `doc/differences.md:15-18` |
+| Terminator (removed) | A `'\0'` past the last character, which `cstring(s)` hands to C; `s[s.len]` raises `IndexDefect` (`index 5 not in 0 .. 4`) in a debug or release build and reads the `'\0'` only under `-d:danger`. | No terminator; a runtime `s[s.len]` stops the program with an `AssertionDefect`, and a literal index past the end (`"hello"[5]`) is refused at compile time as `contract violated` (probes `st01b`, `y04`). | Ch 5; `doc/differences.md:15-18` |
 | `cstring(s)` on a `var string` (removed) | A cast. | Refused: only a string literal or a `const` string converts (probe `st02`; `src/nimony/sem.nim:1017` at `6.0.0`); `toCString(s)` writes the zero on demand and refuses a `let` (probe `st03`). | Ch 5, Ch 22; `lib/std/system/stringimpl.nim:1095-1109` at `4ba90a7` |
 | Writing the terminator back (changed) | Implicit in the conversion. | `toCString(var string)` may make the buffer unique first; `fromCString` copies back. | Ch 5; `lib/std/system/stringimpl.nim:1095-1109` |
 
 ## Control flow
 
-| Area | Nim 2.4.0 | Nimony at `6.0.0` | Established by |
+| Area | Nim 2.4.4 | Nimony at `6.0.0` | Established by |
 | --- | --- | --- | --- |
 | Unlabelled `break` (changed) | Could leave a `block` that sat inside a loop. | Always the innermost loop; a named `block` plus `break <name>` says what it leaves, and `{.feature: "anonBlockBreaks".}` restores the old reading per module. | Ch 6; `doc/differences.md:23` |
 | `elif` after a `case` `of` branch (removed) |Accepted. | Rejected: the `elif` branch in a `case` is not supported, and the hint says to nest an `if` in the `else` (probe `f03`; `src/nimony/sem.nim:3935` at `6.0.0`). | Ch 6; `src/nimony/sem.nim:3305` at `4ba90a7` |
@@ -71,10 +71,10 @@ expensive kind.
 
 ## Procedures and types
 
-| Area | Nim 2.4.0 | Nimony at `6.0.0` | Established by |
+| Area | Nim 2.4.4 | Nimony at `6.0.0` | Established by |
 | --- | --- | --- | --- |
 | `var T` overloading (removed) | Two `[]` accessors, one on `var Container` returning `var Element`, one on `Container` returning `lent Element`. | One accessor, polymorphic on the location; a `var`/non-`var` pair is a single ambiguity. | Ch 9; `doc/differences.md:31-43` |
-| A `var` result (changed) | Returned from an inline field of a by-value parameter. | Rejected with `a var result must be derived from the first parameter, but 'Box' is a plain value that cannot be borrowed from` (probe `p05`; `src/nimony/typeallowed.nim:231` at `6.0.0`) unless the result has a path to borrow — a `var`, `out` or `lent` parameter, or indirection such as a `seq` field. | Ch 9; `src/nimony/derefs.nim:466-468`, `:258-314` |
+| A `var` result (message changed) | Refused too, with `expression has no address` at the definition, even through a `seq` field; only a `var` parameter could return a `var` field. | Rejected with `a var result must be derived from the first parameter, but 'Box' is a plain value that cannot be borrowed from` (probe `p05`; `src/nimony/typeallowed.nim:231` at `6.0.0`) unless the result has a path to borrow — a `var`, `out` or `lent` parameter, or indirection such as a `seq` field. | Ch 9; `src/nimony/derefs.nim:466-468`, `:258-314` |
 | Write-through indexing (removed) | Went through the `var` overload automatically. | Needs a `[]=` you declare; without one the assignment fails with a built-in candidate list. | Ch 9; `src/nimony/semcall.nim:1436` |
 | `echo` of a custom type (changed) | Found and applied the user's `$`, printing `P1`. | Refused with a type mismatch (probe `p01`). The user's `$` is a routine you call, so write `echo $p`, which prints `P1` (probe `p01b`). | Ch 11; probes `p01`, `p01b` at `6.0.0` |
 | Reading a variant field (changed) | `FieldDefect: field 'width' is not accessible …` when the branch is not active. | Unchecked: the read returns the union's storage. | Ch 12; watch row |
@@ -82,7 +82,7 @@ expensive kind.
 
 ## Pointers, ownership and errors
 
-| Area | Nim 2.4.0 | Nimony at `6.0.0` | Established by |
+| Area | Nim 2.4.4 | Nimony at `6.0.0` | Established by |
 | --- | --- | --- | --- |
 | Nil-ability (removed) | Every `ref`, `ptr`, `pointer` and `cstring` may be nil, and declarations are zeroed, so a module-level `var x: ref int` is legal and silently nil. | In the type: a plain `ref T` cannot be nil, a not-nil pointer has no default value, and an unguarded dereference does not compile. `nil T` is the nullable form. | Ch 13; `doc/lenientnils.md:141-155` |
 | Nil as "absent" (changed) | A nil argument. | The parameter must be written `nil T`. | Ch 13 |
@@ -94,7 +94,7 @@ expensive kind.
 
 ## Modules, globals and visibility
 
-| Area | Nim 2.4.0 | Nimony at `6.0.0` | Established by |
+| Area | Nim 2.4.4 | Nimony at `6.0.0` | Established by |
 | --- | --- | --- | --- |
 | `echo` without an import (removed) | `system` was injected everywhere. | Import `std/syncio` before the first `echo`. | Ch 16 |
 | A mutable global touched from a routine (removed) | Allowed. | Refused: pass it as a `var` or `ptr` parameter, use an `{.cast(assumeSync).}:` block, or a `{.feature: "assumeSync".}` module. Declaring the routine `{.sync.}` is not enough. | Ch 16, Ch 23 |
@@ -102,16 +102,16 @@ expensive kind.
 
 ## Generics, templates and macros
 
-| Area | Nim 2.4.0 | Nimony at `6.0.0` | Established by |
+| Area | Nim 2.4.4 | Nimony at `6.0.0` | Established by |
 | --- | --- | --- | --- |
 | A type class in a parameter position (changed) | An implicit generic, substituted per call. | Refused: `type class 'SomeInteger' cannot be used as a parameter type` (probe `g01`; `src/nimony/semdecls.nim:541` at `6.0.0`). It is accepted only under `{.feature: "implicitGenerics".}` (probe `g02b`). Write `[T: Addable]`. | Ch 17; `doc/differences.md:69` at `6.0.0`; `src/nimony/sigmatch.nim:1825-1827` at `4ba90a7` |
-| A `typed` template parameter (changed) | Worked; Nim 2.4.0 prints `41` and `42` for `typedSlot(41)` and `typedSlot(42)`. | Refused when the body uses it as a value; `discard x` builds. Write `untyped` or a real type. | Ch 18 |
+| A `typed` template parameter (changed) | Worked; Nim 2.4.4 prints `41` and `42` for `typedSlot(41)` and `typedSlot(42)`. | Refused when the body uses it as a value; `discard x` builds. Write `untyped` or a real type. | Ch 18 |
 | Code generation (changed) | A `macro` returning a `NimNode` from `std/macros`. | A plugin: a separate program, NIF in and NIF out, no in-process tree. A `macro` with an `untyped` parameter still compiles at 6.0.0 (probe `x01`) — compatibility surface, not the route. | Ch 18, Ch 19; `doc/differences.md:19` |
 | `{.dirty.}` (changed) | The escape hatch for a body that needs the caller's names. | Inert without `{.feature: "untyped".}`, and then it injects in both directions. Probes `d1`-`d3` at `6.0.0`: inert without the feature (`undeclared identifier: tmp`), and with it the body reads the caller's identifier. | Ch 18; `doc/porting.md:283-293` at `6.0.0`; `src/nimony/semuntyped.nim:217` |
 
 ## Standard library, files and processes
 
-| Area | Nim 2.4.0 | Nimony at `6.0.0` | Established by |
+| Area | Nim 2.4.4 | Nimony at `6.0.0` | Established by |
 | --- | --- | --- | --- |
 | `std/strformat` and `std/re` (removed) | Ordinary imports. | Absent at 6.0.0 (`cannot open file`, probes `l01`, `l02`); `%` from `std/strutils` covers the first, and `std/rex` is the regex module (imports at 6.0.0, probe `l03`). | Ch 20 |
 | Sequence concatenation (changed) | `xs & ys`. | `&` also joins two `seq`s at 6.0.0 (`lib/std/system/seqimpl.nim:413`, probe `l04`), as well as strings; `concat` from `std/sequtils` also works (probe `l05`). | Ch 20 |
@@ -121,7 +121,7 @@ expensive kind.
 
 ## The C boundary
 
-| Area | Nim 2.4.0 | Nimony at `6.0.0` | Established by |
+| Area | Nim 2.4.4 | Nimony at `6.0.0` | Established by |
 | --- | --- | --- | --- |
 | `cstring(var string)` (removed) | A direct conversion. | Only a string literal or a `const` string converts (probe `st02`); `toCString` for a `var`, and nothing for a `let` (probe `st03`). | Ch 22 |
 | Nullability of C types (changed) | `ptr`, `pointer` and `cstring` are nullable unless told otherwise. | The bare type is non-null; the nullable type is written `nil cstring`. | Ch 22 |
@@ -130,7 +130,7 @@ expensive kind.
 
 ## Testing and concurrency
 
-| Area | Nim 2.4.0 | Nimony at `6.0.0` | Established by |
+| Area | Nim 2.4.4 | Nimony at `6.0.0` | Established by |
 | --- | --- | --- | --- |
 | `assert` and `doAssert` (changed) | Templates in `system`. | `assert` and `doAssert` are both in `std/assertions` and must be imported (probes `l10`, `l11`; `lib/std/assertions.nim:26`, `:41` at `6.0.0`). | Ch 23; `lib/std/assertions.nim:3` at `4ba90a7` |
 | `static:` blocks (removed) | Ran at compile time. | `unsupported statement: staticstmt`; use `when` with `{.error.}`. | Ch 23 |
@@ -151,7 +151,7 @@ the design will remove would be a promise the pin cannot keep. Every row above i
 source compiles on both compilers, and the reader's fix is the same on both. `delay()` with no suspension point is
 the example that moved. At `4ba90a7` it was an assertion out of the code generator; at `6.0.0` it is a diagnostic (probe `k05b`; `src/hexer/coro_transform.nim:659`). It was filed upstream as `nim-lang/nimony#2985` (closed 2026-11-13), with the fix in `nim-lang/nimony#2988` (merged 2026-11-13).
 
-**Behaviour that is identical in both compilers.** `cstring"a\nb"` is four bytes on Nim 2.4.0 as well, so the raw
+**Behaviour that is identical in both compilers.** `cstring"a\nb"` is four bytes on Nim 2.4.4 as well, so the raw
 `cstring` literal is a documentation gap inherited by the pin, not a delta. It is in `ERRATA.md` and in Chapter
 22's text, and it has no row here.
 
