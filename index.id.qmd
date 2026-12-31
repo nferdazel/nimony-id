@@ -1,8 +1,9 @@
 # Nimony {.unnumbered}
 
 Nimony adalah garis Nim 3: implementasi baru Nim yang dibangun di atas pipeline NIF, dengan plugin alih-alih
-makro. Buku ini mengajarkannya terhadap satu commit tetap, `4ba90a781b0b` dari `nim-lang/nimony`, yang
-dilaporkan kompilator sebagai `0.6.3`.
+makro. Buku ini mengajarkannya terhadap satu rilis tetap, tag `v6.0.0` dari `nim-lang/nimony`, yaitu commit
+`a02d1c5c4f8c` yang dilaporkan kompilator sebagai `6.0.0`.
 
-Setiap contoh kode di buku ini dikompilasi dan dijalankan oleh `tools/verify-samples.sh` pada pin itu. Contoh
-yang jalan di versi kompilator lain tidak dihitung.
+Setiap contoh kode di buku ini dikompilasi dan dijalankan oleh `tools/verify-samples.sh` pada pin itu, lewat
+backend C (`nimony c`) dan backend native (`nimony n`). Satu pengecualian dicatat di verifier. Contoh yang jalan
+di versi kompilator lain tidak dihitung.

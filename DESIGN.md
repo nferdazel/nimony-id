@@ -8,7 +8,7 @@ one-colour press. The trim is 178 × 233 mm in both books.
 
 This book's own device is the pin. The cover draws one hairline per character of the commit that the book is
 written against, which is forty ticks. The tick on the last character of the short hash is drawn taller, in
-the accent colour, with `4ba90a7` set beneath it. The jacket then states the book's premise: every example
+the accent colour, with `a02d1c5` set beneath it. The jacket then states the book's premise: every example
 runs at one fixed commit, and the toolchain does not move. The main title stays `Nimony: A Pinned Guide` in
 both editions. The subtitle and the edition furniture use the edition's own language.
 
