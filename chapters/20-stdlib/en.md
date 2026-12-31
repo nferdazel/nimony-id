@@ -128,7 +128,7 @@ are `{.raises.}`, so they need a `try` the same way `parseInt` does (`lib/std/st
 
 ## Sequences without a `seqs` module
 
-Nim 2 programmers reach for a `seqs` module. There is no such module at the pin, and there is none in Nim 2.4.0
+Nim 2 programmers reach for a `seqs` module. There is no such module at the pin, and there is none in Nim 2.4.4
 either: the sequence helpers are split across two places instead.
 
 The basics are in `system`, which you never import. `add(s, elem)` appends (`lib/std/system/seqimpl.nim:219`),

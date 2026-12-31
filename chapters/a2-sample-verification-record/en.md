@@ -28,7 +28,7 @@ like at the pin — the same information a reader needs to check the book rather
 | Compiler | `nimony` 6.0.0 |
 | Commit | `a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff` (2026-12-29) |
 | Toolchain path | `~/.local/opt/nimony/6.0.0`, fixed; `$NIMONY_HOME` overrides it and is checked against the same pin |
-| Host compiler | Nim 2.4.0, official tarball, sha256 `93a1e638289077b972b684e6e71cb11b2029602ccac4f8fd8dfa70f193fac7df` |
+| Host compiler | None for the verifier, which runs the archive and needs no host Nim. The Nim 2 checks in this edition ran on Nim 2.4.4 (Homebrew) |
 | Backend used | `nimony c` and `nimony n`. The verifier runs both; `numbers.nim` is on the `NATIVE_EXEMPT` list and is skipped under `n` |
 
 The path is fixed on purpose. A toolchain under a temporary directory, a Homebrew Nim, or a second checkout of the

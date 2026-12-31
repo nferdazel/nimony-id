@@ -130,7 +130,7 @@ Pada 6.0.0 `std/strutils` juga punya `parseEnum[T]`, `parseFloat` dan `nimIdentN
 
 ## Sequence tanpa modul `seqs`
 
-Programmer Nim 2 meraih modul `seqs`. Modul itu tidak ada di pin, dan tidak ada juga di Nim 2.4.0: helper
+Programmer Nim 2 meraih modul `seqs`. Modul itu tidak ada di pin, dan tidak ada juga di Nim 2.4.4: helper
 sequence-nya justru terbagi di dua tempat.
 
 Dasar-dasarnya ada di `system`, yang tidak pernah kamu import. `add(s, elem)` menambahkan

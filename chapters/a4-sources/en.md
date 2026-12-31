@@ -79,14 +79,11 @@ chapter says so and `ERRATA.md` carries the row.
 
 | Item | Value |
 | --- | --- |
-| Compiler | Nim 2.4.0, official tarball |
-| Download | `https://nim-lang.org/download/nim-2.4.0-macosx_arm64.tar.xz` |
-| sha256 | `93a1e638289077b972b684e6e71cb11b2029602ccac4f8fd8dfa70f193fac7df` |
+| Compiler | Nim 2.4.4 (Homebrew formula `nim`, for the probes); the official source tarball `nim-2.4.4.tar.xz` supplies the `dist/` trees (Chapter 2) |
+| sha256 (source tarball) | `cbca6a1e440c2b76bd79ba0de4930c7095431609f916c99835a96eb9d67418f0` |
 | Role | Contrast only |
 
-Nim 2.4.0 is never a source for what Nimony does. It is the thing the "Nim 2 delta" boxes compare against, and
-the compiler whose messages Appendix A quotes on the other side of each row. Where the two disagree, the pin is
-the answer and the host compiler is the observation.
+Nim 2.4.4 is never a source for what Nimony does. It is the compiler the Nim 2 checks in this edition ran on, and the one whose messages the chapters quote on the other side of each row. The "Nim 2 delta" table in Appendix A still uses Nim 2.4.0 as its baseline, the 0.6.3 comparison; a chapter says so when this edition re-ran a fact on 2.4.4. Where the two disagree, the pin is the answer and the host compiler is the observation.
 
 ## Upstream issues
 

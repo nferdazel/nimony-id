@@ -29,7 +29,7 @@ dengan run di pin dan berkas `review.md` bab itu menyimpan probe-nya.
 ## Cara membaca baris
 
 *Nim 2.4.0* adalah yang terjadi pada sumber yang sama di tarball resmi Nim 2.4.0. *Nimony di `6.0.0`* adalah yang
-terjadi di toolchain yang disematkan, `nimony 6.0.0`. Dua kolom itu bukan rekomendasi; jalan keluarnya ada di bab,
+terjadi di toolchain yang disematkan, `nimony 6.0.0`. Kolom Nim 2 adalah baseline edisi 0.6.3. Kalau sebuah bab menjalankan ulang fakta di Nim 2.4.4, bab itu menyebutnya. Dua kolom itu bukan rekomendasi; jalan keluarnya ada di bab,
 bukan di tabel ini.
 
 Ada dua jenis baris di tabel ini, dan keduanya terbaca sama tapi gagal berbeda. Baris **dihapus** berarti baris

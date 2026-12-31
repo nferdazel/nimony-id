@@ -29,7 +29,7 @@ source column carries a chapter and no line, the behaviour was demonstrated by a
 ## How to read a row
 
 *Nim 2.4.0* is what the same source does on the official Nim 2.4.0 tarball. *Nimony at `6.0.0`* is what it does
-on the pinned toolchain, `nimony 6.0.0`. Neither column is a recommendation; the third column of the book is the
+on the pinned toolchain, `nimony 6.0.0`. The Nim 2 column is the 0.6.3 baseline. Where a chapter re-ran a row on Nim 2.4.4, that chapter says so. Neither column is a recommendation; the third column of the book is the
 route, and it is the chapter, not this table.
 
 Two kinds of row sit in this table, and they read the same way but fail differently. A **removed** row means the

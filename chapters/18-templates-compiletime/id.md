@@ -288,9 +288,8 @@ proc dengan `type mismatch: got: array[0..0, int64] but wanted: array[0..2, int6
 
 ## Nim 2 delta
 
-*Apa yang Nim 2 lakukan.* Sintaks template-nya sama, dan parameter `typed` bekerja: Nim 2.4.0 mencetak `41` dan `42`
-untuk dua template yang ditolak nimony 6.0.0. Klaim Nim 2 itu berasal dari edisi 0.6.3. Edisi ini menjalankannya ulang di Nim 2.4.4, host Nim 2 di sini, dan
-mendapat keluaran yang sama. `macro` adalah cara biasa untuk membangkitkan kode, dan template `{.dirty.}` adalah escape hatch untuk body yang
+*Apa yang Nim 2 lakukan.* Sintaks template-nya sama, dan parameter `typed` bekerja: Nim 2.4.4 mencetak `41` dan `42`
+untuk dua template yang ditolak nimony 6.0.0. Edisi 0.6.3 mencatat keluaran yang sama di Nim 2.4.0. Edisi ini menjalankannya ulang di Nim 2.4.4, host Nim 2 di sini. `macro` adalah cara biasa untuk membangkitkan kode, dan template `{.dirty.}` adalah escape hatch untuk body yang
 butuh nama milik pemanggil. Di nimony 6.0.0, `{.feature: "untyped".}` yang mengaktifkannya harus berada di level atas
 modul.
 

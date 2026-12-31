@@ -80,14 +80,11 @@ itu dan `ERRATA.md` menyimpan barisnya.
 
 | Item | Nilai |
 | --- | --- |
-| Compiler | Nim 2.4.0, tarball resmi |
-| Unduhan | `https://nim-lang.org/download/nim-2.4.0-macosx_arm64.tar.xz` |
-| sha256 | `93a1e638289077b972b684e6e71cb11b2029602ccac4f8fd8dfa70f193fac7df` |
+| Compiler | Nim 2.4.4 (formula Homebrew `nim`, untuk probe); tarball sumber resmi `nim-2.4.4.tar.xz` menyediakan pohon `dist/` (Bab 2) |
+| sha256 tarball sumber | `cbca6a1e440c2b76bd79ba0de4930c7095431609f916c99835a96eb9d67418f0` |
 | Peran | Pembanding saja |
 
-Nim 2.4.0 tidak pernah jadi sumber tentang apa yang dilakukan Nimony. Ia adalah pembanding kotak "Nim 2 delta",
-dan compiler yang pesannya dikutip Lampiran A di sisi lain tiap baris. Kalau keduanya berbeda, pin yang jadi
-jawaban dan compiler host hanya observasi.
+Nim 2.4.4 tidak pernah jadi sumber tentang apa yang dilakukan Nimony. Ia adalah compiler tempat pemeriksaan Nim 2 edisi ini dijalankan, dan yang pesannya dikutip bab-bab di sisi lain tiap baris. Tabel "Nim 2 delta" di Lampiran A masih memakai Nim 2.4.0 sebagai baseline, yaitu pembanding edisi 0.6.3; sebuah bab menyebutnya kalau edisi ini menjalankan ulang fakta di 2.4.4. Kalau keduanya berbeda, pin yang jadi jawaban dan compiler host hanya observasi.
 
 ## Issue di hulu
 

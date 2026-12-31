@@ -28,7 +28,7 @@ yang sama yang dibutuhkan pembaca untuk memeriksa buku alih-alih memercayainya.
 | Compiler | `nimony` 6.0.0 |
 | Commit | `a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff` (2026-12-29) |
 | Path toolchain | `~/.local/opt/nimony/6.0.0`, tetap; `$NIMONY_HOME` menimpanya dan diperiksa terhadap pin yang sama |
-| Compiler host | Nim 2.4.0, tarball resmi, sha256 `93a1e638289077b972b684e6e71cb11b2029602ccac4f8fd8dfa70f193fac7df` |
+| Compiler host | Tidak ada untuk verifier, yang menjalankan arsip dan tidak butuh Nim di host. Pemeriksaan Nim 2 di edisi ini dijalankan di Nim 2.4.4 (Homebrew) |
 | Backend yang dipakai | `nimony c` dan `nimony n`. Verifier menjalankan keduanya; `numbers.nim` ada di daftar `NATIVE_EXEMPT` dan dilewati di `n` |
 
 Path-nya tetap dengan sengaja. Toolchain di direktori sementara, Nim dari Homebrew, atau checkout kedua dari commit
