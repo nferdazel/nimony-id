@@ -6,7 +6,7 @@ nimony_version: 6.0.0
 nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 toolchain: ~/.local/opt/nimony/6.0.0
 status: drafting
-tech_review:
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
 editorial_pass:
 samples: ["samples/03-values-names-mutability/values.nim"]
 glossary_added: ["let variable", "case-sensitive identifier", "scope (of a name)", "zero value"]
@@ -21,8 +21,9 @@ written again after the line that declares it goes by?* `const` says no and fixe
 starts. `let` says no and fixes it when the declaration runs. `var` says yes.
 
 That is the whole rule, and it is worth learning precisely now because nearly every later chapter reads better
-when you know which names are allowed to change. The chapter also covers the two things about names themselves
-that Nimony does differently from Nim 2: spelling is exact, and a name lives only in the block that declared it.
+when you know which names are allowed to change. The chapter also covers two things about names themselves:
+spelling is exact, which Nimony does differently from Nim 2, and a name lives only in the block that declared it,
+which is the same in both.
 
 ## Three declarations, three promises
 
@@ -119,7 +120,7 @@ Error: 'base' is of type 'ref int64 not nil', which has no default value (it con
 ```
 
 `{.noinit.}` turns the check off and hands you the raw storage: a read before a write returns whatever was in
-memory, not `0` (`doc/language.md:1723`).
+memory, which need not be `0` (`doc/language.md:1722-1723`).
 
 A local that is declared and never read is also an error at 6.0.0, with the message
 ``'v' is declared but not used; mark it `{.used.}` if that is intended`` (`src/nimony/derefs.nim:768`). Module-level
@@ -178,15 +179,15 @@ nested one — the compiler says `Error: attempt to redeclare: step` (`src/nimon
 special name `_` is never added to scope at all, so `let _ = 123` is evaluated and then discarded, and you can write
 it again as often as you like.
 
-## Nim 2 delta: spelling and when `const` is computed
+## Nim 2 delta: spelling
 
 > **What Nim 2 did.** Identifiers were style-insensitive: `myValue`, `my_value` and `myvalue` were one name, and
-> mixed spellings in one file were normal. `const` values were evaluated by a restricted compile-time evaluator.
+> mixed spellings in one file were normal. `const` values were also computed at compile time, and a call such as
+> `const Twice = double(4)` already worked.
 >
 > **What Nimony does.** Identifiers are exact (`doc/language.md:7`), with `{.feature: "ignoreStyle".}` available
-> per module for ported code. `const` is evaluated by a compile-time engine that accepts a routine call as long as
-> every argument can be evaluated while compiling (`doc/language.md:25-32`), which is why `const Twice = double(4)`
-> works.
+> per module for ported code. `const` follows the same rule (`doc/language.md:25-32`): a routine call is accepted
+> when every argument can be evaluated while compiling. This part is not a delta.
 >
 > **What breaks if you keep the habit.** Ported code stops at `undeclared identifier` on a spelling variant that
 > Nim 2 accepted — a mechanical fix, but one that arrives as a hundred errors, not one. And a `const` whose value

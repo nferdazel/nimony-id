@@ -6,7 +6,7 @@ nimony_version: 6.0.0
 nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 toolchain: ~/.local/opt/nimony/6.0.0
 status: drafting
-tech_review:
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
 editorial_pass:
 samples: ["samples/02-pinned-toolchain/hello.nim"]
 glossary_added: ["pinned toolchain"]
@@ -141,7 +141,8 @@ punya parser yang bekerja. Perbaikannya tetap tarball resmi dengan tata letaknya
 
 ## `nimony n` berfungsi di pin ini
 
-Nimony didokumentasikan dengan dua backend, dan backend native adalah yang dikira orang tidak ada. Di 6.0.0 pada
+`nimony --help` mencantumkan lima backend di 6.0.0 (`c`, `l`, `n`, `w`, `j`). Buku ini mengajarkan dua, `c` dan `n`,
+dan backend native adalah yang dikira orang tidak ada. Di 6.0.0 pada
 macOS arm64, backend itu ada. Arsip menyertakan `arkham` dan `nifasm` di `bin/`, dan backend native mengompilasi
 serta menjalankan program hello di bawah ini:
 
@@ -172,7 +173,7 @@ hello, world
 Itulah seluruh alur yang dijalankan sisa buku: `c` mengompilasi, `-r` menjalankan hasilnya, dan perintah kedua
 memberi jawaban yang sama lewat backend native. Dua detail patut diketahui sekarang, karena keduanya menjelaskan
 kejutan di bab-bab berikutnya. `std/syncio` diimpor secara eksplisit, karena Nimony tidak memasukkan `echo` ke dalam
-scope secara gratis. Dan `echo` menulis satu baris; Bab 4 membahas apa itu `string` pada pin ini, yang tidak seperti
+scope secara gratis. Dan `echo` menulis satu baris; Bab 5 membahas apa itu `string` pada pin ini, yang tidak seperti
 yang diasumsikan kode Nim 2.
 
 ## Verifikasi seluruh buku, bukan hanya bab-mu

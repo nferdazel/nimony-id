@@ -6,7 +6,7 @@ nimony_version: 6.0.0
 nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 toolchain: ~/.local/opt/nimony/6.0.0
 status: drafting
-tech_review:
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
 editorial_pass:
 samples: []
 glossary_added: [NIF, plugin, passive proc, polymorphic accessor, ErrorCode]
@@ -73,8 +73,8 @@ hari ini, jadi sebuah bab hanya mengajarkan satu perbedaan setelah perbedaan itu
 Itulah fungsi baris `tech_review`.
 
 **Nil-ability tinggal di dalam type.** Reference yang boleh nil ditulis `nil ref T`, dan reference yang tidak
-boleh nil adalah type yang berbeda. `ref T` biasa tidak boleh nil, dan `ref T` di level modul tidak punya nilai
-default (`doc/differences.md:5`). Men-dereference tanpa pemeriksaan adalah error waktu compile, bukan crash
+boleh nil adalah type yang berbeda. `ref T` biasa tidak boleh nil (`doc/differences.md:5`), dan `ref T` di level
+modul tidak punya nilai default (`src/nimony/contracts_fir.nim:6857-6859`). Men-dereference tanpa pemeriksaan adalah error waktu compile, bukan crash
 waktu jalan (`src/nimony/contracts_fir.nim:3713`; Bab 13).
 
 **Alternatif adalah data.** `case` di dalam `object` mendapat sintaks baru, dan itu yang memungkinkan pattern
@@ -94,9 +94,10 @@ default; `proc` tidak; tidak ada inferensi (`doc/differences.md:31-35`). `func` 
 (`src/nimony/derefs.nim:801`; Bab 8 dan 15).
 
 **Accessor bersifat polimorfik.** Nim 2 membutuhkan satu accessor untuk container yang mutable dan satu lagi untuk
-yang immutable. Nimony mendeklarasikan satu, ``func `[]`(x: var Container, i: int): var int``, dan type system
-memutuskan apakah penulisan diizinkan. Lewat argumen `var`, `(c[1]) = 5` menulis, dan `let` ditolak. Penulisan
-`c[1] = 5` tanpa kurung tetap membutuhkan `[]=` (`doc/differences.md:36-51`; Bab 9). Edisi ini memeriksa bentuk-bentuk
+yang immutable. Nimony mendeklarasikan satu, ``func `[]`(x: Container, i: int): var int``, di atas container yang berisi `seq`, dan
+type system memutuskan apakah penulisan diizinkan. Pada container `var`, `(c[1]) = 5` menulis. Pada `let d`, pembacaan `d[0]`
+berjalan dan penulisan `(d[0]) = 5` ditolak dengan `cannot mutate expression d[0]`. Penulisan `c[1] = 5` tanpa kurung tetap
+membutuhkan `[]=` (`doc/differences.md:36-51`; Bab 9). Edisi ini memeriksa bentuk-bentuk
 itu di 6.0.0 untuk kedua backend.
 
 **Aturan kecilnya juga berubah**, dan inilah yang diam-diam merusak kode yang kamu salin dari internet:
@@ -131,7 +132,7 @@ Pada rilis yang dipakai buku ini, Nimony belum punya (`doc/differences.md:62-69`
 - sistem exception yang kompatibel dengan milik Nim. Ia memunculkan nilai `ErrorCode` atau satu type `ref`.
   `IOError` adalah nilai `ErrorCode`, bukan type (`doc/differences.md:64-66`)
 - effect system yang berfungsi. `tags` dan `gcsafe` diabaikan, `raises: []` diterima, dan daftar `raises` seperti
-  `raises: [ValueError]` ditolak dengan `not a type` (`doc/differences.md:65-68`)
+  `raises: [ValueError]` ditolak dengan `not a type` (`doc/differences.md:13, 65-68`)
 - generic implisit, tempat sebuah routine menghilangkan `[T]` dan menjadi generic lewat type class seperti
   `SomeInt`, kecuali modul mengaktifkan `{.feature: "implicitGenerics".}` (`doc/differences.md:69`;
   `src/nimony/features.nim:120`)
@@ -160,7 +161,7 @@ melaporkan versi dari `doc/version.md` (`src/lib/nimversion.nim:29`), sehingga `
 `6.0.0 [macosx; arm64]`. Commit adalah identitasnya, dan versi adalah pengecekannya.
 
 Jadi buku ini memaku satu rilis dan satu commit. Jalur pemasangannya adalah arsip resmi macOS arm64 (Bab 2).
-Build dari source adalah jalur terpisah, dan edisi ini belum memverifikasinya ulang. Setiap sample compile dan
+Build dari source adalah jalur terpisah; Bab 2 mencatat satu kali jalannya di pin ini, di macOS arm64. Setiap sample compile dan
 jalan lewat `nimony c`. Sample yang sama juga jalan lewat `nimony n`, backend native, dengan satu pengecualian
 (Bab 4).
 

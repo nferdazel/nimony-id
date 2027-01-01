@@ -6,7 +6,7 @@ nimony_version: 6.0.0
 nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 toolchain: ~/.local/opt/nimony/6.0.0
 status: drafting
-tech_review:
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
 editorial_pass:
 samples: ["samples/02-pinned-toolchain/hello.nim"]
 glossary_added: ["pinned toolchain"]
@@ -136,7 +136,8 @@ working parser. The fix is still the official tarball's layout, not a flag.
 
 ## `nimony n` works at this pin
 
-Nimony is documented with two backends, and the native one is the one people assume is missing. At 6.0.0 on macOS
+`nimony --help` lists five backends at 6.0.0 (`c`, `l`, `n`, `w`, `j`). This book teaches two, `c` and `n`,
+and the native one is the one people assume is missing. At 6.0.0 on macOS
 arm64 it is present. The archive ships `arkham` and `nifasm` in `bin/`, and the native backend compiles and runs the
 hello program below:
 
@@ -166,7 +167,7 @@ hello, world
 That is the whole loop the rest of the book runs on: `c` compiles, `-r` runs the result, and the second command
 gives the same answer through the native backend. Two details are worth knowing now, because they explain later
 surprises. `std/syncio` is imported explicitly, since Nimony does not put `echo` in scope for free. And `echo`
-writes a line; Chapter 4 gets to what a `string` is at this pin, which is not what Nim 2 code assumes.
+writes a line; Chapter 5 gets to what a `string` is at this pin, which is not what Nim 2 code assumes.
 
 ## Verify the whole book, not just your chapter
 

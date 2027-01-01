@@ -6,7 +6,7 @@ nimony_version: 6.0.0
 nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 toolchain: ~/.local/opt/nimony/6.0.0
 status: drafting
-tech_review:
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
 editorial_pass:
 samples: ["samples/04-numbers-types-conversion/numbers.nim"]
 glossary_added: ["integer type", "floating-point type", "narrowing conversion", "wrapping overflow", "range type"]
@@ -31,7 +31,7 @@ Nimony relatif sedikit melakukannya untukmu.
 (`doc/language.md:63`), jadi di host 64-bit `sizeof(int)` adalah `8` dan jangkauannya dari `low(int)` sampai
 `high(int)`. Kalau kamu butuh lebar yang tidak bisa diubah platform, sebut namanya: `int8`, `int16`, `int32`,
 `int64`, dan keluarga unsigned `uint`, `uint8`, `uint16`, `uint32`, `uint64` (`doc/language.md:63-72`). Tabel yang
-sama memberi tiap tipe sufiks literal, jadi literal-nya sendiri bisa membawa lebar:
+sama memberi sufiks literal kepada tiap tipe kecuali `int`, jadi literal-nya sendiri bisa membawa lebar:
 
 ```
 let small = 127'i8
@@ -80,11 +80,12 @@ di `src/nimony/expreval.nim:494`), karena konstanta yang tidak bisa memuat nilai
 source, bukan kondisi runtime.
 
 Pembagian dan modulo integer dengan nol bukan wrap, dan tidak ada yang menangkapnya. Divisor yang nol saat compile
-time, misalnya `1 div 0` atau `const` yang bernilai nol, adalah compile error: `division by zero: '0' is 0`
-(`src/nimony/contracts_fir.nim:4553`). Divisor yang nol saat runtime menulis `division by zero` ke stderr lalu
+time adalah compile error. Untuk `1 div 0` pesannya `division by zero: '0' is 0`; dengan `const z` yang bernilai nol pesannya
+menyebut divisor, `'z' is 0` (`src/nimony/contracts_fir.nim:4553`). Di dalam ekspresi `const`, error-nya berbunyi
+`expression overflow at compile time` (`src/nimony/expreval.nim:494`, dan pesan yang sama di operator lain di berkas itu). Divisor yang nol saat runtime menulis `division by zero` ke stderr lalu
 menghentikan program (`lib/std/system/panics.nim:124-129`; `doc/differences.md:27`). Build `-d:danger` menghapus
 pengecekan runtime itu (`src/nimony/nimony.nim:275-276`), dan language guide menyatakan hasilnya kemudian tidak
-terdefinisi. Di 6.0.0 build itu memang menghapus pengecekan: program yang berhenti di build default dan `-d:release`
+terdefinisi (`doc/language.md:115-116`). Di 6.0.0 build itu memang menghapus pengecekan: program yang berhenti di build default dan `-d:release`
 tetap berjalan di `-d:danger`, mencetak `0` untuk `7 div z` dan keluar dengan exit 0, di `nimony c` maupun
 `nimony n`. Nilai yang tercetak bukan hasil yang terdefinisi, jadi jangan mengirim build `-d:danger` berdasarkan satu
 run ini.
@@ -202,9 +203,10 @@ ke dalam tipe, dan compiler tidak akan membiarkanmu melewati pembuktiannya.
 
 ## Nim 2 delta: overflow wrap
 
-> **Yang dilakukan Nim 2.** Overflow signed melempar `OverflowDefect` ketika pengecekan overflow aktif, yang dalam
-> praktiknya berarti build debug crash di tempat build release wrap — source yang sama berperilaku dua cara. Cara
-> standar untuk menyelamatkannya adalah menangkap defect itu atau mematikan `overflowChecks`.
+> **Yang dilakukan Nim 2.** Overflow signed melempar `OverflowDefect` ketika pengecekan overflow aktif. Pengecekan itu
+> aktif di build debug maupun `-d:release`, dan hanya `-d:danger` yang membuat nilainya wrap, jadi source yang sama
+> bisa berperilaku dua cara tergantung saklar itu. Cara standar untuk menyelamatkannya adalah menangkap defect itu atau
+> mematikan `overflowChecks`.
 >
 > **Yang dilakukan Nimony.** Overflow signed selalu wrap, dan backend C dikompilasi dengan `-fwrapv` supaya tidak ada
 > bagian hilir yang boleh menganggap sebaliknya (`doc/differences.md:26`, `doc/language.md:77-89`). Cara eksplisit
@@ -270,4 +272,5 @@ ke dalam tipe, dan compiler tidak akan membiarkanmu melewati pembuktiannya.
    dengan `if step >= 0 and step <= 9:` lalu build lagi — harapan, ia ter-compile.
 6. Konversi `200` ke `int8` lalu cetak. Harapan: `-56`. Konversi `-3.9` ke `int`. Harapan: `-3`, karena konversi
    memotong ke arah nol, bukan membulatkan.
-7. Tulis `const Z = 1 div 0`. Harapan: compile error, `division by zero: '0' is 0`.
+7. Tulis `echo 1 div 0`. Harapan: compile error, `division by zero: '0' is 0`. Lalu tulis `const Z = 1 div 0`.
+   Harapan: `expression overflow at compile time: 1 / 0`.

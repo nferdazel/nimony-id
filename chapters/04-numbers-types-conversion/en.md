@@ -6,7 +6,7 @@ nimony_version: 6.0.0
 nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 toolchain: ~/.local/opt/nimony/6.0.0
 status: drafting
-tech_review:
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
 editorial_pass:
 samples: ["samples/04-numbers-types-conversion/numbers.nim"]
 glossary_added: ["integer type", "floating-point type", "narrowing conversion", "wrapping overflow", "range type"]
@@ -29,7 +29,7 @@ because Nimony does comparatively little of it for you.
 `int` is the integer you reach for. It is as wide as a pointer on the machine you compile for
 (`doc/language.md:63`), which on a 64-bit host means `sizeof(int)` is `8` and the range runs from `low(int)` to
 `high(int)`. When you need a width the platform cannot change, name it: `int8`, `int16`, `int32`, `int64`, and the
-unsigned set `uint`, `uint8`, `uint16`, `uint32`, `uint64` (`doc/language.md:63-72`). The same table gives each type
+unsigned set `uint`, `uint8`, `uint16`, `uint32`, `uint64` (`doc/language.md:63-72`). The same table gives each type except `int`
 a literal suffix, so the literal itself can carry the width:
 
 ```
@@ -77,11 +77,12 @@ stops the build with `Error: expression overflow at compile time: 127'i8 + 1'i8`
 is in `src/nimony/expreval.nim:494`), because a constant that cannot hold its own value is a mistake in the source,
 not a runtime condition.
 
-Integer `div` and `mod` by zero are not wraps, and nothing catches them. A divisor that is zero at compile time, such
-as `1 div 0` or a zero `const`, is a compile error: `division by zero: '0' is 0` (`src/nimony/contracts_fir.nim:4553`).
+Integer `div` and `mod` by zero are not wraps, and nothing catches them. A divisor that is zero at compile time is a compile error.
+For `1 div 0` the message is `division by zero: '0' is 0`; with a zero `const z` it names the divisor, `'z' is 0`
+(`src/nimony/contracts_fir.nim:4553`). Inside a `const` expression the error reads `expression overflow at compile time` (`src/nimony/expreval.nim:494`, and the same message at the other operators in that file).
 A divisor that is zero at run time writes `division by zero` to stderr and terminates the program
 (`lib/std/system/panics.nim:124-129`; `doc/differences.md:27`). A `-d:danger` build removes that run-time check
-(`src/nimony/nimony.nim:275-276`), and the language guide says the result is then undefined. At 6.0.0 the build does
+(`src/nimony/nimony.nim:275-276`), and the language guide says the result is then undefined (`doc/language.md:115-116`). At 6.0.0 the build does
 remove the check. The program that stops under the default build and under `-d:release` runs on under `-d:danger`:
 it prints `0` for `7 div z` and exits 0, under both `nimony c` and `nimony n`. The value printed is not a defined
 result, so do not ship a `-d:danger` build on the strength of this run.
@@ -199,9 +200,9 @@ runtime into the type, and the compiler will not let you skip the proof.
 
 ## Nim 2 delta: overflow wraps
 
-> **What Nim 2 did.** Signed overflow raised `OverflowDefect` when overflow checks were on, which in practice meant
-> that a debug build crashed where a release build wrapped — the same source behaving two ways. The standard rescue
-> was to catch the defect or to push `overflowChecks: off`.
+> **What Nim 2 did.** Signed overflow raised `OverflowDefect` when overflow checks were on. They are on in debug and
+> `-d:release` builds alike, and only `-d:danger` let the value wrap, so the same source could behave two ways
+> depending on that switch. The standard rescue was to catch the defect or to push `overflowChecks: off`.
 >
 > **What Nimony does.** Signed overflow wraps, always, and the C backend is compiled with `-fwrapv` so nothing
 > downstream may assume otherwise (`doc/differences.md:26`, `doc/language.md:77-89`). The explicit way to notice an
@@ -267,4 +268,5 @@ runtime into the type, and the compiler will not let you skip the proof.
    conversion with `if step >= 0 and step <= 9:` and build again — expected, it compiles.
 6. Convert `200` to `int8` and print it. Expected: `-56`. Convert `-3.9` to `int`. Expected: `-3`, because the
    conversion truncates toward zero rather than rounding.
-7. Write `const Z = 1 div 0`. Expected: a compile error, `division by zero: '0' is 0`.
+7. Write `echo 1 div 0`. Expected: a compile error, `division by zero: '0' is 0`. Then write `const Z = 1 div 0`.
+   Expected: `expression overflow at compile time: 1 / 0`.

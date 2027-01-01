@@ -6,7 +6,7 @@ nimony_version: 6.0.0
 nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 toolchain: ~/.local/opt/nimony/6.0.0
 status: drafting
-tech_review:
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
 editorial_pass:
 samples: ["samples/03-values-names-mutability/values.nim"]
 glossary_added: ["let variable", "case-sensitive identifier", "scope (of a name)", "zero value"]
@@ -22,8 +22,9 @@ ditetapkan sebelum program berjalan. `let` bilang tidak, dan nilainya ditetapkan
 `var` bilang bisa.
 
 Itu seluruh aturannya, dan layak dipelajari persis sekarang karena hampir semua bab berikutnya jadi lebih mudah
-dibaca begitu kamu tahu nama mana yang boleh berubah. Bab ini juga membahas dua hal tentang nama itu sendiri yang
-berbeda dari Nim 2: ejaannya harus persis, dan sebuah nama hanya hidup di block yang mendeklarasikannya.
+dibaca begitu kamu tahu nama mana yang boleh berubah. Bab ini juga membahas dua hal tentang nama itu sendiri:
+ejaannya harus persis, yang berbeda dari Nim 2, dan sebuah nama hanya hidup di block yang mendeklarasikannya, yang
+sama di kedua bahasa.
 
 ## Tiga deklarasi, tiga janji
 
@@ -123,7 +124,7 @@ Error: 'base' is of type 'ref int64 not nil', which has no default value (it con
 ```
 
 `{.noinit.}` mematikan pemeriksaan itu dan menyerahkan storage mentahnya kepadamu: dibaca sebelum ditulis, isinya apa
-pun yang kebetulan ada di memori, bukan `0` (`doc/language.md:1723`).
+pun yang kebetulan ada di memori, dan itu tidak harus `0` (`doc/language.md:1722-1723`).
 
 Local yang dideklarasikan tetapi tidak pernah dibaca juga merupakan error di 6.0.0, dengan pesan
 ``'v' is declared but not used; mark it `{.used.}` if that is intended`` (`src/nimony/derefs.nim:768`). Variabel level
@@ -182,16 +183,15 @@ hanya di block yang bersarang — compiler-nya bilang `Error: attempt to redecla
 (`src/nimony/sembasics.nim:575,676`). Dan nama khusus `_` tidak pernah masuk ke scope sama sekali, jadi `let _ = 123`
 dievaluasi lalu dibuang, dan kamu boleh menulisnya ulang sesering yang kamu mau.
 
-## Nim 2 delta: ejaan dan kapan `const` dihitung
+## Nim 2 delta: ejaan
 
 > **Yang dilakukan Nim 2.** Identifier tidak peka gaya penulisan: `myValue`, `my_value` dan `myvalue` adalah satu
-> nama, dan ejaan campur dalam satu berkas itu normal. Nilai `const` dievaluasi oleh evaluator compile-time yang
-> terbatas.
+> nama, dan ejaan campur dalam satu berkas itu normal. Nilai `const` juga dihitung saat kompilasi, dan panggilan
+> seperti `const Twice = double(4)` sudah berjalan.
 >
 > **Yang dilakukan Nimony.** Identifier harus persis (`doc/language.md:7`), dengan `{.feature: "ignoreStyle".}`
-> tersedia per modul untuk kode hasil port. `const` dievaluasi oleh mesin compile-time yang menerima panggilan
-> routine asal semua argumennya bisa dievaluasi saat kompilasi (`doc/language.md:25-32`). Itulah sebabnya
-> `const Twice = double(4)` bekerja.
+> tersedia per modul untuk kode hasil port. `const` mengikuti aturan yang sama (`doc/language.md:25-32`): panggilan
+> routine diterima asal semua argumennya bisa dihitung saat kompilasi. Bagian ini bukan delta.
 >
 > **Apa yang rusak kalau kebiasaannya dipertahankan.** Kode hasil port berhenti di `undeclared identifier` pada
 > varian ejaan yang dulu diterima Nim 2 — perbaikannya mekanis, tapi datangnya sebagai seratus error, bukan satu.

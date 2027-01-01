@@ -6,7 +6,7 @@ nimony_version: 6.0.0
 nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 toolchain: ~/.local/opt/nimony/6.0.0
 status: drafting
-tech_review:
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
 editorial_pass:
 samples: []
 glossary_added: [NIF, plugin, passive proc, polymorphic accessor, ErrorCode]
@@ -71,8 +71,8 @@ argued in the design half of the differences document rather than in its list of
 teaches one only after it has been re-proven at the pin. That is what its `tech_review` line is for.
 
 **Nil-ability lives in the type.** A reference that may be nil is written `nil ref T`, and a reference that
-cannot be nil is a different type. A plain `ref T` cannot be nil, and a module-level `ref T` has no default
-value (`doc/differences.md:5`). Dereferencing without a check is a compile-time error, not a runtime crash
+cannot be nil is a different type. A plain `ref T` cannot be nil (`doc/differences.md:5`), and a module-level
+`ref T` has no default value (`src/nimony/contracts_fir.nim:6857-6859`). Dereferencing without a check is a compile-time error, not a runtime crash
 (`src/nimony/contracts_fir.nim:3713`; Chapter 13).
 
 **Alternatives are data.** The `case` inside an `object` gets new syntax, and that is what enables built-in
@@ -92,9 +92,10 @@ default; `proc` is not; there is no inference (`doc/differences.md:31-35`). A `f
 refused (`src/nimony/derefs.nim:801`; Chapters 8 and 15).
 
 **Accessors are polymorphic.** Nim 2 needed one accessor for a mutable container and another for an immutable one.
-Nimony declares one, ``func `[]`(x: var Container, i: int): var int``, and the type system decides whether a write is
-allowed. Through a `var` argument, `(c[1]) = 5` writes, and a `let` is refused. A bare `c[1] = 5` still needs a
-`[]=` (`doc/differences.md:36-51`; Chapter 9). This edition checked those forms at 6.0.0 under both backends.
+Nimony declares one, ``func `[]`(x: Container, i: int): var int``, over a container that holds a `seq`, and the type
+system decides whether a write is allowed. On a `var` container, `(c[1]) = 5` writes. On a `let d`, a read `d[0]` works and
+the write `(d[0]) = 5` is refused with `cannot mutate expression d[0]`. A bare `c[1] = 5` still needs a `[]=` (`doc/differences.md:36-51`;
+Chapter 9). This edition checked those forms at 6.0.0 under both backends.
 
 **The small rules changed too**, and these are the ones that quietly break code you copy from the internet:
 `string` lost its terminating zero, and a `string` held in a `var` or a `let` no longer converts to `cstring`
@@ -126,7 +127,7 @@ At the release this book uses, Nimony lacks (`doc/differences.md:62-69`):
 - an exception system compatible with Nim's. It raises `ErrorCode` values or one `ref` type. `IOError` is an
   `ErrorCode` value, not a type (`doc/differences.md:64-66`)
 - a working effect system. `tags` and `gcsafe` are ignored, `raises: []` is accepted, and a `raises` list such as
-  `raises: [ValueError]` is rejected with `not a type` (`doc/differences.md:65-68`)
+  `raises: [ValueError]` is rejected with `not a type` (`doc/differences.md:13, 65-68`)
 - implicit generics, where a routine omits `[T]` and becomes generic through a type class such as `SomeInt`,
   unless the module enables `{.feature: "implicitGenerics".}` (`doc/differences.md:69`;
   `src/nimony/features.nim:120`)
@@ -153,7 +154,7 @@ reports the version from `doc/version.md` (`src/lib/nimversion.nim:29`), so `nim
 `6.0.0 [macosx; arm64]`. The commit is the identity, and the version is a check.
 
 So this book pins one release and one commit. The install path is the official macOS arm64 archive (Chapter 2).
-A source build is a separate path, and this edition did not re-verify it. Every sample compiles and runs
+A source build is a separate path; Chapter 2 records one run of it at the pin, on macOS arm64. Every sample compiles and runs
 through `nimony c`. The same samples also run through `nimony n`, the native backend, with one exemption
 (Chapter 4).
 
