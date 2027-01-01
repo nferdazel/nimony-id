@@ -8,7 +8,8 @@ credential of any kind. That shape decides what counts as a security report here
 
 ## Supported versions
 
-Only `main` is maintained. The book is pinned to `4ba90a781b0b22d0821efaa153c129c37cef6143` (`nimony 0.6.3`).
+Only `main` is maintained. The book is pinned to tag `v6.0.0`, commit `a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff` (`nimony 6.0.0`).
+The earlier edition, pinned to `nimony 0.6.3`, stays at tag `v0.1.29`. Its issues are not patched.
 Issues in older commits are not patched. They are recorded in [`ERRATA.md`](ERRATA.md) and fixed forward.
 
 ## What to report here, privately
@@ -27,7 +28,7 @@ open a public issue first. Include the commit, the file, what you ran, and what 
 
 | Report | Where |
 | --- | --- |
-| A compiler or language bug at the pin | [nim-lang/nimony](https://github.com/nim-lang/nimony), at commit `4ba90a7`. The compiler is not ours to patch. |
+| A compiler or language bug at the pin | [nim-lang/nimony](https://github.com/nim-lang/nimony), at tag `v6.0.0` (commit `a02d1c5`). The compiler is not ours to patch. |
 | A vulnerability in Nimony, in Nim, or in Quarto | that project's own security process |
 | A statement in the book that is wrong at the pin, a broken example, a typo | an ordinary issue, see [`CONTRIBUTING.md`](CONTRIBUTING.md) |
 | A vulnerability in GitHub Actions or a third-party action we use | GitHub Security Lab, and tell us as well |
@@ -41,8 +42,10 @@ ours to fix. It can need an errata row in a chapter, and we will add one.
   a token it does not need.
 - Every action is pinned by commit SHA, and Dependabot proposes the bumps. A moved `@v4` tag can then not
   change what runs here.
-- The gate compiles the pinned toolchain from `nim-lang/nimony` at the pin and runs `nimony c` inside the
-  repository. No step downloads and executes an artefact that is not named in the workflow.
+- The gate downloads the pinned official archive of `nimony 6.0.0` from the `nim-lang/nimony-website` release
+  named in the workflow. It checks the archive against `tools/nimony-6.0.0.sha256` before it unpacks anything,
+  and then runs `nimony c` and `nimony n` inside the repository. The release publishes no checksums of its own,
+  so the checksums in that file are ours. A change to the archive name or the checksum is a change to review.
 - The site publishes from `main` only, and not through Actions. A webhook on push to `main` calls
   `ops/scripts/deploy-static.sh` on the VPS, and that script checks the ref before it does anything. A pull
   request cannot reach that script, and the script writes to the server, never back to the repository.

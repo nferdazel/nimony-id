@@ -2,13 +2,12 @@
 chapter: 13
 title: References, Pointers, and Explicit Nilability
 job: Separate managed `ref` from raw `ptr`, write the nil-ability into the type (`nil ref T`), and dereference only after proving non-nil.
-nimony_version: 0.6.3
-nimony_commit: 4ba90a781b0b22d0821efaa153c129c37cef6143
-toolchain: ~/.local/opt/nimony/4ba90a7
-host_compiler: ~/.local/opt/nim-2.4.0
-status: frozen
-tech_review: Momo 2026-11-13
-editorial_pass: 2026-11-13
+nimony_version: 6.0.0
+nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
+toolchain: ~/.local/opt/nimony/6.0.0
+status: drafting
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
+editorial_pass:
 samples: ["samples/13-references-pointers-nil/refs.nim"]
 glossary_added: ["ref (sourced)", "ptr (sourced)", "explicit nilability (extended)", "nil narrowing"]
 ---
@@ -30,7 +29,7 @@ saat kamu butuh, dan melewati syarat pembuktian compiler di titik kamu melakukan
 
 `ref T` adalah reference yang dikelola: cell-nya hidup di managed heap, runtime menjaganya tetap hidup selama
 masih ada reference ke sana, dan beberapa nama bisa menunjuk cell yang sama. `ptr T` adalah bentuk yang tidak
-di-trace — alamat mentah yang kamu dapat sendiri, tanpa lifetime di belakangnya. `doc/language.md:774-783`
+di-trace — alamat mentah yang kamu dapat sendiri, tanpa lifetime di belakangnya. `doc/language.md:839-846`
 menarik garis antara reference yang di-trace dan yang tidak dengan cara ini.
 
 Konsekuensi praktisnya adalah aliasing, dan itu mengubah perilaku sebuah parameter. Di Bab 11 aturannya:
@@ -46,8 +45,8 @@ proc bump(c: Counter) =
 ```
 
 Tidak ada `var` pada parameter, dan pemanggil melihat kedua increment. `c.n` adalah singkatan: `.` pada
-reference melakukan dereference otomatis, dan `[]` melakukan hal yang sama untuk akses berindeks
-(`doc/language.md:794-807`). Menulis `c[].n` legal dan, kata dokumentasinya, tidak dianjurkan — hasilnya sama.
+reference melakukan dereference otomatis
+(`doc/language.md:866-872`). Menulis `c[].n` legal dan, kata dokumentasinya, tidak dianjurkan — hasilnya sama.
 
 Dua reference dibandingkan berdasarkan identitas, bukan isi: `a == b` bernilai `true` kalau kedua nama mencapai
 cell yang sama, dan `false` untuk dua cell berbeda yang field-nya sama, karena kesetaraan reference adalah magic
@@ -76,7 +75,7 @@ lewat pointer. Sisa bab ini soal satu hal yang *akan* dicek compiler untuk kamu,
 ## Tipe pointer yang tidak bisa nil
 
 `ref`, `ptr`, `pointer`, `cstring` dan tipe prosedural tidak bisa memuat `nil` kecuali tipenya bilang begitu
-(`doc/language.md:839`, dan pembahasan lebih penuh di `doc/lenientnils.md:7-19`). Compiler mencetak tipe seperti
+(`doc/language.md:902-907`, dan pembahasan lebih penuh di `doc/lenientnils.md:7-20`). Compiler mencetak tipe seperti
 itu dengan faktanya dieja — `ref Node.Obj not nil` — jadi pesan yang terlihat aneh pada awalnya sebenarnya
 sedang mengutip ulang tipe itu di pesannya.
 
@@ -84,16 +83,17 @@ Tiga error berbeda menjaga tiga cara berbeda untuk salah, dan layak dikenali sat
 punya perbaikan sendiri.
 
 **Kamu menyerahkan nil.** `var r: Node = nil` untuk `Node` yang not-nil ditolak dengan `expected non-nil value`
-(`src/nimony/contracts.nim:280`, dicapai dari `checkNilMatch`). Tidak ada yang dianalisis: nil memang bukan nilai
+(`src/nimony/contracts_fir.nim:3678`, di `wantNotNil`, dicapai dari `checkNilMatch` di `contracts_fir.nim:3715`). Tidak ada yang dianalisis: nil memang bukan nilai
 dari tipe itu.
 
 **Tidak ada yang bisa dianalisis.** `cannot analyze expression is not nil: g` berarti akar expression-nya bukan
-place yang mau compiler pertimbangkan. Di pin ini kasusnya satu: variabel level modul. `analysableRoot`
-(`src/nimony/contracts.nim:249-275`) menelusuri dot, subscript dan dereference turun ke simbol dasarnya, lalu
-menolak simbol itu kalau ia global, karena global diasumsikan dibagi antar thread, jadi
+place yang mau compiler pertimbangkan. Di pin ini ada dua jenis kasus: variabel level modul, dan field nilable yang dibaca lewat dereference, seperti `p.next`
+saat `p` adalah `ref`, atau `p[].n` saat `p` adalah `ptr`. `analysableRoot` (`src/nimony/contracts_fir.nim:3591-3615`) menelusuri akses field biasa, indeks tuple dan
+array, serta dereference tersembunyi turun ke simbol dasarnya. Ia tidak menelusuri akses field lewat reference, jadi
+root itu bukan place. Ia juga menolak simbol itu kalau ia global, karena global diasumsikan dibagi antar thread, jadi
 `if glob != nil: use glob[]` tidak bisa dibuktikan benar. Dereference tidak dikecualikan:
-`if q != nil: echo q[].data` dianalisis dengan baik selama `q` lokal. Komentar di cabang itu ditutup dengan
-"Maybe this needs a better solution", jadi perlakukan ini sebagai perilaku pin, bukan aturan permanen.
+`if q != nil: echo q[].data` dianalisis dengan baik selama `q` lokal. Sumbernya menyebut alasannya sebagai
+asumsi tentang pembagian antar thread (`src/nimony/contracts_fir.nim:3611`), jadi perlakukan ini sebagai perilaku pin, bukan aturan permanen.
 
 **Ini lokal dan tidak ada faktanya.** `cannot prove expression is not nil: x` berarti kamu melakukan dereference
 pada lokal nilable yang belum ditutup guard mana pun. Perbaikannya sebuah guard, dan section berikutnya soal di
@@ -107,16 +107,16 @@ Error: 'base' is of type 'ref Node.Obj not nil', which has no default value
 (it contains a not-nil pointer): give it an initial value
 ```
 
-`src/nimony/contracts_fir.nim:5798-5821` membangun pesan itu. Aturan yang sama menangkap array dari tipe itu
+`src/nimony/contracts_fir.nim:6850-6859` membangun pesan itu di dalam `traverseLocal` (baris 6819). Aturan yang sama menangkap array dari tipe itu
 (`array[0..2, ref Node.Obj not nil]`), object dengan field seperti itu (`'p' is of type 'Pair'`), dan tipe
 prosedural (`'cb' is of type 'proc (x: int64)'`). Dua alasan `zeroedStorage` lain memakai pesan yang identik —
 range yang mengecualikan nol, dan enum tanpa anggota berordinal 0 — dan keduanya milik Bab 4 dan 11.
 
 **Lokal** diperlakukan berbeda, dan sumbernya menyebut alasannya: lokal tidak berutang apa pun pada
 deklarasinya, karena flow analysis membiarkan `var r: ref int` berdiri selama sebuah penulisan mencapainya
-sebelum pembacaan apa pun, yang lebih permisif dan sama amannya (`src/nimony/contracts_fir.nim:5805-5811`).
+sebelum pembacaan apa pun, yang lebih permisif dan sama amannya (`src/nimony/contracts_fir.nim:6846-6849`).
 Baca terlalu cepat dan error-nya berubah jadi lain — `cannot prove that r has been initialized`
-(`src/nimony/contracts.nim:357`).
+(`src/nimony/contracts_fir.nim:4668`).
 
 ```nim
 proc ok =
@@ -132,7 +132,7 @@ proc notOk =
 ## Menuliskan nilability ke dalam tipe
 
 Awali tipe dengan `nil` dan ia boleh memuat nil: `nil ref int`, `nil ptr int`, `nil cstring`, `nil pointer`,
-`nil proc (x: int)`, `nil Node` (`doc/language.md:841-853`, `doc/lenientnils.md:65-75`). Sebuah linked list
+`nil proc (x: int)`, `nil Node` (`doc/language.md:906-917`, `doc/lenientnils.md:65-75`). Sebuah linked list
 mengatakannya di setiap sambungan:
 
 ```nim
@@ -152,7 +152,7 @@ normal untuk `proc total(list: nil Node)`. Mengirim nilai yang belum terbukti no
 ### Yang diterima compiler sebagai bukti
 
 Pemeriksaannya adalah fakta yang menempel pada **place**, dan faktanya dilacak per lokal
-(`src/nimony/inferle.nim:137-142` adalah tempat fakta `is not nil` dan `is nil` dibangun). Empat bentuk bekerja:
+(`src/nimony/inferle.nim:157-162` adalah tempat fakta `is not nil` dan `is nil` dibangun). Empat bentuk bekerja:
 
 - `if x != nil:` menyempitkan `x` di dalam cabang.
 - `if x == nil: return` menyempitkan `x` setelah cabang, karena cabang itu tidak berlanjut.
@@ -185,10 +185,10 @@ Tipe `m` adalah `nil Node`; fact set tidak punya apa pun untuk dikatakan tentang
 yang dibangun sebuah perbandingan, bukan apa yang jadi initialiser-nya. Tambahkan guard, dan ia compile.
 
 **Narrowing tidak menembus field.** `if p.n != nil: echo p.n.data` ditolak dengan
-`cannot prove expression is not nil: p.n`. `analysableRoot` menelusuri expression dot turun ke simbol dasarnya,
-jadi `p.n` dan `p.m` sama-sama place `p` di fact set: fakta yang dicatat `if p.n != nil` adalah fakta tentang
-`p`, yang tidak mengatakan apa pun tentang `p.n`. Ini keterbatasan analisisnya sebagaimana adanya, bukan aturan
-sistem tipe, dan sumbernya menandainya sebagai sementara. Salin field-nya ke lokal, uji lokal itu, lalu pakai
+`cannot prove expression is not nil: p.n` kalau `p` adalah object. Perbandingan itu mencatat fakta pada location turunan
+untuk `p.n`, tapi pemeriksaan dereference menanyakan simbol dasar `p` yang dikembalikan `analysableRoot`, jadi faktanya
+tidak pernah ditemukan. Kalau `p` adalah `ref`, kode yang sama ditolak lebih awal dengan `cannot analyze` (lihat di atas).
+Ini keterbatasan analisisnya sebagaimana adanya, bukan aturan sistem tipe. Salin field-nya ke lokal, uji lokal itu, lalu pakai
 lokal itu. Itulah persisnya kenapa walk list di sample bekerja lewat `it` dan bukan lewat `list.next`.
 
 ## Allocation, dan place yang kamu serahkan ke `new`
@@ -199,7 +199,7 @@ lokal itu. Itulah persisnya kenapa walk list di sample bekerja lewat `it` dan bu
 func new*[T: ref](x: out T) {.inline.} = x = newConstr(T)
 ```
 
-(`lib/std/system.nim:200`.) Parameternya `out T` untuk sembarang `T` yang memang ref, dan `T` boleh berbentuk
+(`lib/std/system.nim:213`.) Parameternya `out T` untuk sembarang `T` yang memang ref, dan `T` boleh berbentuk
 not-nil. Jadi lokal not-nil adalah tujuan yang sah, dan tipenya adalah bukti yang kamu butuhkan:
 
 ```nim
@@ -246,7 +246,7 @@ mirip-pointer yang tidak bisa nil, jadi `var p: pointer = nil` adalah `expected 
 
 Saat kasus nil benar-benar di luar jangkauan sistem tipe — handle FFI, invarian seperti "field status bilang
 sukses berarti pointer-nya terpasang" — kamu keluar dengan `unchecked`, yang diterima pada `ref`, `ptr`,
-`pointer`, `cstring` dan tipe prosedural, dan mematikan pelacakan nil untuk tipe itu (`doc/language.md:867-877`,
+`pointer`, `cstring` dan tipe prosedural, dan mematikan pelacakan nil untuk tipe itu (`doc/language.md:932-942`,
 `doc/lenientnils.md:102-115`):
 
 ```nim
@@ -273,16 +273,19 @@ bab ini yang menyerahkan jaminan alih-alih memenuhinya.
 > **Apa yang patah kalau kamu pertahankan kebiasaannya.** Buffer level modul, field object dan variabel
 > prosedural yang dulu mengandalkan zeroing sekarang butuh nilai awal. Helper yang menerima nil berarti
 > "tidak ada" butuh `nil T` di signature-nya. Dan jalan keluarnya jujur soal harganya: di bawah
-> `{.feature: "lenientnils".}` (`doc/lenientnils.md:141-155`) kode lama compile lagi, tanpa satu pun diagnostik
-> saat compile, dan dereference nil-nya jadi fault runtime: prosesnya mati di titik dereference itu. Di
-> toolchain dan platform yang dipakai buku ini itu exit 139, yang merupakan hasil pengukuran dan bukan janji;
-> yang dipulihkan saklar itu adalah semantik Nim 2, pointer yang dicek saat runtime alih-alih saat compile.
+> `{.feature: "lenientnils".}` (`doc/lenientnils.md:141-156`) sebuah global nilable di level modul kembali
+> compile, tanpa diagnostik nil, dan dereference nil-nya jadi fault runtime: prosesnya mati di titik dereference
+> itu. Di toolchain dan platform yang dipakai buku ini itu exit 139, yang merupakan hasil pengukuran dan bukan
+> janji. Saklar itu tidak menghapus semua pemeriksaan. Membaca lokal yang tidak pernah di-assign tetap gagal
+> dengan `cannot prove that p has been initialized` (`src/nimony/contracts_fir.nim:4668`), karena pemeriksaan itu
+> terpisah dari aturan nil. Yang dipulihkan saklar itu adalah semantik nil Nim 2, pointer yang dicek saat runtime
+> alih-alih saat compile.
 
 ## Samples
 
 `samples/13-references-pointers-nil/refs.nim` adalah berkas di balik fragmen di atas: counter bersama, list yang
 di-walk di bawah `while it != nil`, cell yang dialokasikan lewat `new` dan dijaga, dan pointer mentah yang
-menulis sebuah lokal. Jalankan di pin:
+menulis sebuah lokal. Jalankan di pin lewat kedua backend. `nimony n -r` mencetak lima baris yang sama dengan `nimony c -r`:
 
 ```
 $ nimony c -r samples/13-references-pointers-nil/refs.nim
@@ -301,8 +304,9 @@ Lima barisnya adalah counter setelah dua panggilan `bump`, total list, total lis
 1. Deklarasikan `var g: nil Node = nil` di level modul dan baca `g.data` di dalam proc di bawah `if g != nil:`.
    Hasil yang diharapkan: ia **tidak** compile, dan pesannya `cannot analyze expression is not nil: g`.
    Menyalin `g` ke lokal di dalam proc tidak menolong — copy itu pembacaan global yang tidak tersinkronisasi,
-   ditolak dengan `unsynchronized access to global variable 'g'`. Kirim `g` sebagai parameter, atau ambil
-   copy-nya di level modul, dan ia compile.
+   ditolak dengan `unsynchronized access to global variable 'g'`. Salinan lokal itu juga memunculkan
+   `cannot prove expression is not nil: l`, jadi harapkan dua error. Kirim `g` sebagai parameter, atau ambil
+   copy-nya di level modul, dan ia compile. Kedua bentuk itu diukur di 6.0.0.
 2. Tulis `let m: nil Node = Node(data: 3)` lalu baca `m.data`. Harapan: `cannot prove expression is not nil:
    m`. Tambahkan `if m != nil:` dan pastikan lolos.
 3. Tulis `type Holder = object` dengan field `n: nil Node`, isi sebuah `Holder` dengan node sungguhan, lalu
@@ -310,8 +314,4 @@ Lima barisnya adalah counter setelah dua panggilan `bump`, total list, total lis
    h.n`, dan itu satu-satunya error; biarkan `h` tanpa inisialisasi dan keluhan pertamanya justru
    `cannot prove that h has been initialized`. Salin field-nya ke lokal dan pastikan lolos.
 4. Ubah `total` supaya menerima `Node` alih-alih `nil Node` dan panggil dengan `nil`. Harapan: argumennya
-   ditolak sebelum badan proc diperiksa.
-
-## Checklist chapter
-
-draft 2026-11-13 · tech_review Momo 2026-11-13 · editorial_pass 2026-11-13 · frozen 2026-11-13
+   ditolak dengan `expected non-nil value` di titik panggilan.

@@ -2,13 +2,12 @@
 chapter: 13
 title: References, Pointers, and Explicit Nilability
 job: Separate managed `ref` from raw `ptr`, write the nil-ability into the type (`nil ref T`), and dereference only after proving non-nil.
-nimony_version: 0.6.3
-nimony_commit: 4ba90a781b0b22d0821efaa153c129c37cef6143
-toolchain: ~/.local/opt/nimony/4ba90a7
-host_compiler: ~/.local/opt/nim-2.4.0
-status: frozen
-tech_review: Momo 2026-11-13
-editorial_pass: 2026-11-13
+nimony_version: 6.0.0
+nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
+toolchain: ~/.local/opt/nimony/6.0.0
+status: drafting
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
+editorial_pass:
 samples: [samples/13-references-pointers-nil/refs.nim]
 glossary_added: [ref (sourced), ptr (sourced), explicit nilability (extended), nil narrowing]
 ---
@@ -30,7 +29,7 @@ you need it, and get past the compiler's proof requirement at the point where yo
 
 A `ref T` is a managed reference: the cell lives on the managed heap, the runtime keeps it alive as long as
 any reference to it exists, and several names can point at that one cell. A `ptr T` is the untraced form —
-a raw address you obtained yourself, with no lifetime behind it. `doc/language.md:774-783` draws the line
+a raw address you obtained yourself, with no lifetime behind it. `doc/language.md:839-846` draws the line
 between traced and untraced references this way.
 
 The practical consequence is aliasing, and it changes how a parameter behaves. In Chapter 11 the rule was
@@ -46,8 +45,8 @@ proc bump(c: Counter) =
 ```
 
 No `var` on the parameter, and the caller sees both increments. `c.n` is shorthand: `.` on a reference
-dereferences automatically, and `[]` does the same for indexed access (`doc/language.md:794-807`). Writing
-`c[].n` is legal and, as the documentation says, discouraged — it gives the same result.
+dereferences automatically (`doc/language.md:866-872`). Writing
+`c[].n` is legal and, as the documentation says, discouraged. It gives the same result.
 
 Two references compare by identity, not by contents: `a == b` is `true` when both names reach the same cell,
 and `false` for two distinct cells with equal fields, because reference equality is the `EqRef` magic
@@ -76,7 +75,7 @@ which is whether the pointer is nil.
 ## A pointer type that cannot be nil
 
 `ref`, `ptr`, `pointer`, `cstring` and procedural types cannot hold `nil` unless their type says so
-(`doc/language.md:839`, and the fuller treatment at `doc/lenientnils.md:7-19`). The compiler prints such a
+(`doc/language.md:902-907`, and the fuller treatment at `doc/lenientnils.md:7-20`). The compiler prints such a
 type with the fact spelled out — `ref Node.Obj not nil` — so a message that looks odd at first is quoting
 the type back at you.
 
@@ -84,16 +83,18 @@ Three different errors guard the three different ways you can get this wrong, an
 tell them apart, because each one has a different fix.
 
 **You handed it nil.** `var r: Node = nil` against a not-nil `Node` is refused with `expected non-nil value`
-(`src/nimony/contracts.nim:280`, reached from `checkNilMatch`). Nothing was analysed: nil is simply not a
+(`src/nimony/contracts_fir.nim:3678`, in `wantNotNil`, reached from `checkNilMatch` at `contracts_fir.nim:3715`). Nothing was analysed: nil is simply not a
 value of that type.
 
 **There is nothing to analyse.** `cannot analyze expression is not nil: g` means the expression's root is not
-a place the compiler will reason about. At this pin that is one case: a module-level variable. `analysableRoot`
-(`src/nimony/contracts.nim:249-275`) walks dots, subscripts and dereferences down to a base symbol, then
-refuses the symbol when it is a global, because a global is assumed to be shared between threads, so
+a place the compiler will reason about. At this pin there are two kinds of case: a module-level variable, and a nilable field
+read through a dereference, such as `p.next` where `p` is a `ref`, or `p[].n` where `p` is a `ptr`. `analysableRoot`
+(`src/nimony/contracts_fir.nim:3591-3615`) walks plain field access, tuple and array indexing, and hidden dereferences
+down to a base symbol. It does not walk a field access through a reference, so that root is not a place. It also refuses the
+symbol when it is a global, because a global is assumed to be shared between threads, so
 `if glob != nil: use glob[]` cannot be proven correct. A dereference is not excluded: `if q != nil: echo q[].data`
-analyses fine when `q` is a local. The comment on that branch ends with "Maybe this needs a better solution", so
-treat this as the pin's behaviour rather than a permanent rule.
+analyses fine when `q` is a local. The source states the reason as an assumption about sharing between threads
+(`src/nimony/contracts_fir.nim:3611`), so treat this as the pin's behaviour rather than a permanent rule.
 
 **It is a local and there is no fact.** `cannot prove expression is not nil: x` means you dereferenced a
 nilable local that no guard has covered. The fix is a guard, and the next section is about where the
@@ -108,7 +109,7 @@ Error: 'base' is of type 'ref Node.Obj not nil', which has no default value
 (it contains a not-nil pointer): give it an initial value
 ```
 
-`src/nimony/contracts_fir.nim:5798-5821` builds that message. The same rule catches an array of them
+`src/nimony/contracts_fir.nim:6850-6859` builds that message, inside `traverseLocal` (line 6819). The same rule catches an array of them
 (`array[0..2, ref Node.Obj not nil]`), an object with such a field (`'p' is of type 'Pair'`), and a
 procedural type (`'cb' is of type 'proc (x: int64)'`). Two other `zeroedStorage` reasons use the identical
 message — a range that excludes zero, and an enum without a member of ordinal 0 — and those belong to
@@ -116,9 +117,9 @@ Chapters 4 and 11.
 
 A **local** is treated differently, and the source states why: the local owes nothing at its declaration,
 because the flow analysis allows `var r: ref int` to stand as long as a write reaches it before any read,
-which is more permissive and equally safe (`src/nimony/contracts_fir.nim:5805-5811`). Read it too early and
+which is more permissive and equally safe (`src/nimony/contracts_fir.nim:6846-6849`). Read it too early and
 the error changes to a different one — `cannot prove that r has been initialized`
-(`src/nimony/contracts.nim:357`).
+(`src/nimony/contracts_fir.nim:4668`).
 
 ```nim
 proc ok =
@@ -134,7 +135,7 @@ proc notOk =
 ## Writing nilability into the type
 
 Prefix the type with `nil` and it may hold nil: `nil ref int`, `nil ptr int`, `nil cstring`,
-`nil pointer`, `nil proc (x: int)`, `nil Node` (`doc/language.md:841-853`, `doc/lenientnils.md:65-75`). A
+`nil pointer`, `nil proc (x: int)`, `nil Node` (`doc/language.md:906-917`, `doc/lenientnils.md:65-75`). A
 linked list says it at every link:
 
 ```nim
@@ -153,7 +154,7 @@ first error again: `cannot prove expression is not nil: m`.
 
 ### What the compiler accepts as proof
 
-The check is a fact attached to a **place**, and the facts are tracked per local (`src/nimony/inferle.nim:137-142`
+The check is a fact attached to a **place**, and the facts are tracked per local (`src/nimony/inferle.nim:157-162`
 is where the `is not nil` and `is nil` facts are built). Four shapes work:
 
 - `if x != nil:` narrows `x` inside the branch.
@@ -188,10 +189,10 @@ The type of `m` is `nil Node`; the fact set has nothing to say about it, because
 established, not what the initialiser was. Add the guard, and it compiles.
 
 **Narrowing does not reach through a field.** `if p.n != nil: echo p.n.data` is rejected with
-`cannot prove expression is not nil: p.n`. `analysableRoot` walks the dot expression down to its base symbol,
-so `p.n` and `p.m` are both the place `p` in the fact set: a fact recorded by `if p.n != nil` is a fact about
-`p`, which says nothing about `p.n`. This is a limitation of the analysis as it stands, not a rule of the type
-system, and the source marks it as provisional. Copy the field into a local, test the local, and use the local.
+`cannot prove expression is not nil: p.n` when `p` is an object. The comparison records its fact on a derived
+location for `p.n`, but the dereference check asks about the base symbol `p` that `analysableRoot` returns, so the fact
+is never found. When `p` is a `ref`, the same code is rejected earlier with `cannot analyze` (see above). This is a
+limitation of the analysis as it stands, not a rule of the type system. Copy the field into a local, test the local, and use the local.
 That is exactly why the list walk in the sample works through `it` rather than through `list.next`.
 
 ## Allocation, and the place you hand to `new`
@@ -202,7 +203,7 @@ That is exactly why the list walk in the sample works through `it` rather than t
 func new*[T: ref](x: out T) {.inline.} = x = newConstr(T)
 ```
 
-(`lib/std/system.nim:200`.) The parameter is `out T` for any `T` that is itself a ref, and `T` may be the
+(`lib/std/system.nim:213`.) The parameter is `out T` for any `T` that is itself a ref, and `T` may be the
 not-nil form. A not-nil local is therefore a legal destination, and the type is the proof you need:
 
 ```nim
@@ -251,7 +252,7 @@ pointer-like type that cannot be nil, so `var p: pointer = nil` is `expected non
 When the nil case is genuinely outside the type system's reach — an FFI handle, an invariant like "the
 status field says success implies the pointer is set" — you opt out with `unchecked`, which is accepted on
 `ref`, `ptr`, `pointer`, `cstring` and procedural types and disables nil tracking for that type
-(`doc/language.md:867-877`, `doc/lenientnils.md:102-115`):
+(`doc/language.md:932-942`, `doc/lenientnils.md:102-115`):
 
 ```nim
 type Handle = object
@@ -277,16 +278,18 @@ that gives up the guarantee instead of satisfying it.
 > **What breaks if you keep the habit.** Module-level buffers, object fields and procedural variables that
 > relied on being zeroed now need an initial value. Helpers that accept nil to mean "absent" need `nil T` in
 > their signature. And the escape hatch is honest about its price: under `{.feature: "lenientnils".}`
-> (`doc/lenientnils.md:141-155`) the old code compiles again, with no compile-time diagnostic at all, and the
+> (`doc/lenientnils.md:141-156`) a module-level nilable global compiles again, with no nil diagnostic, and a
 > nil dereference becomes a runtime fault: the process dies where it dereferences. On the toolchain and platform
-> used for this book that is exit 139, which is a measurement and not a promise; what the switch restores is
-> Nim 2's semantics, a pointer checked at run time instead of at compile time.
+> used for this book that is exit 139, which is a measurement and not a promise. The switch does not remove every
+> check. Reading a local that was never assigned still fails with `cannot prove that p has been initialized`
+> (`src/nimony/contracts_fir.nim:4668`), because that check is separate from the nil rule. What the switch
+> restores is Nim 2's nil semantics, a pointer checked at run time instead of at compile time.
 
 ## Samples
 
 `samples/13-references-pointers-nil/refs.nim` is the file behind the fragments above: a shared counter, a
 list walked under `while it != nil`, a cell allocated through `new` and guarded, and a raw pointer writing a
-local. Run at the pin:
+local. Run at the pin, through both backends. `nimony n -r` prints the same five lines as `nimony c -r`:
 
 ```
 $ nimony c -r samples/13-references-pointers-nil/refs.nim
@@ -305,17 +308,14 @@ The five lines are the counter after two `bump` calls, the list total, the total
 1. Declare `var g: nil Node = nil` at module level and read `g.data` inside a proc under `if g != nil:`. The
    expected outcome: it does **not** compile, and the message is `cannot analyze expression is not nil: g`.
    Copying `g` into a local inside the proc does not help — that copy is an unsynchronised read of a global,
-   refused with `unsynchronized access to global variable 'g'`. Pass `g` as a parameter, or take the copy at
-   module level, and it compiles.
+   refused with `unsynchronized access to global variable 'g'`. The local copy also draws
+   `cannot prove expression is not nil: l`, so expect two errors. Pass `g` as a parameter, or take the copy at
+   module level, and it compiles. Both forms were measured at 6.0.0.
 2. Write `let m: nil Node = Node(data: 3)` and read `m.data`. Expected: `cannot prove expression is not nil:
    m`. Add `if m != nil:` and confirm it passes.
 3. Write `type Holder = object` with a field `n: nil Node`, fill a `Holder` with a real node, then
    `if h.n != nil: echo h.n.data`. Expected: rejected on `h.n` with `cannot prove expression is not nil: h.n`,
    and that is the only error; leave `h` uninitialised and the first complaint is `cannot prove that h has been
    initialized` instead. Copy the field into a local and confirm it passes.
-4. Change `total` to take `Node` instead of `nil Node` and call it with `nil`. Expected: the argument is
-   rejected before the body is checked.
-
-## Chapter checklist
-
-`draft 2026-11-13 · tech_review Momo 2026-11-13 · editorial_pass 2026-11-13 · frozen 2026-11-13`
+4. Change `total` to take `Node` instead of `nil Node` and call it with `nil`. Expected: the call is
+   rejected with `expected non-nil value` at the call site.

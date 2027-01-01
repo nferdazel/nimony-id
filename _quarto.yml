@@ -10,7 +10,7 @@ book:
   title: "Nimony: A Pinned Guide"
   subtitle: "Learning the language against one fixed commit"
   author: "Fredianto"
-  date: "2026-11-12"
+  date: "2026-12-31"
   language: en
   chapters:
     - index.qmd

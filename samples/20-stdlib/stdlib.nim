@@ -5,7 +5,7 @@ import std / [syncio, strutils, sequtils, tables, sets, atomics]
 proc number(s: string): int =
   try:
     result = parseInt(s)
-  except ErrorCode as e:
+  except ErrorCode:
     echo "not a number: ", s
     result = -1
 

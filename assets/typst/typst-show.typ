@@ -136,7 +136,7 @@
 // taller in the accent colour, and the hash is set beneath it. Type and
 // hairlines only: no image, no second typeface, no field of colour. The
 // direction is recorded in DESIGN.md.
-#let pin-hash = "4ba90a781b0b22d0821efaa153c129c37cef6143"
+#let pin-hash = "a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff"
 #let pin-short = pin-hash.slice(0, 7)
 // 40 ticks across the 134 mm measure, each in the middle of its own slot, so
 // the strip is evenly spaced without measuring text.

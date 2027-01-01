@@ -41,14 +41,16 @@ var text = "payload"
 let taken = move(text)
 echo "taken ", taken, " left ", text.len
 
-# A moved reference leaves nil behind, so the old name can no longer reach the
-# cell.
+# A moved nilable reference leaves nil behind, so the old name can no longer
+# reach the cell. The type says nil, so the moved-to name is nilable too and
+# the guard is what proves it holds a cell.
 type Cell = ref object
   n: int
 
-var cell = Cell(n: 7)
+var cell: nil Cell = Cell(n: 7)
 let owner = move(cell)
-echo "cell ", owner.n, " gone ", cell == nil
+if owner != nil:
+  echo "cell ", owner.n, " gone ", cell == nil
 
 # A sink parameter takes a copy here; the caller's variable is untouched.
 proc consume(s: sink string): string =

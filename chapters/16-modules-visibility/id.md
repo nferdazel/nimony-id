@@ -2,13 +2,12 @@
 chapter: 16
 title: Modules and Visibility
 job: Split a program across files, mark what leaves a module with `*`, and import selectively.
-nimony_version: 0.6.3
-nimony_commit: 4ba90a781b0b22d0821efaa153c129c37cef6143
-toolchain: ~/.local/opt/nimony/4ba90a7
-host_compiler: ~/.local/opt/nim-2.4.0
-status: frozen
-tech_review: Momo 2026-11-13
-editorial_pass: 2026-11-13
+nimony_version: 6.0.0
+nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
+toolchain: ~/.local/opt/nimony/6.0.0
+status: drafting
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
+editorial_pass:
 samples: [samples/16-modules-visibility/modules.nim]
 glossary_added: [module, export marker, attached routine, re-export, include]
 ---
@@ -17,34 +16,38 @@ glossary_added: [module, export marker, attached routine, re-export, include]
 
 ## Untuk apa bab ini
 
-Semua program sampai sekarang hanya satu berkas. Program sungguhan tidak begitu, dan alasannya bukan kerapian:
-batas berkas adalah tempat bahasa memutuskan siapa boleh memanggil apa. Keputusan itulah seluruh isi bab ini.
-Nimony tidak punya manifest paket, tidak punya header modul, dan tidak punya deklarasi namespace. Sebuah berkas
-adalah modul, namanya adalah namanya, dan satu `*` pada deklarasi adalah yang membuat berkas lain bisa melihatnya.
+Setiap program sejauh ini adalah satu berkas. Program sungguhan tidak begitu, dan alasannya bukan kerapian: batas
+berkas adalah tempat bahasa memutuskan siapa boleh memanggil apa. Keputusan itu adalah seluruh subjek di sini.
+Nimony tidak punya package manifest, tidak punya header modul dan tidak punya deklarasi namespace. Sebuah berkas
+adalah sebuah modul, namanya adalah namanya, dan satu `*` pada deklarasi adalah yang membuat berkas lain bisa
+melihatnya.
 
-Urutan di bawah mengikuti pembaca yang memecah satu berkas jadi dua: bagaimana berkas kedua ikut ter-compile,
-apa yang sebenarnya dibawa `import`, apa yang tetap privat dan apa kata compiler saat kamu meraihnya, lima ejaan
-import dan apa yang disembunyikan masing-masing, lalu aturan yang jarang ditemui pembaca di bahasa lain — sebuah
-panggilan juga melihat routine yang menempel ke tipe argumennya, diimpor atau tidak.
+Urutannya di bawah mengikuti pembaca yang memecah satu berkas menjadi dua: bagaimana berkas kedua di-compile sama
+sekali, apa yang sebenarnya dibawa `import`, apa yang tetap privat dan apa yang dikatakan compiler saat kamu
+menjangkaunya, lima ejaan import dan apa yang disembunyikan masing-masing, lalu aturan yang kebanyakan pembaca belum
+pernah temui di bahasa lain — sebuah panggilan juga melihat routine yang menempel ke tipe argumennya, walaupun
+pemanggil tidak meng-import-nya.
 
 ## Modul adalah berkas
 
-Nama berkas adalah nama modul, tanpa `.nim`. `support/shapes.nim` adalah modul `shapes`, dan itulah nama yang
-dipakai sebuah import dan sebuah panggilan berkualifikasi, bukan path-nya:
+Nama berkas adalah nama modul, dikurangi `.nim`. `support/shapes.nim` adalah modul `shapes`, dan itulah nama yang
+dipakai import dan pemanggilan berkualifikasi, bukan path-nya:
 
 ```nim
 import support/shapes
 echo shapes.describe(square)
 ```
 
-Kedua baris jalan di pin ini: import menerima path dengan `/`, dan bentuk berkualifikasi menerima nama modul.
-Subdirektori bukan namespace, jadi dua berkas bernama `shapes.nim` di direktori berbeda adalah dua modul yang
-sama-sama bernama `shapes`. Mengimpor keduanya lewat path tidak masalah selama panggilannya tanpa kualifikasi;
-`shapes.aval()` yang berkualifikasi lalu gagal dengan `ambiguous identifier`, dan perbaikannya adalah alias pada
-salah satu import.
+Kedua baris itu berfungsi di pin ini: import menerima path dengan `/`, dan bentuk berkualifikasi menerima nama
+modul. Subdirektori bukan namespace, jadi dua berkas bernama `shapes.nim` di direktori berbeda adalah dua modul yang
+sama-sama bernama `shapes`. Meng-import keduanya lewat path tidak masalah selama nama yang mereka ekspor berbeda dan
+pemanggilannya tidak berkualifikasi. Pemanggilan `shapes.aval()` yang berkualifikasi lalu gagal dengan
+`ambiguous identifier`, dan perbaikannya adalah alias pada salah satu import: `import a/shapes as sa` membiarkan
+`shapes.` menunjuk modul yang lain. Kalau kedua modul mengekspor nama yang sama, pemanggilan tanpa kualifikasi juga
+ambigu.
 
-Statement level modul dari modul yang diimpor berjalan sebelum body berkas yang mengimpornya, bahkan saat import
-berada di tengah berkas:
+Statement level-modul dari modul yang di-import berjalan sebelum body berkas yang meng-import-nya, walaupun import
+itu ada di tengah berkas:
 
 ```nim
 # util.nim
@@ -57,12 +60,12 @@ import util
 echo "ready ", ready
 ```
 
-Itu mencetak `module init`, `main start`, `ready 1`. Import adalah statement waktu compile yang posisinya di
-sumber tidak mengurutkan apa pun: statement modul yang diimpor sudah berjalan saat `main start` muncul.
+Itu mencetak `module init`, `main start`, `ready 1`. Import adalah statement compile-time yang posisinya di sumber
+tidak mengurutkan apa pun: statement milik modul yang di-import sudah berjalan sebelum `main start` muncul.
 
 ## Apa yang dibawa `import`
 
-`import` membawa nama top-level yang diekspor dari modul ke scope, tanpa kualifikasi:
+`import` membawa nama top-level yang diekspor dari modul ke dalam scope, tanpa kualifikasi:
 
 ```nim
 # util.nim
@@ -74,27 +77,28 @@ import util
 greet("ada")
 ```
 
-Tidak ada prelude implisit untuk diwarisi. Tiap modul menyebut apa yang dipakainya, termasuk `std/syncio` sebelum
-ia bisa memanggil `echo`, dan itulah sebabnya setiap modul di buku ini dimulai dengan import itu.
+Tidak ada prelude implisit untuk diwarisi. Setiap modul menyatakan apa yang ia pakai, termasuk `std/syncio` sebelum
+ia bisa memanggil `echo`, itulah sebabnya setiap modul di buku ini diawali import itu. Modul yang memanggil `echo`
+tanpa import ditolak dengan `undeclared identifier: 'echo'`.
 
-Import tidak transitif. Kalau `b` dan `c` sama-sama mengimpor `d`, berkas yang mengimpor `b` dan `c` tetap tidak
-bisa memanggil routine `d`; ia harus mengimpor `d` sendiri. Itu disengaja, dan sifat itulah yang menahan perubahan
-di `d` supaya tidak diam-diam melebarkan apa yang dilihat pemanggil `b`.
+Import tidak transitif. Kalau `b` meng-import `d`, berkas yang meng-import `b` tetap tidak bisa memanggil routine
+milik `d`; ia harus meng-import `d` sendiri. Itu disengaja, dan itulah sifat yang mencegah perubahan di `d` diam-diam
+memperluas apa yang dilihat pemanggil `b`.
 
 ## Penanda export
 
-Deklarasi tanpa `*` bersifat privat bagi modulnya. Panggilan ke sana dari berkas lain gagal, dan pesannya tidak
-memakai kata privat:
+Deklarasi tanpa `*` bersifat privat terhadap modulnya. Pemanggilan ke situ dari berkas lain gagal, dan pesannya tidak
+memakai kata private:
 
 ```
 main.nim(3, 1) Error: undeclared identifier: 'secret'
 ```
 
-Itu pesan yang sama dengan nama yang tidak dideklarasikan, dan hanya itu diagnostiknya. Tidak ada baris "declared
+Itu pesan yang sama dengan nama yang tidak dideklarasikan, dan itulah seluruh diagnostiknya. Tidak ada baris "declared
 here but not exported" untuk dibaca, jadi pembaca memeriksa deklarasi untuk `*` lebih dulu.
 
-Penanda itu dipasang pada tiap deklarasi yang mau kamu lepaskan dari modul: `proc`, `type`, `const`, `let` atau
-`var`. Untuk field object ia dipasang terpisah, dan field adalah tempat aturannya paling mudah dilihat:
+Penanda ditaruh pada setiap deklarasi yang ingin kamu biarkan keluar dari modul: `proc`, `type`, `const`, `let` atau
+`var`. Ia ditaruh pada field object secara terpisah, dan field adalah tempat aturannya paling mudah terlihat:
 
 ```nim
 # util.nim
@@ -110,20 +114,21 @@ echo p.y
 echo p.x
 ```
 
-`p.y` tercetak, dan `p.x` ditolak dengan `undeclared field: 'x' for type Point`. Tipenya diekspor dan field-nya
-tidak, jadi pemanggil bisa memegang `Point` dan tidak bisa membaca separuhnya. Enum berbeda: mengekspor tipenya
-membuat anggotanya bisa dipakai dengan nama, dan tidak ada penanda untuk mengekspor satu anggota tanpa saudaranya.
+`p.y` tercetak, dan `p.x` ditolak dengan `undeclared field: 'x' for type Point`. Tipenya diekspor dan field-nya tidak,
+jadi pemanggil bisa memegang `Point` dan tidak bisa membaca separuhnya. Enum itu semua-atau-tidak-sama-sekali:
+mengekspor tipenya membuat anggotanya bisa dipakai dengan nama, dan tidak ada penanda yang mengekspor satu anggota
+dan tidak saudaranya.
 
-Aturan field punya satu sisi lunak yang perlu diketahui sebelum kamu bergantung padanya. Panggilan constructor
-dari luar modul tidak harus menyebut field privatnya:
+Aturan field punya satu celah lunak yang layak kamu ketahui sebelum mengandalkannya. Pemanggilan constructor dari luar
+modul tidak harus menyebut field privat:
 
 ```nim
 let p = Point(y: 2)
 ```
 
-Itu ter-compile, dan `x` yang privat mengambil nilai default, `0`. Tidak ada peringatan. Constructor bukan
-pemeriksaan bahwa tiap field sudah dipertimbangkan, jadi object dengan field privat butuh routine constructor yang
-mengisinya, dan pemanggil sebaiknya tidak membangun object itu sendiri.
+Itu compile, dan `x` yang privat mengambil default-nya, `0`. Routine di dalam modul yang mencetak `p.x` menampilkan
+`0`. Tidak ada peringatan. Constructor bukan pemeriksaan bahwa setiap field sudah dipertimbangkan, jadi object dengan
+field privat butuh routine constructor yang mengesetnya, dan pemanggil sebaiknya tidak membangun object itu sendiri.
 
 ## Membaca apa yang bukan nama
 
@@ -141,14 +146,14 @@ let h = make()
 show(h)
 ```
 
-Itu mencetak `hidden 5`. Pemanggil tidak bisa menyebut `Hidden`, tidak bisa mendeklarasikan variabel bertipe itu,
-dan tidak bisa membaca `h.v`; ia bisa memegang nilainya, mengembalikannya, dan membiarkan routine modul itu
-bekerja padanya. Ini enkapsulasi termurah yang disediakan bahasa, dan harganya satu `*` yang tidak ditulis.
+Itu mencetak `hidden 5`. Pemanggil tidak bisa menyebut `Hidden` — `var x: Hidden` ditolak dengan `undeclared identifier: Hidden` —
+tidak bisa membaca `h.v`; ia bisa memegang nilainya, mengembalikannya, dan membiarkan routine modul bekerja di atasnya.
+Ini enkapsulasi termurah yang ditawarkan bahasa ini, dan harganya satu `*` yang tidak ditulis.
 
 ## Lima ejaan import
 
-`import m` yang polos adalah yang di atas. Empat lainnya mempersempitnya, dan bedanya ada pada apa yang tetap
-terlihat, bukan pada apa yang dimuat.
+`import m` polos adalah yang di atas. Empat lainnya mempersempitnya, dan mereka berbeda dalam apa yang tetap terlihat,
+bukan dalam apa yang dimuat.
 
 ```nim
 import util as u        # calls go through u., and util. is no longer a name
@@ -157,34 +162,32 @@ from util import greet  # only greet, unqualified
 from util import nil    # nothing unqualified; util.greet still works
 ```
 
-`import util as u` memberi modul nama kedua dan mengambil nama pertamanya: sesudahnya `u.greet("ada")` build dan
-`util.greet("ada")` gagal dengan `undeclared identifier: util`. Yang tidak dilakukannya adalah menyembunyikan nama
-tanpa kualifikasi — `greet("ada")` tetap jalan, karena alias mengganti nama qualifier-nya, bukan simbol yang
-diimpor.
+`import util as u` memberi modul nama kedua dan mengambil nama pertama: sesudahnya `u.greet("ada")` bisa di-build dan
+`util.greet("ada")` gagal dengan `undeclared identifier: util`. Yang tidak ia lakukan adalah menyembunyikan nama tanpa
+kualifikasi — `greet("ada")` tetap berfungsi, karena alias mengganti kualifier, bukan simbol yang di-import.
 
-`import util except greet` mengimpor semuanya kecuali `greet`, dan memanggil `greet` lalu gagal sebagai identifier
-yang tidak dideklarasikan. Daftarnya tidak diperiksa terhadap apa yang diekspor modul: menyebut routine privat di
-sana diterima diam-diam, jadi salah ketik di daftar `except` tidak mempersempit apa pun dan tidak melaporkan apa
-pun.
+`import util except greet` meng-import semuanya kecuali `greet`, dan memanggil `greet` lalu gagal sebagai identifier
+yang tidak dideklarasikan. Daftarnya tidak diperiksa terhadap apa yang diekspor modul: menyebut nama yang tidak ada
+di dalamnya diterima diam-diam (`import util except nosuch` bisa di-build, dan `greet` tetap bisa dipanggil), jadi
+salah ketik di daftar `except` tidak mempersempit apa pun dan tidak melaporkan apa pun.
 
-`from util import greet` mengimpor satu nama itu saja dan tidak yang lain; routine kedua yang diekspor dari modul
-yang sama jadi tidak dideklarasikan. Menyebut routine privat di sana ditolak dengan pesan `undeclared identifier`
-yang sama.
+`from util import greet` meng-import satu nama itu dan tidak lebih; routine kedua yang diekspor dari modul yang sama
+tidak dideklarasikan. Menyebut routine privat di sana diterima tanpa diagnostik, seperti typo di daftar `except`; panggilan pertama ke sana
+ditolak dengan pesan `undeclared identifier` yang sama.
 
-`from util import nil` tidak mengimpor nama apa pun dan mempertahankan bentuk berkualifikasi, yang merupakan cara
-sebuah modul dipakai sepenuhnya lewat panggilan `util.name`. Ia berpasangan dengan bagian berikutnya: routine
-yang menempel ke sebuah tipe tetap resolve walau tidak ada yang diimpor tanpa kualifikasi.
+`from util import nil` tidak meng-import nama sama sekali dan mempertahankan bentuk berkualifikasi, itulah cara sebuah
+modul bisa dipakai sepenuhnya lewat pemanggilan `util.name`. Ini berpadu dengan bagian berikutnya: routine yang menempel
+ke sebuah tipe tetap bisa di-resolve walaupun tidak ada yang di-import tanpa kualifikasi.
 
 ## Routine yang menempel ke tipe argumen
 
-Inilah aturan yang membuat sebuah panggilan ter-compile padahal tidak ada apa pun di scope yang mendeklarasikan
-routine itu. `doc/language.md:1280-1315` menyebutkannya: untuk tiap argumen yang tipenya tipe nominal yang
-dideklarasikan di modul lain, routine top-level yang diekspor dari modul itu dengan nama panggilan tersebut dan
-sebuah parameter bertipe itu ikut jadi kandidat, seolah diimpor. Tipe itu boleh berada di balik `var`, `sink`,
-`lent`, `out`, `ref` atau `ptr`, dan untuk instance generic yang dipakai adalah modul yang mendeklarasikan
-generic-nya.
+Inilah aturan yang membuat sebuah pemanggilan ter-compile saat tidak ada yang di scope mendeklarasikan routine-nya.
+`doc/language.md:1389-1426` menyatakannya: untuk setiap argumen yang tipenya adalah tipe nominal yang dideklarasikan di
+modul lain, routine top-level yang diekspor dari modul itu dengan nama pemanggilan dan sebuah parameter bertipe itu
+ikut menjadi kandidat, seolah-olah di-import. Tipenya boleh berada di balik `var`, `sink`, `lent`, `out`, `ref` atau
+`ptr`, dan untuk instance generik, modul yang dimaksud adalah modul yang mendeklarasikan generiknya.
 
-Jadi ini ter-compile dengan hanya tipenya diimpor:
+Jadi ini ter-compile hanya dengan tipenya yang di-import:
 
 ```nim
 # inner.nim
@@ -199,18 +202,18 @@ let t = Thing(v: 3)
 show(t)
 ```
 
-`show` resolve dan `banner` tidak, karena `banner` tidak pernah menyebut `Thing`. Batasnya adalah daftar parameter,
-bukan modulnya: routine dari modul yang sama yang mengambil tipe itu bisa diraih, dan yang tidak mengambilnya
-tidak. Ini juga bukan modul si argumen secara umum — routine yang dideklarasikan di modul ketiga yang kebetulan
-mengambil `Thing` tidak menempel, dan tetap tak terlihat kecuali diimpor.
+`show` ter-resolve dan `banner` tidak, karena `banner` tidak pernah menyebut `Thing`. Batasnya ada pada daftar
+parameter, bukan pada modul: routine dari modul yang sama yang menerima tipe itu bisa dijangkau, dan yang tidak
+menerimanya tidak. Bukan juga modul argumennya secara umum — routine yang dideklarasikan di modul ketiga yang kebetulan
+menerima `Thing` tidak ikut menempel, dan tetap tidak terlihat kecuali modul itu di-import.
 
-Dua konsekuensi penting dalam praktik. Sebuah modul bisa diimpor dengan `from m import nil` dan tetap dipakai
-lewat routine tipe-tipenya, berkualifikasi atau tidak. Dan routine yang tidak diekspor tidak pernah menempel, jadi
-menandai routine privat sudah cukup untuk mengeluarkannya dari pencarian ini juga.
+Dua konsekuensi penting dalam praktik. Sebuah modul bisa di-import dengan `from m import nil` dan tetap dipakai lewat
+routine tipe-tipenya, berkualifikasi atau tidak. Dan routine yang tidak diekspor tidak pernah menempel, jadi menjadikan
+sebuah routine privat sudah cukup untuk membuatnya keluar dari lookup ini juga.
 
 ## `export` meneruskan
 
-Modul yang membungkus modul lain bisa meneruskannya, supaya pemanggilnya tidak perlu mengimpor keduanya:
+Sebuah modul yang membungkus modul lain bisa meneruskannya, sehingga pemanggilnya tidak perlu meng-import keduanya:
 
 ```nim
 # support/report.nim
@@ -218,22 +221,27 @@ import shapes
 export shapes
 ```
 
-Sesudah itu, berkas yang mengimpor `support/report` melihat `Shape`, `shape` dan `describe` tanpa mengimpor
-`shapes`. Penerusan juga bisa menyebut satu simbol, `export shapes.Shape`, dan tipenya menyeberang sementara
-routine lain modul itu tidak — kecuali yang menempel padanya, yang datang lewat aturan bagian sebelumnya.
+Sesudah itu, berkas yang meng-import `support/report` melihat `Shape`, `shape` dan `describe` tanpa meng-import
+`shapes`. Kualifier `shapes.` juga tetap berfungsi untuk `export shapes` seluruh modul, dan sample bergantung padanya.
 
-Nama dalam statement `export` adalah nama modul, bukan path, dan ia resolve seperti import: relatif terhadap
-berkas yang mengekspornya. Modul di dalam subdirektori karena itu mengimpor saudaranya sebagai `import shapes`,
-bukan `import support/shapes`, dan mengekspornya dengan cara yang sama.
+Forwarding juga bisa menyebut satu simbol, `export shapes.Shape`. Maka tipenya menyeberang, tetapi nama modulnya tidak:
+`shapes.describe(s)` ditolak dengan `undeclared identifier: shapes`. Routine milik modul tetap sampai ke importer
+kalau ia menempel ke tipe itu, seperti aturan bagian sebelumnya, jadi `describe(s)` berfungsi dan routine yang tidak
+menerima `Shape` tidak. Pertahankan bentuk seluruh-modul kalau pemanggil membutuhkan kualifier.
 
-Pembedaan terakhir itu bukan soal kerapian. Operand `export` yang bukan nama polos atau `module.name` — path adalah
-cara realistis memicunya, tapi `export 3` yang telanjang sudah cukup — tidak pernah melaporkan apa pun: front end
-berputar di CPU penuh dan membengkakkan memori tanpa satu baris output, dan ia tidak berhenti sendiri. Kegagalannya
-ada di statement export itu, bukan di resolusi path, jadi `import` yang benar di atasnya tidak menyelamatkan build.
+Nama dalam statement `export` adalah nama modul, bukan path, dan ia di-resolve seperti import: relatif terhadap berkas
+yang melakukan export. Modul di dalam subdirektori karena itu meng-import saudaranya sebagai `import shapes`, bukan
+sebagai `import support/shapes`, dan mengekspornya dengan cara yang sama.
+
+Pembedaan terakhir itu bukan kosmetik. Operand `export` yang bukan nama polos atau `module.name` — path adalah cara
+realistis untuk mengenainya, tetapi `export 3` polos sudah cukup — tidak pernah melaporkan apa pun: front end berputar
+dengan CPU penuh dan memakan memori tanpa output, dan ia tidak berhenti sendiri. Terukur di pin ini: `export 3` dan
+`export support/shapes` masing-masing berjalan sampai batas 60 detik dan keluar dengan 142, tanpa pesan. Kegagalannya
+ada di statement export, bukan di resolve path-nya, jadi `import` yang benar di atasnya tidak menyelamatkan build.
 
 ## `include`
 
-`include` bukan import. Ia menempelkan teks berkas ke modul yang meng-include berkas itu, jadi tidak ada yang diekspor dan
+`include` bukan import. Ia menempelkan teks berkas ke modul yang meng-include, sehingga tidak ada yang diekspor dan
 tidak ada visibilitas yang berlaku:
 
 ```nim
@@ -245,24 +253,24 @@ include part
 echo twice(4)
 ```
 
-Itu mencetak `8` tanpa `*` di mana pun, karena `twice` sekarang adalah deklarasi milik `main`. Pakai `include`
-untuk memecah body satu modul ke beberapa berkas, jangan untuk berbagi kode antar modul: apa yang dideklarasikan
-berkas yang di-include menjadi milik peng-include-nya, termasuk nama privatnya.
+Itu mencetak `8` tanpa `*` di mana pun, karena `twice` sekarang adalah deklarasi `main`. Pakai `include` untuk memecah
+body satu modul ke beberapa berkas, jangan pernah untuk berbagi kode antar modul: apa yang dideklarasikan berkas yang
+di-include menjadi milik pengirimnya, termasuk nama-nama privatnya.
 
 ## Siklus
 
-Dua modul yang saling mengimpor ditolak:
+Dua modul yang saling meng-import ditolak:
 
 ```
 Error: import cycle: 'b.nim' imports 'a.nim' without {.cyclic.}; every import on a cycle needs it
 ```
 
-Pragma pada tiap import di siklus itu membuatnya build. Ia opt-in yang disengaja, dan pesannya menyebut berkas dan
-import yang kurang, jadi perbaikannya tertulis jelas: pasang `{.cyclic.}` di keduanya.
+Pragma pada setiap import di dalam siklus membuatnya ter-build. Ini opt-in yang disengaja, dan pesannya menyebut berkas
+dan import yang kekurangan pragma itu, jadi perbaikannya dijabarkan: taruh `{.cyclic.}` di keduanya.
 
 ## Saat dua modul mengekspor nama yang sama
 
-Dua import yang membawa nama sama membuat panggilannya ambigu, dan pesannya mendaftar kedua deklarasi dengan
+Dua import yang membawa nama yang sama membuat pemanggilan ambigu, dan pesannya mendaftar kedua deklarasi beserta
 berkas dan baris masing-masing:
 
 ```
@@ -271,23 +279,27 @@ proc (n: int64) (declared in one.nim(2, 1))
 proc (n: int64) (declared in two.nim(2, 1))
 ```
 
-Perbaikannya adalah mengeluarkan satu sisi dari import polos: `import one except show`, atau `one.show(...)` yang
-berkualifikasi, atau mempersempit kedua sisi, `from one import show` bersama `from two import nil`. `from` di satu
-sisi saja tidak menyelesaikannya selama sisi lain masih import polos — kedua deklarasi tetap di scope dan
-panggilannya tetap ambigu.
+Perbaikannya adalah mengeluarkan satu sisi dari import polos: `import one except show`, atau pemanggilan berkualifikasi
+`one.show(...)`, atau mempersempit kedua sisi, `from one import show` bersama `from two import nil`. `from` di satu sisi
+saja tidak menyelesaikannya selama sisi lain masih import polos — kedua deklarasi tetap ada di scope dan pemanggilannya
+tetap ambigu. Terukur: `from one import show` dengan `import two` ditolak, dan pasangan yang sama dengan
+`from two import nil` di-build dan mencetak `one 3`.
 
 ## Global mutable melintasi batas modul
 
-`var` yang diekspor bukan shared state yang diharapkan pembaca. Penulisan langsung ke sana dari body routine
-ditolak, di modulnya sendiri maupun di modul lain:
+`var` yang diekspor bukan state bersama seperti yang diharapkan pembaca. Sebuah body routine yang membacanya atau
+menulisnya ditolak, di modul sendiri maupun di modul lain:
 
 ```
-util.nim(5, 7) Error: unsynchronized access to global variable 'counter'; pass it to a `.sync` routine or use `{.cast(assumeSync).}`
+util.nim(3, 21) Error: unsynchronized access to global variable 'counter'; pass it to a `.sync` routine or use `{.cast(assumeSync).}`
 ```
 
-Statement level modul dikecualikan, karena inisialisasi modul berjalan single-threaded, jadi `counter = 9` di
-atas berkas ter-compile dan bekerja. Body routine butuh pemeriksaan itu dimatikan untuk akses tersebut, dan
-`{.cast(assumeSync).}:` di sekitar blok melakukannya:
+Pesan di atas untuk `proc show*() = echo counter` di `util.nim`. Penulisan dari body routine, `inc counter`, ditolak
+dengan cara yang sama.
+
+Statement level-modul dikecualikan, karena inisialisasi modul berjalan single-threaded, jadi `counter = 9` di awal
+berkas ter-compile dan berfungsi. Body routine perlu pengecekannya dimatikan untuk akses itu, dan `{.cast(assumeSync).}:`
+di sekitar blok melakukannya:
 
 ```nim
 proc bump() =
@@ -295,40 +307,44 @@ proc bump() =
     inc counter
 ```
 
-Saran di pesan itu adalah jalur keempat dan ia nyata: serahkan global itu — atau salah satu field atau elemennya —
-ke parameter `var` atau `ptr` sebuah routine `.sync`, yang boleh routine tulisan kamu sendiri:
-`proc own(p: var int) {.sync.}` lalu `own(counter)` build dan menaikkan nilainya. `.sync` dipercaya, bukan diperiksa.
-Jadi jalurnya adalah statement level modul, `{.cast(assumeSync).}:`, `{.feature: "assumeSync".}`, dan routine
-`.sync`. Keempatnya janji yang kamu buat, bukan pemeriksaan yang dibuang compiler.
+Saran pesan itu sendiri adalah jalur keempat dan itu nyata: serahkan global — atau salah satu field atau elemennya — ke
+parameter `var` atau `ptr` sebuah routine `.sync`, yang boleh kamu tulis sendiri: `proc own(p: var int) {.sync.}` lalu
+`own(counter)` ter-build, dan dua panggilan seperti itu diikuti pembacaan di bawah `{.cast(assumeSync).}` mencetak `2`. `.sync` dipercaya, tidak diperiksa. Jadi jalurnya
+adalah statement level-modul, `{.cast(assumeSync).}:`, `{.feature: "assumeSync".}`, dan routine `.sync`. Keempatnya
+adalah janji yang kamu buat, bukan pemeriksaan yang dijatuhkan compiler. Fitur itu adalah pragma modul:
+`{.feature: "assumeSync".}` di awal modul membiarkan routine-nya membaca global tanpa cast (baris manualnya ada di
+`doc/language.md:5454`).
 
 ## Dua tempat manual tidak cocok dengan pin
 
-Statement import diterima di dalam body routine, padahal `doc/language.md` bilang ia hanya boleh di level top, dan
-ia berlaku untuk seluruh modul: panggilan sesudah routine yang memuat import itu juga build. Bab ini mengajar
-bentuk top-level. Yang lain lebih buruk. Operand `export` yang bukan nama memutar front end tanpa output alih-alih
-gagal, seperti yang bagian `export` sebutkan. Keduanya ada di catatan review dan di `ERRATA.md`; tidak satu pun
-mengubah apa yang diajarkan bab ini.
+Statement import diterima di dalam body routine. `doc/language.md:5096` menyatakan ia hanya boleh di level top, tetapi
+routine dengan `import util` di body-nya ter-build, dan import itu berlaku untuk seluruh modul: pemanggilan sesudah
+routine yang memuat import itu juga ter-build. Bab ini mengajarkan bentuk top-level. Yang lain lebih buruk. Operand
+`export` yang bukan nama memutar front end tanpa output alih-alih gagal, seperti yang dijelaskan di bagian `export`.
+Keduanya ada di catatan review dan di `ERRATA.md`; tidak satu pun mengubah apa yang diajarkan bab ini.
 
 ## Nim 2 delta
 
-*Apa yang Nim 2 lakukan.* Modul juga sebuah berkas, `*` berarti ekspor, dan `import x as y`, daftar `except` serta
-`from ... import` ada dengan ejaan yang sama. Nim 2 juga menyuntikkan `system` ke mana-mana, jadi `echo` tidak
-butuh import, dan resolusi overload-nya tidak mencapai modul sebuah tipe untuk panggilan biasa.
+*Apa yang Nim 2 lakukan.* Modul juga berupa berkas, `*` berarti export, dan `import x as y`, daftar `except` serta
+`from ... import` ada dengan ejaan yang sama. Nim 2 juga menyuntikkan `system` di mana-mana, jadi `echo` tidak butuh
+import (terukur di Nim 2.4.4), dan resolusi overload-nya tidak menjangkau modul sebuah tipe untuk pemanggilan biasa:
+dengan hanya `from inner import Thing` di scope, `show(Thing(v: 3))` ditolak sebagai identifier yang tidak
+dideklarasikan (terukur di Nim 2.4.4).
 
-*Apa yang Nimony lakukan.* Ejaannya bertahan; dua kebiasaan tidak. Tiap modul mengimpor `std/syncio` sebelum ia
-meng-echo, dan sebuah panggilan bisa menemukan routine yang menempel ke tipe argumennya walau modul itu diimpor
+*Apa yang Nimony lakukan.* Ejaannya bertahan; dua kebiasaan tidak. Setiap modul meng-import `std/syncio` sebelum
+mencetak, dan sebuah pemanggilan bisa menemukan routine yang menempel ke tipe argumennya walaupun modul itu di-import
 dengan `from m import nil`. Aturan variabel yang diekspor juga baru dalam praktik: global mutable ditolak dari body
-routine kecuali pemeriksaannya dimatikan untuk akses itu.
+routine, untuk pembacaan maupun penulisan, kecuali pengecekannya dimatikan untuk akses itu.
 
-*Apa yang rusak kalau kebiasaannya dibawa.* Modul yang disalin dari Nim 2 gagal build pada `echo` sampai
-`std/syncio` diimpor, dan import yang diganti nama sebagai cara menyembunyikan nama tidak menyembunyikannya —
-`import util as u` tetap membuat `greet` bisa dipanggil. Raih `from` atau `except` saat yang kamu maksud adalah
-mempersempit.
+*Apa yang rusak kalau kebiasaannya dibawa.* Modul yang disalin dari Nim 2 gagal di-build pada `echo` sampai
+`std/syncio` di-import, dan import berganti nama yang dipakai untuk menyembunyikan nama tidak benar-benar
+menyembunyikannya — `import util as u` tetap membiarkan `greet` bisa dipanggil. Pakai `from` atau `except` ketika
+yang kamu maksud adalah mempersempit.
 
 ## Samples
 
 `samples/16-modules-visibility/modules.nim`, dengan tiga berkas di bawah `samples/16-modules-visibility/support/`,
-di-compile dan dijalankan di pin commit:
+dikompilasi dan dijalankan di commit yang di-pin di kedua backend:
 
 ```
 $ nimony c -r samples/16-modules-visibility/modules.nim
@@ -340,24 +356,21 @@ note: square
 square has 4 sides
 ```
 
-Enam baris, dengan urutan itu. Yang pertama masuk lewat modul yang diteruskan ulang, yang kedua dari routine yang
-ditambahkan modul itu, yang ketiga routine yang sama dipanggil lewat nama modul, dan tiga terakhir menunjukkan
-routine modul kedua, routine berkas yang di-include, dan pembacaan field. `tools/verify-samples.sh` mengompilasi
-dan menjalankannya bersama sisa buku dan tidak membandingkan stdout, jadi enam baris ini yang diperiksa dengan mata.
+Enam baris, dalam urutan itu, dan `nimony n -r` mencetak enam baris yang sama. Yang pertama datang lewat modul yang
+diteruskan, yang kedua dari routine yang ditambahkan modul itu, yang ketiga adalah routine yang sama dipanggil lewat
+nama modul, dan tiga yang terakhir memperlihatkan routine dari modul kedua, routine dari berkas yang di-include, dan
+pembacaan field. `tools/verify-samples.sh` meng-compile dan menjalankannya di kedua backend bersama sisa buku, dan
+tidak membandingkan stdout, jadi enam baris ini adalah hal yang dicek dengan mata.
 
 ## Cek
 
-1. Pecah program satu berkas jadi dua, ekspor hanya routine yang dibutuhkan yang lain. Baca pesan yang kamu dapat
-   sebelum menambahkan `*`, lalu tambahkan dan pastikan tidak ada yang lain berubah.
-2. Ambil `Point` dari bab ini dan bangun satu dari `main` tanpa menyebut `x`. Cetak `p.y`, lalu tambahkan
-   routine di modul yang mencetak `p.x` dan terangkan kenapa nilai yang kamu lihat adalah `0`.
-3. Ubah `import util` jadi `from util import nil` dan buat tiap panggilan berkualifikasi. Lalu hapus kualifikasi
-   dari panggilan yang argumennya tipe yang diekspor itu dan terangkan kenapa ia tetap build.
-4. Buat dua modul saling mengimpor, baca pesan siklusnya, lalu tambahkan `{.cyclic.}` di tempat yang diminta.
-   Sebutkan apa yang harus kamu ubah di modul kedua, bukan hanya yang pertama.
-5. Ekspor sebuah `var` dan tulis dari body routine. Baca pesannya, lalu perbaiki dengan `{.cast(assumeSync).}` dan
-   tulis apa yang kamu janjikan ke compiler.
-
-## Chapter checklist
-
-`draft 2026-11-13 · tech_review Momo 2026-11-13 · editorial_pass 2026-11-13 · frozen 2026-11-13`
+1. Pecah program satu berkas menjadi dua, dengan mengekspor hanya routine yang dibutuhkan berkas lain. Baca pesan yang
+   kamu dapat sebelum menambahkan `*`, lalu tambahkan dan pastikan tidak ada yang lain berubah.
+2. Ambil `Point` dari bab ini dan bangun satu dari `main` tanpa menyebut `x`. Cetak `p.y`, lalu tambahkan routine di modul
+   yang mencetak `p.x` dan jelaskan kenapa nilai yang kamu lihat adalah `0`.
+3. Ubah `import util` menjadi `from util import nil` dan buat setiap pemanggilan berkualifikasi. Lalu hapus kualifikasi
+   dari satu pemanggilan yang argumennya tipe yang diekspor, dan jelaskan kenapa ia tetap ter-build.
+4. Buat dua modul saling meng-import, baca pesan siklusnya, lalu tambahkan `{.cyclic.}` di tempat yang diminta. Sebutkan
+   apa yang harus kamu ubah di modul kedua, bukan hanya di yang pertama.
+5. Ekspor sebuah `var` dan tulis dari body routine. Baca pesannya, lalu perbaiki dengan `{.cast(assumeSync).}` dan tulis
+   apa yang kamu janjikan kepada compiler.

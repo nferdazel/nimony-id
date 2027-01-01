@@ -73,26 +73,29 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: "Install Nim 2.4.0 for the toolchain build"
-        uses: jiro4989/setup-nim-action@08957181dc5baf5f8446497598f798020a03e66a # v2
-        with:
-          nim-version: '2.4.0'
-
-      - name: "Cache Nimony 4ba90a7"
+      # The pinned toolchain is the official nimony 6.0.0 archive (tag v6.0.0, commit
+      # a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff). The archive is checked against
+      # tools/nimony-6.0.0.sha256 before it is unpacked; the release publishes no checksums of its own.
+      - name: "Cache Nimony 6.0.0"
         id: nimony
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/.local/opt/nimony/4ba90a7
-          key: nimony-${{ runner.os }}-${{ runner.arch }}-4ba90a7-nim-2.4.0
+          path: ~/.local/opt/nimony/6.0.0
+          key: nimony-6.0.0-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/nimony-6.0.0.sha256') }}
 
-      - name: "Build Nimony 4ba90a7 on a cache miss"
+      - name: "Install Nimony 6.0.0 on a cache miss"
         if: steps.nimony.outputs.cache-hit != 'true'
+        env:
+          ARCHIVE: nimony-6.0.0-a02d1c5c4-linux_amd64.tar.xz
         run: |
-          mkdir -p "$HOME/.local/opt/nimony"
-          git clone https://github.com/nim-lang/nimony.git "$HOME/.local/opt/nimony/4ba90a7"
-          cd "$HOME/.local/opt/nimony/4ba90a7"
-          git checkout 4ba90a781b0b22d0821efaa153c129c37cef6143
-          nim c -r src/hastur/hastur build all
+          set -euo pipefail
+          dest="$HOME/.local/opt/nimony/6.0.0"
+          mkdir -p "$dest"
+          curl -fsSL -o "$RUNNER_TEMP/$ARCHIVE" \
+            "https://github.com/nim-lang/nimony-website/releases/download/nightly-6.0.0-a02d1c5c4/$ARCHIVE"
+          (cd "$RUNNER_TEMP" && grep " $ARCHIVE\$" "$GITHUB_WORKSPACE/tools/nimony-6.0.0.sha256" | sha256sum -c -)
+          tar -xJf "$RUNNER_TEMP/$ARCHIVE" -C "$dest" --strip-components=1
+          test -x "$dest/bin/nimony"
 
       - name: "Cache Quarto runtime"
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

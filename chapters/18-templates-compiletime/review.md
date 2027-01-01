@@ -1,5 +1,141 @@
 # Chapter 18 — technical review
 
+## Re-pin to nimony 6.0.0 (2026-12-31, status drafting, tech_review pending)
+
+Pin: `a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff` (nimony 6.0.0, tag v6.0.0). Toolchain: `~/.local/opt/nimony/6.0.0`.
+Source for every citation: the clone `~/.local/opt/nimony/src-6.0.0`. Probe labels `probes/g5/...` name the probe
+files of the g5 pass. Those files are not in the repository. Host Nim 2.4.0 is not installed. The closing pass ran the
+Nim 2 side on host Nim 2.4.4 (Homebrew) instead. Closing-pass probes are named `c18-*` and `nim2/n18*.nim`; they lived in
+a scratch directory under `/tmp/chapv-c.*` and are not in the repository.
+
+### Claim table
+
+Verdicts: HOLDS, CHANGED (true, new detail), BROKEN (false at 6.0.0, text rewritten), NEW (added), UNVERIFIED (gap).
+Exit is the process exit code of the compile or run. `1` means the compile was refused.
+
+| # | Claim | Verdict | Probe | Exit |
+|---|---|---|---|---|
+| 1 | `template twice(x: untyped)`; `echo twice(3)` is 6 | HOLDS | probes/g5/p18b/e0_twice_ok.nim | 0 |
+| 2 | `twice` with `seq[int]` fails; message shows the substituted source | HOLDS | probes/g5/p18/d1b_twice_seq.nim | 1 |
+| 3 | `Plain(n: 1) + Plain(n: 1)` trace at `main.nim(5, 1)` and `(4, 41)` | HOLDS | probes/g5/p18/d2_plain_trace.nim | 1 |
+| 4 | Hygiene: `bump()` gives 99; module `tmp` stays 1 | HOLDS | probes/g5/p18/d3_bump_hygiene.nim | 0 |
+| 5 | `declared(acc)` is `false` after `twice(21)` | HOLDS | probes/g5/p18/d4_declared.nim | 0 |
+| 6 | Template body resolves `helper` in module scope | HOLDS | probes/g5/p18/d5_helper.nim | 0 |
+| 7 | `withValue(5): echo local` gives `undeclared identifier: local` | HOLDS | probes/g5/p18/d6_withvalue.nim | 1 |
+| 8 | Manual passing-block example (`doc/language.md:4991-5041`): `untyped` version compiles | BROKEN as a manual claim; the book now says the compiler refuses it (manual disagrees) | probes/g5/w18/manual_untyped.nim, manual_typed.nim | 1 / 1 |
+| 9 | `{.inject.}` on `proc report` and `let limit` | HOLDS | probes/g5/p18/d7_inject.nim | 0 |
+| 10 | `{.dirty.}` with module-level `{.feature: "untyped".}` sees the caller's `x` | HOLDS | probes/g5/p18/d8_dirty_feature.nim | 0 |
+| 11 | A dirty template publishes its local to the caller | HOLDS | probes/g5/p18/d8d_dirty_local_publish.nim | 0 |
+| 12 | `{.feature: "untyped".}` inside a routine body | NEW (refused, text added) | probes/g5/p18/d8c_feature_in_body.nim | 1 |
+| 13 | `template addOne(x: int)` refuses `addOne("s")` | HOLDS | probes/g5/p18/d9_addone.nim | 1 |
+| 14 | `template bump(x: var int)` leaves the caller at 7 | HOLDS | probes/g5/p18/d10_bump_var.nim | 0 |
+| 15 | `varargs[untyped]`: `echo args` refused | HOLDS | probes/g5/p18/d11a_varargs_echo.nim | 1 |
+| 16 | `varargs[untyped]`: `args.len` refused | CHANGED (message is `undeclared field: 'len' for type varargs[untyped]`, not `len(1)`) | probes/g5/p18/d11c_varargs_len.nim | 1 |
+| 17 | `varargs[untyped]`: `for a in args` refused | CHANGED (`items(args)`, `expected: typedesc[T] but got: varargs[untyped]`) | probes/g5/p18/d11d_varargs_for.nim | 1 |
+| 18 | `varargs[untyped]`: `discard args` builds | HOLDS | probes/g5/p18/d11b_varargs_discard.nim | 0 |
+| 19 | `typed` template: `typedSlot(41)` refused | CHANGED (refused, but at the template definition, not because of the call: with no call at all, `template typedSlot(x: typed) = echo x` gives `main.nim(2, 32) Trace: instantiation from here` and the eleven `[2] expected: ... but got: typed` lines at `syncio.nim(516, 5)`) | probes/g5/p18/d12a_typed_echo.nim; c18-typed-nocall; c18-typed-call | 1 / 1 / 1 |
+| 20 | `typedSlot(notDeclared)` builds with no diagnostic | WRONG as the prose states it. It builds only when the body does not use `x` (`= discard` prints `built`). With the chapter's `= echo x` body nothing builds (row 19), and the call adds `main.nim(3, 11) Error: undeclared identifier: notDeclared`. With `= discard x` the call alone gives the same `undeclared identifier`. So the argument is resolved at the call when the body uses it, and "The argument is not even resolved at the call" is false | c18-typed-undecl-discard; c18-typed-undecl; c18-typed-undecl-discardx | 0 / 1 / 1 |
+| 21 | `template passThrough(x: typed): int` refused | HOLDS (also refused with no call: `main.nim(2, 39) Error: type mismatch: got: typed but wanted: int64`) | probes/g5/p18/d12c_typed_passthrough.nim; c18-passthrough-nocall | 1 / 1 |
+| 22 | `let v = note("hi")`: no-type error, then a second error at `echo v` | HOLDS | probes/g5/p18/d13_note.nim | 1 |
+| 23 | Bare `greet` (no parentheses): `undeclared identifier: greet` | HOLDS | probes/g5/p18/d14_bare_name.nim | 1 |
+| 24 | Nim 2.4.0 runs both `typed` templates and prints 41 and 42 | HOLDS on Nim 2.4.4 (2.4.0 itself not installed): prints `41`, `42`. Nim 2.4.4 refuses `typedSlot(notDeclared)` with `undeclared identifier: 'notDeclared'` | `nim c -r` of nim2/n18a.nim; `nim c` of nim2/n18b.nim | 0 / 1 |
+| 25 | `const Six = twice(3)` is 6 | HOLDS | probes/g5/p18b/e0_twice_ok.nim | 0 |
+| 26 | Folded values: 21, 12, 5, 4, `n`, 0 | HOLDS | probes/g5/p18b/e1_consts.nim | 0 |
+| 27 | `const X = runtime` (a `let`): `undeclared identifier: runtime` | HOLDS | probes/g5/p18b/e2_let_to_const.nim | 1 |
+| 28 | `const A = B` before `const B`: `undeclared identifier: B` | HOLDS | probes/g5/p18b/e3_const_order.nim | 1 |
+| 29 | `Floor = 2` on a `const`: `cannot mutate expression Floor` | HOLDS | probes/g5/p18b/e4_mutate.nim | 1 |
+| 30 | Routine folding: 9, 120, 30, 6, seq and string grown in a routine | HOLDS | probes/g5/p18b/e5_fold_routines.nim; f1_seq_last.nim | 0 / 0 |
+| 31 | `const Len = Table.len` on a named seq constant fails | HOLDS (positions now `main.nim(3, 18)`) | probes/g5/p18b/e6_named_seq_len.nim | 1 |
+| 32 | `(@[4, 5]).len` is 2 and `len(@[1, 2, 3])` is 3 | HOLDS | probes/g5/p18b/e6b_paren_seq_len.nim | 0 |
+| 33 | Runtime `Table.len` and `Table[1]` work | HOLDS | probes/g5/p18b/e6c_runtime_seq_len.nim | 0 |
+| 34 | `[10, 20, 30][5]` constant: `cannot evaluate expression at compile time` | HOLDS | probes/g5/p18b/e7_oob.nim | 1 |
+| 35 | `127'i8 + 1'i8`: `expression overflow at compile time` | HOLDS | probes/g5/p18b/e8_overflow.nim | 1 |
+| 36 | `writeFile` in a folded routine: the constant is 40, the terminal stays empty | CHANGED (needs `try`; without it refused) | probes/g5/p18b/f2_writefile_notry.nim; probes/g5/p18c/e9_writefile_fold.nim | 1 / 0 |
+| 37 | `array[Width, int]` and `array[slots(), int]` build | HOLDS | probes/g5/p18b/e10_array_len.nim | 0 |
+| 38 | Array constructor keys must be constants | NEW | probes/g5/p18b/e11_array_key_let.nim; f3_arr_let_module_var.nim; e11b_array_key_const.nim; e11c_array_key_runtime_build.nim | 1 / 1 / 0 / 1 |
+| 39 | Sample `templates.nim` prints the seven lines | HOLDS | probes/g5/s18/templates.nim | 0 |
+| 40 | `macro` with an `untyped` parameter still compiles and runs | HOLDS | probes/g5/p18d/m2_macro_untyped_value.nim | 0 |
+| 41 | Arity distinguishes two templates named `tag` | HOLDS | probes/g5/p18e/a_arity.nim | 0 |
+| 42 | Deferred binding: a routine declared below the template and above the call resolves | HOLDS | probes/g5/p18e/b2_defer.nim | 0 |
+| 43 | `{.gensym.}` explicit: the caller's `tmp` stays 1 | HOLDS | probes/g5/p18e/c_gensym.nim | 0 |
+| 44 | `const` inside a routine body is legal | HOLDS. Cost: `const K = fact(7)` inside `useIt` is emitted as the literal `IL64(5040)` in the generated C (`result_1 = ((NI64)(x_0 + ((NI64)IL64(5040))))`), and no `fact` appears in the C file, so no per-call work. Prints `5041`, `5042` | probes/g5/p18e/f_const_in_routine.nim; c18-const-in-routine (`nimcache/c/mai3r4ykk/mai3r4ykk.c:507`) | 0 / 0 |
+| 45 | Object fields inject by default (`addDecl`) | HOLDS (source `semuntyped.nim:216-219`; probe: a template declares `type Pt {.inject.} = object` with field `xx`, and the caller's `Pt(xx: 3)` and `p.xx` print `3`, c and n. Without `{.inject.}` on the type, `Pt` itself is `undeclared identifier`) | c18-field-inject; c18-type-noinject | 0 / 1 |
+| 46 | A routine that prints while evaluated prints nothing at the terminal | HOLDS. Mechanism traced: `forwardToExecute` (`expreval.nim:286-317`) calls `executeExpr`, which builds a program that writes its value to a `.out.nif` file (`exprexec.nim:889-891`); `runEval` runs it through `runProgram`, which captures the output with `execCmdEx` (`semos.nim:1153`); on exit 0 the output is dropped and the value is read from the `.out.nif` (`semos.nim:1245-1249`); on a failure the output becomes the error text (`:1242-1244`) | probes/g5/p18e/e_noisy_fold.nim; source | 0 |
+
+Row 8 was UNVERIFIED in the g5 pass and is now probed. The manual says the `untyped` version compiles. The compiler
+refuses it under `nimony c` and `nimony n`.
+
+### Sample verification
+
+| Command (scratch copy) | Exit | Output lines | Identical to log block |
+|---|---|---|---|
+| `nimony c -r samples/18-templates-compiletime/templates.nim` | 0 | 7 | yes (`6`, `100`, `report ready`, `3`, `3`, `9`, `6`) |
+| `nimony n -r samples/18-templates-compiletime/templates.nim` | 0 | 7 | yes |
+
+### Citations re-located (old to new, clone `src-6.0.0`)
+
+| Old (0.6.3) | New (6.0.0) | Note |
+|---|---|---|
+| `doc/language.md:4504-4510` | `doc/language.md:4954-4956` | "A template is a simple form of a macro" |
+| `src/nimony/semuntyped.nim:214-232` | `src/nimony/semuntyped.nim:213-231` | `addDecl` |
+| `src/nimony/semuntyped.nim:183-191` | `src/nimony/semuntyped.nim:184-193` | `symBinding`; `GensymP` at 190, `InjectP` at 191 |
+| `doc/language.md:4566-4583` | `doc/language.md:4991-5041` | "Passing a code block to a template" |
+| `doc/porting.md:262-282` | `doc/porting.md:281-296` | "Dirty templates that use caller-scope identifiers" |
+| `doc/porting.md:255-262` | removed | the message `expression of type proc() must be discarded` is not in the 6.0.0 docs or `src` |
+| `doc/language.md:26-31` | `doc/language.md:27-33` | constant definition |
+| `doc/language.md:33` | `doc/language.md:34` | "the restrictions for this mechanism are currently undocumented" |
+| `src/nimony/expreval.nim:147-155` | `src/nimony/expreval.nim:147-151` | `error` and `cannotEval` templates; message at 151 |
+| `src/nimony/expreval.nim:466-472` | `src/nimony/expreval.nim:489-496` | overflow error at 494 |
+| `src/nimony/expreval.nim:283-320` | `src/nimony/expreval.nim:286-317` | `forwardToExecute` |
+
+New citations added: `src/nimony/sembasics.nim:497` (`makeTemplateSym`), `src/nimony/semuntyped.nim:216-219` (field
+default to `inject`).
+
+Re-located: 10 of 10 line citations that still describe a live behaviour. Removed: 1 (`doc/porting.md:255-262`).
+Not re-locatable: 0. The `doc/differences.md` and `doc/language.md` mentions without a line number needed no change.
+
+### Changed or removed claims
+
+- Frontmatter set to 6.0.0; `host_compiler` removed; `status: drafting`; `tech_review` and `editorial_pass` empty.
+  The dated "Chapter checklist" line and its heading are removed.
+- `{.dirty.}` section: the `feature` pragma must sit at module top level. Inside a routine body it is refused (row 12).
+- Passing-block section: the manual example and the compiler disagree on the `untyped` version. The chapter now states
+  the compiler result (row 8).
+- Statement or expression: the sentence about `expression of type proc() must be discarded` is removed.
+- `varargs[untyped]`: the `len(1)` and `items(1)` mechanism is removed. The chapter quotes the 6.0.0 messages (rows 16, 17).
+  `let x = args` and forwarding to another `varargs` slot are removed because they were not probed.
+- `typed`: the claim about the meta-type is marked as an inference from the messages. The Nim 2.4.0 comparison is
+  marked as not re-run (row 24).
+- Folding: the stdout-capture mechanism is removed. The probe shows only the observed behaviour (row 46). The
+  `writeFile` example now needs a `try` (row 36).
+- Constant in a routine body: the cost claim is marked as design intent (row 44).
+- Array constructor keys: new paragraph (row 38).
+- Nim 2 delta: the Nim 2.4.0 claim is marked as carried over from 0.6.3. The `{.feature: "untyped".}` placement rule is added.
+- Samples: `nimony n -r` added to both samples text blocks.
+
+### Open items for the human tech review
+
+1. The manual (`doc/language.md:4991-5041`) says the `untyped` passing-block version compiles. The compiler refuses it.
+   Decide whether to file this against the manual or the compiler, and whether the chapter should keep the manual text.
+2. Nim 2 comparisons: closed on host Nim 2.4.4, not 2.4.0. Row 24 holds (`41`, `42`). For the delta box, a
+   `{.dirty.}` template that echoes the caller's `y` prints `9` on Nim 2.4.4 with no feature pragma (`nim2/n18c.nim`).
+   The prose names 2.4.0; decide whether to keep that version name.
+3. Closed: the inference HOLDS, and the source supports it. The template body is checked at its definition with the
+   parameter's declared type: with no call, `echo x` fails with `got: typed` (probe `c18-typed-nocall`) and
+   `passThrough` fails with `got: typed but wanted: int64` (`c18-passthrough-nocall`). Without `{.untyped.}` or the
+   `untyped` feature, the body goes through `semProcBody` (`src/nimony/semdecls.nim:1628-1638`;
+   `untypedIsActive` at `:1509-1510`), and at the call a `typed` formal matches every argument
+   (`src/nimony/sigmatch.nim:2719-2722`). The prose sentence "an inference from the messages, not a claim checked in
+   the source" can be dropped. But see rows 19 and 20: the refusal is at the definition, and the claim that the
+   argument is not resolved at the call is false. The parent should decide on the prose.
+4. Closed: row 45 now has a probe (`c18-field-inject`, prints `3` under c and n).
+5. Closed: HOLDS from source. `ArratX` evaluation (`src/nimony/expreval.nim:1484-1503`) walks the folded elements to
+   position `i - low`; an index past the end or below zero leaves no result, and the code falls to
+   `cannotEval orig` (`:1504`, message at `:151`). There is no separate bounds error.
+6. Closed: row 44. The folded constant is a literal in the generated C, with no call to the routine that computed it.
+
+## Edisi 0.6.3 (tag v0.1.29)
+
 **Chapter:** Templates and Compile-Time Evaluation (`chapters/18-templates-compiletime/en.md`)
 **Status:** `drafting` · **Words:** 2,561 (body, frontmatter excluded) · **Claims:** 45
 **Pin:** `4ba90a781b0b22d0821efaa153c129c37cef6143` (nimony 0.6.3) · **Host compiler for contrasts:** Nim 2.4.0 (`~/.local/opt/nim-2.4.0`)

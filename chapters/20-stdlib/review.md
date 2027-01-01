@@ -1,5 +1,190 @@
 # Chapter 20 review note — The Standard Library You Can Rely On
 
+## Re-pin to nimony 6.0.0 (2026-12-31, status drafting, tech_review pending)
+
+Pin: `a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff` (nimony 6.0.0, tag v6.0.0). Toolchain: `~/.local/opt/nimony/6.0.0`.
+Source for every citation: the clone `~/.local/opt/nimony/src-6.0.0`. Probe labels name the probe directories of the
+re-pin pass: `probes/g5/p20b/` (module and behaviour probes), `probes/g5/p20c/` (echo, raises, rex, sequences, tables
+and check variants), `probes/g5/p20/` (table order, OrderedSet, json), and `probes/g5/s20/` (scratch copy of the sample).
+The g5 probe directory of the 0.6.3 pass was not retained in full. Host Nim 2.4.0 is not installed. The closing pass
+ran the Nim 2 rows on host Nim 2.4.4 (Homebrew) instead. Closing-pass probes are named `c20-*` and `nim2/n20*.nim`; they
+lived in a scratch directory under `/tmp/chapv-c.*` and are not in the repository.
+
+### Claim table
+
+Verdicts: HOLDS, CHANGED (true, new detail or new wording), BROKEN (false at 6.0.0, text rewritten), NEW (added),
+UNVERIFIED (gap). Exit is the process exit code of the compile or run. `1` means the compile was refused.
+
+| # | Claim | Verdict | Probe | Exit |
+|---|---|---|---|---|
+| 1 | Two-line test: `initDeque`, `addLast`, `echo q.len` prints `1` | HOLDS | probes/g5/p20c/deq.nim | 0 (c and n) |
+| 2 | `std/strformat` refused with `cannot open file: <path>` | CHANGED (0.6.3 said `file not found`) | probes/g5/p20b/strformat_m.nim | 1 |
+| 3 | `std/re` refused with `cannot open file: <path>` | HOLDS | probes/g5/p20c/re_m.nim | 1 |
+| 4 | `std/seqs` refused | CHANGED (message wording) | probes/g5/p20b/seqs_m.nim | 1 |
+| 5 | `std/regex` refused | CHANGED (message wording) | probes/g5/p20b/regex_m.nim | 1 |
+| 6 | `std/cookies` imports | CHANGED (0.6.3 said absent) | probes/g5/p20b/cookies_ok.nim | 0 |
+| 7 | Host Nim 2 prints `a2` for `fmt"a{1 + 1}"` and `true` for a regex match | HOLDS on Nim 2.4.4 (Homebrew; 2.4.0 itself not installed) | `nim c -r` of nim2/n20a.nim (`std/strformat`, `std/re`): prints `a2`, `true` | 0 |
+| 8 | `import std / errorcodes` fails with `cannot open file: std/errorcodes` | HOLDS | probes/g5/p20c/ec_m.nim | 1 |
+| 9 | The `echo` overload set has eleven entries (`syncio.nim:378-419`) | CHANGED (0.6.3 listed nine, and `float32` and `cstring` are new) | probes/g5/p20c/eo.nim (error message) | 1 |
+| 10 | `echo @[1, 2]` error lists the overloads after `expected:` (`syncio.nim:516`) | HOLDS | probes/g5/p20c/eo.nim | 1 |
+| 11 | A `proc write(f: File; p: P)` declared by the user makes `echo p` print | HOLDS | probes/g5/p20c/echo_userwrite.nim | 0 (c and n; prints `P(7)`) |
+| 12 | `quit` does not return, and `readLine` returns bool or raises (`:546`, `:551`, `:577`) | HOLDS (run: two piped lines give `2`, `end`, binary exit 3, `unreached` not printed; `readLine(stdin)` outside `try` refused with the `.raises` message; inside `try` on empty stdin prints `eof`) | c20-readline-bool; c20-readline-raises; c20-readline-try; `syncio.nim:577` is `{.noreturn.}` | 1 (driver; binary 3) / 1 / 0 |
+| 13 | `split`, `strip`, `join` and `repeat` are total | HOLDS (run in the sample) | probes/g5/s20/ (sample) | 0 |
+| 14 | `parseInt`, `%` and `format` refused outside `try` with the `.raises` message | HOLDS | probes/g5/p20c/raises_outside.nim; pct_outside.nim | 1 / 1 |
+| 15 | `except ErrorCode:` catches the `parseInt` failure, and `number("4x")` gives `-1` | HOLDS | probes/g5/s20/ (sample) | 0 |
+| 16 | `ErrorCode` included from a fragment (`system.nim:269`), and `KeyError` is a member (`errorcodes.nim:18`) | HOLDS (citation) | clone; sample | - |
+| 17 | `parseEnum` and `parseFloat` are `{.raises.}`, and `nimIdentNormalize` exists (`strutils.nim:1802, 1770, 658`) | HOLDS (run: both refused outside `try` with the `.raises` message; inside `try` print `green`, `1.5`, and `parseEnum("blue")` is caught; `nimIdentNormalize("Foo_Bar")` is `Foobar`; c and n) | c20-parse-raises; c20-parsefloat-raises; c20-parse-try | 1 / 1 / 0 |
+| 18 | `add`, `setLen` and `delete` from `system`, and `pop` (`seqimpl.nim:381`) | HOLDS (`add`, `setLen` and `delete` run in the sample; `pop` on `@[1, 2, 3]` returns `3` and leaves length `2`, no import, c and n) | probes/g5/s20/ (sample); c20-pop | 0 |
+| 19 | `insert`, range `delete` and `concat` from `sequtils` | HOLDS (run in the sample) | probes/g5/s20/ (sample) | 0 |
+| 20 | `xs & ys` on two sequences builds, and the sequence-and-element forms exist | CHANGED (0.6.3 said type mismatch) | probes/g5/p20c/amp.nim | 0 (prints `3`, `2`) |
+| 21 | `"a" & 'b'` builds (`stringimpl.nim:1075`), and `char` with `string` is an overload (`:1076`) | HOLDS (both run: `'a' & "bc"` and `"ab" & 'c'` print `abc`, c and n) | probes/g5/p20c/amp.nim; c20-charamp | 0 |
+| 22 | `map` and `filter` on routine values, `doubled[2]` is `6`, and `even.len` is `2` | HOLDS (run in the sample) | probes/g5/s20/ (sample) | 0 |
+| 23 | Reading a missing key is refused outside `try` (`.raises`) | HOLDS | probes/g5/p20c/noguard.nim | 1 |
+| 24 | `initTable`, `[]=`, `hasKey`, `contains`, `getOrDefault`, `getOrQuit` | HOLDS (`[]=`, `hasKey`, `getOrDefault` run in the sample; `contains` and `in` print `true false`; `getOrQuit` on a present key prints `1`, on a missing key prints `[Assertion Failure] key not found` and the binary exits 1, c and n) | probes/g5/s20/ (sample); c20-contains-getorquit; `tables.nim:158-163` | 0 / 1 |
+| 25 | `Table.del` does not keep insertion order, and `OrderedTable.del` does (`tables.nim:309-312`, `:431`, `:492`) | BROKEN (0.6.3 said `del` keeps order by shifting entries, and the text is rewritten) | probes/g5/p20/del_order.nim | 0 (c and n: Table `c`, `b`; OrderedTable `b`, `c`) |
+| 26 | `seq[int]` is a legal table key (`t[@[1, 2]] = "pair"`, length `1`) | HOLDS | probes/g5/p20c/keyseq.nim | 0 |
+| 27 | `Keyable` (`tables.nim:6-7`) and `Hashable` (`hashes.nim:13`) | HOLDS (citation) | clone | - |
+| 28 | `HashSet`: a duplicate `incl` leaves length `1` | HOLDS | probes/g5/p20c/hs.nim | 0 |
+| 29 | `containsOrIncl` prints `true`, then `false` and adds, in the sample | HOLDS (run in the sample) | probes/g5/s20/ (sample) | 0 |
+| 30 | `OrderedSet` iterates in insertion order (`sets.nim:80-150`) | NEW | probes/g5/p20/ordered_set.nim | 0 (`b`, `a`, `c` under c and n) |
+| 31 | Atomics header (`atomics.nim:1-3`), `MemoryOrder` (6-12), default order (49-50), `Trivial` (14), `AtomicFlag` (16) | HOLDS (citation, and `atomicFetchAdd`, `atomicLoad`, `atomicStore` run in the sample) | probes/g5/s20/ (sample); clone | 0 |
+| 32 | `atomicLoad` on a `string` refused with `string does not match constraint T` | HOLDS | probes/g5/p20b/atomic_str.nim | 1 |
+| 33 | `Atomic[int]` is an undeclared identifier | HOLDS | probes/g5/p20b/atomic_int.nim | 1 |
+| 34 | Atomic operations lower to `__atomic_*` builtins (`src/lengc/typenav.nim:87-100`) | HOLDS (citation) | clone | - |
+| 35 | `std/rex`: `re"a+b"` with `match` and `find` runs | NEW | probes/g5/p20c/rex_ok.nim | 0 (`true`, `1`) |
+| 36 | `re` is a plugin-backed template (`rex.nim:222`, `{.plugin: "deps/regex".}`) | NEW (citation) | clone | - |
+| 37 | `node["a"]` refused with `JsonTree does not match constraint T` | HOLDS | probes/g5/p20b/json_index.nim | 1 |
+| 38 | `node{"a"}` needs a `var` tree (`json.nim:582`), and `let node` is refused with `cannot pass node to var/out T parameter` | HOLDS | probes/g5/p20/json_read.nim (let); probes/g5/p20/json_read_var.nim (var) | 1 / 0 (var prints `1`) |
+| 39 | `getStr` and `getInt` on `JsonNode` (`json.nim:438`, `:443`) | HOLDS (citation) | clone | - |
+| 40 | `newStringTable()` refused with `too few arguments` (`strtabs.nim:251`) | HOLDS | probes/g5/p20b/strtab.nim | 1 |
+| 41 | `info("started")` prints nothing (`logging.nim:404-409`) | HOLDS | probes/g5/p20b/logging_info.nim | 0 (prints `after` only) |
+| 42 | `std/deques` and `std/heapqueue` each pass an import and one action | HOLDS | probes/g5/p20c/deq.nim; probes/g5/p20b/heapq.nim | 0 |
+| 43 | `std/intsets`, `algorithm`, `math`, `hashes`, `random`, `times` and `streams` pass an import and one action (0.6.3 claim) | HOLDS at 6.0.0 for all seven, c and n (`intsets` `2 true false`; `sort` `123`; `2 ^ 10` `1024`, `sqrt(16.0)` `4.0`; `hash` equal `true`; `initRand(42).rand(10)` in range `true`; `fromUnix(1000).toUnix` `1000`, `inMilliseconds` `2000`; `newStringStream` `readLine` in `try` `one`, `two`). The book still lists only `std/deques` and `std/heapqueue` as runs, which stays true | c20-intsets, c20-algorithm, c20-math, c20-hashes, c20-random, c20-times, c20-streams | 0 (c and n) |
+| 44 | Nim 2 delta: `std/strformat` and `std/re` were ordinary imports, sequences had `&`, and atomics were an `Atomic[T]` wrapper | HOLDS on Nim 2.4.4 (both imports build; `@[1] & @[2]` prints `@[1, 2]`; `var counter: Atomic[int]` with `store(5)` and `load()` prints `5`) | `nim c -r` of nim2/n20a.nim | 0 |
+| 45 | Nim 2.4.0 has no `seqs` module | HOLDS on Nim 2.4.4 (`import std/seqs`: `Error: cannot open file: std/seqs`). 2.4.0 itself is not installed; 2.4.4 is the same minor line | `nim c` of nim2/n20b.nim | 1 |
+| 46 | The sample prints the 26 lines of its Expected output block, under c and n | HOLDS | probes/g5/s20/ (sample) | 0 / 0 |
+| 47 | Check 1: push three integers, pop the minimum | HOLDS | probes/g5/p20b/heapq.nim | 0 (`1`) |
+| 48 | Check 2: `echo @[1, 2]` is an error, and one change makes it print both numbers | HOLDS (error; the fix `echo $(@[1, 2])` prints `@[1, 2]` with no import, c and n, through `$` for `seq` at `lib/std/system/dollars.nim:45`; `echo $@[1, 2]` without parentheses is refused, `undeclared identifier: '$@'`) | probes/g5/p20c/eo.nim; c20-echo-dollar-seq; c20-echo-dollar-seq2 | 1 / 0 / 1 |
+| 49 | Check 3: `parseInt` without `try` is a compile error naming `.raises` | HOLDS | probes/g5/p20c/raises_outside.nim | 1 |
+| 50 | Check 4: `counts["milk"]` with no guard is a compile error, not a crash | HOLDS | probes/g5/p20c/noguard.nim | 1 |
+| 51 | Check 5: `try` with an `except ErrorCode:` branch around the `counts["tea"]` line gives the sample output, and a bare `try` is refused | HOLDS | probes/g5/p20c/chk5a.nim (c and n: same output); chk5b.nim | 0 / 1 |
+| 52 | Check 6: `std/cookies` exists and imports at 6.0.0 | CHANGED (0.6.3 said absent) | probes/g5/p20b/cookies_ok.nim | 0 |
+
+Rows 7, 43, 44 and 45 were gaps and are now run (rows 7, 44 and 45 on host Nim 2.4.4). Row 25 is the one claim that the 6.0.0 run shows to be false.
+
+### Sample verification
+
+The sample was run in a scratch copy (`probes/g5/s20/`), unchanged from the repository file.
+
+| Command (scratch copy) | Exit | Output lines | Identical to the Expected output block |
+|---|---|---|---|
+| `nimony c -r samples/20-stdlib/stdlib.nim` | 0 | 26 | yes |
+| `nimony n -r samples/20-stdlib/stdlib.nim` | 0 | 26 | yes |
+
+The repository verifier `tools/verify-samples.sh` was not run by this pass. It is outside the scope of this worker.
+
+### Citations re-located (old to new, clone `src-6.0.0`)
+
+| Old (0.6.3) | New (6.0.0) | Status |
+|---|---|---|
+| `lib/std/syncio.nim:465-469` (`echo` template) | `:513-517` | changed |
+| `lib/std/syncio.nim:293-331` (overload set) | `:378-419` | changed |
+| `lib/std/syncio.nim:468` (`expected:` message) | `:516` | changed |
+| `lib/std/syncio.nim:538` (`quit`) | `:577` | changed |
+| `lib/std/syncio.nim:506` (`readLine` bool) | `:546` | changed |
+| `lib/std/syncio.nim:511` (`readLine` raises) | `:551` | changed |
+| `lib/std/strutils.nim:405`, `:409`, `:413` (`split`) | `:386`, `:390`, `:394` | changed |
+| `lib/std/strutils.nim:1593` (`strip`) | `:1617` | changed |
+| `lib/std/strutils.nim:489` (`join`) | `:470` | changed |
+| `lib/std/strutils.nim:1733` (`parseInt`) | `:1757` | changed |
+| `lib/std/strutils.nim:1474` (`%`) | `:1498` | changed |
+| `lib/std/strutils.nim:1588` (`format`) | `:1612` | changed |
+| `lib/std/system.nim:256` (`ErrorCode` fragment) | `:269` | changed |
+| `lib/std/system/seqimpl.nim:213` (`add`) | `:219` | changed |
+| `lib/std/system/seqimpl.nim:337` (`setLen`) | `:355` | changed |
+| `lib/std/system/seqimpl.nim:370` (`delete`) | `:388` | changed |
+| `lib/std/system/seqimpl.nim:363` (`pop`) | `:381` | changed |
+| `lib/std/system/stringimpl.nim:1034`, `:1062`, `:1063` (`&` for strings) | `:1047`, `:1075`, `:1076` | changed |
+| `lib/std/tables.nim:243` (`initTable`) | `:355` | changed |
+| `lib/std/tables.nim:158` (`[]=`) | `:218` | changed |
+| `lib/std/tables.nim:110-114` (raising read) | `:167-187` | changed |
+| `lib/std/tables.nim:78`, `:82` (`hasKey`, `contains`) | `:126`, `:121` | changed |
+| `lib/std/tables.nim:93` (`getOrDefault` with fallback), `:86` (one-argument form) | `:149`, `:141` | changed |
+| `lib/std/tables.nim:101-107` (`getOrQuit`) | `:158-163` | changed |
+| `lib/std/tables.nim:189-209` (iteration) | `:252-270` | changed |
+| `lib/std/tables.nim:189-192` (`pairs` walks the data sequence) | `:252-255` | changed |
+| `lib/std/tables.nim:211-213` (`del` keeps order: BROKEN) | `:309-312` (`del` does not keep order) | changed, and the claim is rewritten |
+| `lib/std/tables.nim:252`, `:258` (ordered table comment, `initOrderedTable`) | `:431` (`OrderedTable`), `:492` (`OrderedTable.del`) | replaced, and the `initOrderedTable` claim is removed |
+| `lib/std/atomics.nim:1-4` (header) | `:1-3` | changed |
+| `lib/std/atomics.nim:49-52` (default order) | `:49-50` | changed |
+| `lib/std/json.nim:551`, `:383`, `:418-424` | `:582`, `:438`, `:443` | changed |
+| `doc/stdlib.md:11-687` (guide range) | `:11-784` | changed |
+| `doc/stdlib.md:451-475` (logging) | `:503-526` | changed |
+
+Unchanged, confirmed at the same line: `lib/std/tables.nim:6-7`, `lib/std/hashes.nim:13`, `lib/std/sets.nim:5-6`,
+`:5-8`, `:8`, `:12`, `:16`, `:20`, `:24`, `:28`, `:34`, `:46`, `:61`, `lib/std/sequtils.nim:27`, `:189`, `:210`,
+`lib/std/atomics.nim:6-12`, `:2-3`, `:14`, `:16`, `lib/std/errorcodes/errorcodes.nim:18`, `src/lengc/typenav.nim:87-100`,
+`lib/std/strtabs.nim:251`, `lib/std/logging.nim:404-409`.
+
+New citations: `lib/std/system/seqimpl.nim:413`, `:419`, `:425` (`&` for sequences), `lib/std/strutils.nim:1802`, `:1770`,
+`:658` (`parseEnum`, `parseFloat`, `nimIdentNormalize`), `lib/std/sets.nim:80-150` (`OrderedSet`), `lib/std/rex.nim:222`
+(`re`), `lib/std/tables.nim:431`, `:492`, `:252-270`, `:309-312` (ordered table and deletion order).
+
+Re-located: 42 changed, 24 unchanged (confirmed at the same line), 0 not re-locatable.
+
+### Changed or removed claims
+
+- Frontmatter set to 6.0.0, with `host_compiler` removed, `status: drafting`, and `tech_review` and `editorial_pass` empty. The
+  dated "Chapter checklist" heading and line are removed from `en.md` and `id.md`.
+- Missing modules: the refusal reads `cannot open file: <path>`, not `file not found`. `std/strformat`, `std/re`,
+  `std/seqs` and `std/regex` are refused at 6.0.0. `std/cookies` imports (0.6.3 said it was absent).
+- `echo`: the overload set has eleven entries, with `float32` and `cstring` added (0.6.3 listed nine). The claim that a
+  user-declared `write` overload is found at the call site stays, and it now has a probe (row 11).
+- `&`: defined for sequences. `xs & ys` builds. The 0.6.3 text said `&` was string-only and that `xs & ys` was a type
+  mismatch. The `concat` claim from `sequtils` stays.
+- Table deletion (BROKEN): the 0.6.3 text said `del` keeps insertion order by shifting entries. At 6.0.0, `Table.del` does
+  not keep order, because the last pair takes the place of the removed one (`tables.nim:309-312`). `OrderedTable` keeps
+  order. The 0.6.3 claim that `initOrderedTable` is defined as an `initTable` with an inline body is removed. Whether 0.6.3
+  behaved the same way was not re-run.
+- Atomics: the header citation moves to `:1-3` (the line "Atomics are operations, not type properties"), and the default
+  order citation moves to `:49-50`.
+- Guide range: `doc/stdlib.md:11-784` (0.6.3: `11-687`). The logging section is `:503-526` (0.6.3: `451-475`). The guide
+  still has no `json` section.
+- `strutils`: `parseEnum`, `parseFloat` and `nimIdentNormalize` are added. The sentence "Three names are not total" still
+  refers to `parseInt`, `%` and `format`.
+- Module list: the 0.6.3 "runs" list named seven modules that were not run at 6.0.0 in this pass. The list is cut to
+  `std/deques` and `std/heapqueue`. `std/cookies` is described as an import. The other seven are gaps (row 43).
+  Closing pass: all seven now pass at 6.0.0 (row 43).
+- New: `std/sets` `OrderedSet` (row 30), and `std/rex` as the regex route (rows 35, 36).
+- Sample: `except ErrorCode:` at line 8. The unused `as e` binding was refused. The Expected output block is unchanged
+  (26 lines).
+- Check 5 requires an `except ErrorCode:` branch (row 51). Check 6 expects `std/cookies` to be present (row 52).
+- Nim 2 delta: the Nim 2 side is a gap (rows 44, 45). The 6.0.0 side is run where a row says so. Closing pass: rows 44
+  and 45 hold on host Nim 2.4.4.
+
+### Open items for the human tech review
+
+1. Nim 2 host claims (rows 7, 44, 45): closed on host Nim 2.4.4, not 2.4.0. `a2`, `true`, the seq `&`, the
+   `Atomic[int]` wrapper and the missing `std/seqs` all hold there. The prose names 2.4.0; decide whether to keep that
+   version name.
+2. `std/intsets`, `algorithm`, `math`, `hashes`, `random`, `times` and `streams` (row 43): closed. All seven pass an
+   import and one action at 6.0.0 under c and n. The book lists only `std/deques` and `std/heapqueue` as runs; adding the
+   seven is now possible but is an editorial choice.
+3. Whether `Table.del` kept insertion order at 0.6.3 cannot be run here: no 0.6.3 toolchain is installed, and the
+   `src-6.0.0` clone is shallow at `v6.0.0` (no 0.6.3 history). The row 25 verdict is BROKEN at 6.0.0 regardless.
+4. Citation-only rows (rows 12, 17, 18 `pop`, 21 `char` with `string`, 24 `contains` and `getOrQuit`): closed, each now
+   has a 6.0.0 run (see the rows).
+5. `OrderedSet` (row 30) and the `del` order (row 25) rest on probes in the scratch directories. Keep the probe files with
+   the chapter if the review asks for them.
+6. Cross-chapter, not edited here: the `$` conversion for `cstring` is claimed in ch22 (`22-cinterop/en.md`, the lines
+   about `$c` and "`$` for `cstring` needs no import at the pin"). The source is `lib/std/system/dollars.nim:8`. The
+   `cstring` overload of `write` is in this chapter's list at `lib/std/syncio.nim:419`. The ch22 worker should check the
+   ch22 claim against the clone. Closed: `lib/std/system/dollars.nim:8` is ``func `$`*(x: cstring): string``, and the
+   ch22 review records the no-import probe.
+7. ERRATA and GLOSSARY rows were not edited by this pass (see the report).
+
+## Edisi 0.6.3 (tag v0.1.29)
+
 Status: `drafting`. Reviewer: **Momo**. This note is the claim table, the open questions and the errata
 candidates. Append your verdict at end of file; do not edit the table rows in place.
 

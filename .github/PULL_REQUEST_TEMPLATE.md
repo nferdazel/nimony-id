@@ -12,7 +12,7 @@
 - [ ] Every chapter folder I touched has both `en.md` and `id.md`, with the same frontmatter and section order
 - [ ] Every code block I added has a sample under `samples/NN-slug/` that the verifier runs
 - [ ] New terms are in `GLOSSARY.md` in this same change
-- [ ] Any behaviour claim I added cites a Nimony file and line at the pin `4ba90a7`
+- [ ] Any behaviour claim I added cites a Nimony file and line at the pin `a02d1c5` (tag `v6.0.0`)
 - [ ] I did not rewrite a `frozen` chapter. A correction to one is in `ERRATA.md` instead.
 - [ ] No secret, private path or build artefact is in the diff
 

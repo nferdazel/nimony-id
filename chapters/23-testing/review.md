@@ -1,5 +1,97 @@
 # Chapter 23 review note — Testing and the Sample Verifier
 
+## Re-pin to nimony 6.0.0 (2026-12-31, status drafting, tech_review pending)
+
+Pin: nimony 6.0.0, commit `a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff`, toolchain `~/.local/opt/nimony/6.0.0`. Every
+`lib/` and `src/` citation was re-located against the clone `~/.local/opt/nimony/src-6.0.0` (not the archive). Probe
+logs and sources: `/tmp/nimony6-swarm/g6/probes/probes.log` and `/tmp/nimony6-swarm/g6/probes/c23-*/`. The verifier
+(`tools/verify-samples.sh`, 129 lines) was read, not run, in this pass; its behaviour below is from the script
+source, and `tools/verify-samples.log` was not regenerated. The closing pass probes are named `c23-*` and
+`nim2/n23*.nim` (host Nim 2.4.4, Homebrew) and lived in a scratch directory under `/tmp/chapv-c.*`, not in the
+repository.
+
+### Claim table (verdict at 6.0.0)
+
+| Claim in the chapter | Verdict | Evidence |
+|---|---|---|
+| `assert` with only `std/syncio` is `undeclared identifier: 'assert'` | HOLDS | `c23-assert-undeclared` (exit 1) |
+| With `std/assertions`, a passing `assert` is silent; the program prints `survived` | HOLDS | `c23-assert-pass` (exit 0) |
+| Failed assertion prints `[Assertion Failure] got 2` on stdout, exit 1 | HOLDS | `c23-assert-fail` (exit 1); message goes through `echo` (`assertions.nim:11-17`) |
+| No-message failure line is `[Assertion Failure] ` with a trailing space | HOLDS | `c23-assert-off` (exit 1) |
+| `assert` inside a `func` compiles, and the program prints `7` | HOLDS | `c23-func-assert` (exit 0) |
+| `import std / [unittest]` fails with `cannot open file: std/unittest` | CHANGED wording: 0.6.3 gave `file not found: ...unittest.nim` | `c23-unittest` (exit 1) |
+| `doAssert` is declared and survives `-d:danger` and `-d:noAssertions` | CHANGED: 0.6.3 said `doAssert` is not declared | `c23-doassert` (exit 1 under none, release, danger, noAssertions); `assertions.nim:41` |
+| Mutable global touched in a proc gives `unsynchronized access to global variable 'checks'` | HOLDS | `c23-unsync` (exit 1); `contracts_fir.nim:4588` |
+| `{.cast(assumeSync).}:` block around `inc checks` compiles | HOLDS | `c23-assumesync-block` (exit 0, prints `1`) |
+| `{.cast(assumeSync).}` on the declaration is `too many arguments for pragma` | HOLDS | `c23-var-pragma` (exit 1) |
+| Declaring the harness routine `{.sync.}` does not make the direct global access legal | HOLDS | `c23-sync-routine` (exit 1, ``main.nim(4, 7) Error: unsynchronized access to global variable 'checks'; pass it to a `.sync` routine or use `{.cast(assumeSync).}` ``); `c23-sync-varparam` (the `var` parameter route prints `1`); `contracts_fir.nim:4558-4568` (only a `var`/`ptr` parameter of a `.sync` routine counts), `:4582-4590` (the check) |
+| Module-level `{.feature: "assumeSync".}` compiles | HOLDS | the passive sample compiles under c and n with it (`samples/24-passive-procs/passive.nim`); `programs.nim:9` |
+| `static: assert 1 + 1 == 3` is `unsupported statement: staticstmt` | HOLDS | `c23-static` (exit 1); `sem.nim:7092` |
+| `when 1 + 1 != 3: {.error: "arithmetic broke".}` prints `main.nim(3, 5) Error: arithmetic broke` | HOLDS | `c23-error-pragma` (exit 1, position `(3, 5)`) |
+| A guard that implies the claim (`if x > 0:` then `{.assert: 0 < x.}`) compiles and prints `3` | HOLDS | `c23-guard-pos` (exit 0) |
+| A guard that does not imply it (`if x mod 2 == 0:` then `{.assert: x mod 2 == 0.}`) fails | HOLDS | `c23-guard-mod` (exit 1, `cannot prove assertion`) |
+| `{.assert: x mod 2 == 0.}` at the top of a body, called with `4`, stops with `cannot prove assertion` | HOLDS | `c23-assert-stmt` (exit 1) |
+| `{.assert.}` in routine-pragma position: `pragma not supported`, exit 1, not a crash | CHANGED: 0.6.3 said the compiler crashes | `c23-assert-routine-pragma` (exit 1, `(2, 26)`); `sempragmas.nim:641` |
+| `assert 1` gives `Type mismatch at [position]` and `declared in ...assertions.nim(26, 1)` | HOLDS | `c23-assert-int` (exit 1) |
+| `assertionsEnabled` is `true` (none), `true` (release), `false` (danger), `false` (noAssertions) | HOLDS | `c23-assertionsenabled` (4 flag sets) |
+| Failure table: none and release exit 1; danger and noAssertions print `not reached` and exit 0 | HOLDS | `c23-assert-off` (4 flag sets) |
+| A hand-written harness under `-d:danger` still prints `not ok - ...` and exits 1 | HOLDS | `c23-harness-fail` (danger, exit 1) |
+| `nimony c -r` prints `FAILURE: .../<program-name>` and exits 1 when the program exits 3; the binary exits 3 | HOLDS (the `FAILURE` line names the program, not `main`) | `c21-quit-3` (same mechanism) |
+| Sample `samples/23-testing/testing.nim` prints the four lines of the expected block | HOLDS | sample run under c and n (below) |
+| Verifier refuses a missing binary, a wrong `nimony --version`, a missing `NIGHTLY.txt`, or a wrong `nimony-commit:` with exit 2 | HOLDS from source | `verify-samples.sh:25-27`, `:33-38`, `:40-47`, `:49-52`, `:54-58` |
+| Verifier runs `nimony c -r` and `nimony n -r` on every `samples/*/*.nim`; only `numbers.nim` is exempt under n | HOLDS from source | `verify-samples.sh:62`, `:97`, `:114`, `:13-17`, `:108-111` |
+| CI `book` job has `timeout-minutes: 15`; `./task check` runs the verifier | HOLDS from source | `ci.yml:63`, `:122`; `task:67` |
+| Nim 2 side of the delta (`assert`/`doAssert` in `system`, `static:` runs, `std/unittest` present) | HOLDS on Nim 2.4.4 (2.4.0 not installed): with only `import std/unittest`, `assert` and `doAssert` resolve, `static:` prints `static ran` during compilation, `suite`/`test`/`check` print `[Suite] s` and `[OK] t`, and a proc doing `inc checks` on a module `var` builds and prints `1`; exit 0 | `nim c -r` of nim2/n23a.nim |
+
+### Sample verification (`samples/23-testing/testing.nim`, scratch copy)
+
+| Backend | Command | Exit | Output lines |
+|---|---|---|---|
+| c | `nimony c -r` | 0 | 4 |
+| n | `nimony n -r` | 0 | 4 |
+
+Output identical under c and n, and identical to the expected block in `en.md` and `id.md`. The sample is unchanged.
+
+### Citations re-located (old 0.6.3 to new 6.0.0)
+
+Old citations: 17. Unchanged: `assertions.nim:3` (`assertionsEnabled`) and `programs.nim:9`. Re-located: `assertions.nim`
+line 23 to 26 (template `assert`), `:23-31` to `:26-39`, `:11-13` to `:11-17` (`raiseAssert`), `:15-22` to `:19-24`
+(`failedAssertImpl`), `:33-35` to `:36-38`; `contracts_fir.nim:4120-4127` to `:4588`; `sem.nim:5873` to `:7092`
+(`staticstmt`); `tools/verify-samples.sh:33-40` to `:33-38`, `:42-52` to `:40-47` and `:49-52`, `:55` to `:62`, `:67`
+to `:97` and `:114`, `:70-74` to `:81-85`, `:76-87` to `:127-128`, `:88` to `:129`; `ci.yml:73` to `:63` and `:122`.
+Removed: none.
+
+New citations with no 0.6.3 counterpart: `assertions.nim:41` (`doAssert`), `sempragmas.nim:641` (routine pragma),
+and verifier lines `:7-10`, `:13-17`, `:20`, `:25-27`, `:54-58`, `:108-111`. Not re-locatable: none.
+
+### Claims changed or removed
+
+- `doAssert` is declared (was "not declared"); it survives `-d:danger` and `-d:noAssertions`.
+- The `unittest` error text is `cannot open file: std/unittest` (was a `file not found` path).
+- Stream: the failed-assertion message goes to stdout through `echo`; `quit(msg)` writes to stderr (Chapter 21).
+  The 0.6.3 sentence that `quit(msg)` writes to stdout is removed.
+- Routine-pragma `{.assert.}` is a clean `pragma not supported`, not a compiler crash.
+- The guard nuance: a guard helps only when it implies the claim. The 0.6.3 sentence that every assertion in
+  `tests/nimony/contracts/tassertpragma.nim` sits behind a guard is removed, because that test was not run.
+- Verifier: the 0.6.3 text described the `4ba90a7` install and a single backend. The 6.0.0 text describes the
+  `NIGHTLY.txt` commit check, the `c` and `n` runs, and `NATIVE_EXEMPT`.
+
+### Open items
+
+- Closed: `{.sync.}` on the harness routine is refused (see the `{.sync.}` row). The sentence holds.
+- Closed: `tests/nimony/contracts/tassertpragma.nim` (34 lines) was copied to scratch and built under c and n, exit 0.
+  Its companion `tests/nimony/errmsgs/tassertpragma.nim` gives exit 1 with the three lines of
+  `tests/nimony/errmsgs/tassertpragma.msgs` (`(9, 7) assertion violated: x < 3`, `(12, 5) cannot prove assertion:
+  0 <= i and i < len(s)`, `(17, 5) cannot prove assertion: 1 < i`), which differ only in the path prefix. The removal of
+  the 0.6.3 sentence was right: the contracts test also proves assertions after `{.assume: ...}` (`assumedLength`,
+  `assumptionFeedsAnAssertion`), not only behind a guard.
+- Closed on host Nim 2.4.4, not 2.4.0 (see the Nim 2 row).
+- Not closable by this pass: the verifier and `./task` write into the repository (`tools/verify-samples.log`), and the
+  closing pass was told not to run them. Its behaviour stays "HOLDS from source", and the log blocks are from an
+  earlier run.
+
+## Edisi 0.6.3 (tag v0.1.29)
+
 Status: `drafting`. Reviewer: **Momo**. This note is the claim table, the open questions and the errata
 candidates. Append your verdict at end of file; do not edit the table rows in place.
 

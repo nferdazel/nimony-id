@@ -8,10 +8,9 @@ record, and the Indonesian file mirrors it. Do not write either file from the ot
 chapter: NN
 title: <chapter title, same as OUTLINE.md>
 job: <the one-sentence job from OUTLINE.md, verbatim>
-nimony_version: 0.6.3
-nimony_commit: 4ba90a781b0b22d0821efaa153c129c37cef6143
-toolchain: ~/.local/opt/nimony/4ba90a7    # $NIMONY_HOME; fixed install path, never a temp directory
-host_compiler: ~/.local/opt/nim-2.4.0     # official tarball, never Homebrew
+nimony_version: 6.0.0
+nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
+toolchain: ~/.local/opt/nimony/6.0.0     # $NIMONY_HOME; fixed install path, never a temp directory
 status: planned            # planned | drafting | frozen
 tech_review:               # reviewer name + date, or empty
 editorial_pass:            # date, or empty
@@ -36,10 +35,11 @@ pair by one name. The preface (`index.<lang>.qmd`) is `# Nimony {.unnumbered}`, 
 3. **Nim 2 delta**: present only where the outline says `yes`. One box, fixed shape:
    *what Nim 2 did → what Nimony does → what breaks if you keep the habit*. Never the main path.
 4. **Samples**: the files listed in frontmatter, with the exact command that proves them:
-   `nimony c -r samples/NN-slug/<file>.nim` at the pinned commit.
+   `nimony c -r samples/NN-slug/<file>.nim` and `nimony n -r samples/NN-slug/<file>.nim` at the pinned commit.
+   The one exemption from `nimony n` is listed in `tools/verify-samples.sh`, with its reason.
 5. **Checks**: short exercises with a stated expected outcome. No open-ended prompts.
-6. **Chapter checklist**: the dated line described below. It stays in the source as the record of the process,
-   and the build strips it, so it never prints as book content.
+6. **Chapter checklist**: the dated line described below. It is written when the chapter freezes, and the build
+   strips it, so it never prints as book content. An open chapter has no line; its status is in the frontmatter.
 
 The Indonesian edition uses the same six sections, in the same order. The headings are
 `## Untuk apa bab ini`, the body's own headings, `## Nim 2 delta`, `## Samples`, `## Cek`, and
@@ -63,7 +63,8 @@ was documented and still failed on a proc parameter.
 ## Definition of done (all six, or the chapter stays open)
 
 1. **One job.** The chapter does the job in the outline and nothing else. A second job means a split.
-2. **Samples run.** Every sample compiles and runs at `nimony_commit` through `nimony c`, proven by
+2. **Samples run.** Every sample compiles and runs at `nimony_commit` through `nimony c` and through `nimony n`
+   (except the one exemption listed in the verifier), proven by
    `tools/verify-samples.sh` output pasted into the review note. A sample that runs on another compiler
    version does not count.
 
@@ -80,10 +81,12 @@ was documented and still failed on a proc parameter.
    this placeholder:
 
    ```
-   toolchain ~/.local/opt/nimony/4ba90a7/bin/nimony 0.6.3 pin 4ba90a7
-   PASS samples/NN-slug/name.nim exit=0
+   toolchain ~/.local/opt/nimony/6.0.0/bin/nimony 6.0.0 pin a02d1c5
+   PASS c samples/NN-slug/name.nim exit=0
+   PASS n samples/NN-slug/name.nim exit=0
    ...
-   SUMMARY n/n passed, 0 failed
+   SUMMARY c n/n passed, 0 failed
+   SUMMARY n n/n passed, 0 failed, 1 exempt
    ```
 
    The verifier checks compile, run and exit code only. It does not compare stdout. A chapter that teaches
@@ -93,7 +96,7 @@ was documented and still failed on a proc parameter.
    intent rather than fact (see Claim provenance). An empty `tech_review` blocks freeze, with no exceptions.
 4. **Editorial pass.** `editorial_pass` is dated. Terminology matches `GLOSSARY.md`, and new terms were added
    in the same handoff. English prose follows ASD-STE100, and `CONTRIBUTING.md` lists the rules. The delta box is present exactly where the outline marks it. Nothing refers to nim-id.
-   The frontmatter records the toolchain as `~/.local/opt/nimony/4ba90a7`, never with a build machine's home
+   The frontmatter records the toolchain as `~/.local/opt/nimony/6.0.0`, never with a build machine's home
    directory in it, because the repository is public.
 5. **Both languages.** `en.md` and `id.md` both exist, and both carry the same frontmatter and sample list. One
    side missing means the chapter cannot freeze.
@@ -102,13 +105,16 @@ was documented and still failed on a proc parameter.
 
 ## Chapter checklist line
 
-The last line of the chapter, dated, filled in order:
+The last line of the chapter, dated, filled in order. Write it only when the chapter freezes, with all four steps
+dated:
 
 ```
 draft 2026-11-12 · tech_review <name> 2026-11-12 · editorial_pass 2026-11-12 · frozen 2026-11-12
 ```
 
-Leave a step's date empty while it is unfinished. A chapter with an empty step is open, and it stays open.
+An open chapter has no checklist line. The build's `strip-status.py` removes only a complete line, so an
+unfinished line would print in the PDF. The chapter's state lives in its frontmatter (`status: drafting` until
+frozen, and `tech_review` empty until a named reviewer signs off). The 0.6.3 lines stay at tag `v0.1.29`.
 
 The line is source-only. It keeps its `## Checklist chapter` or `## Chapter checklist` heading, or Chapter 1's
 bare backticked form after the closing rule. The build removes the line from the staged copy before rendering. It never becomes a PDF heading, a site

@@ -1,7 +1,8 @@
 #!/usr/bin/env sh
 #
 # Canonical release for every qouver repo. Vendored byte-identically; fix it in
-# the server repo and copy it out again (docs/CICD_V2_ROLLOUT.md).
+# the server repo and copy it out again. The rollout note docs/CICD_V2_ROLLOUT.md is gone;
+# the CI/CD contract is docs/architecture/QOUVER_CICD_STANDARD.md.
 #
 #   sh task.d/release.sh [major|minor|patch] [--skip-check] [--push] [--current]
 #

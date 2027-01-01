@@ -1,7 +1,7 @@
 # Contributing
 
 This repository is the source of *Nimony: A Pinned Guide*. Every statement in it is checked against one fixed
-Nimony commit. That commit is the pin, `4ba90a781b0b22d0821efaa153c129c37cef6143` (`nimony 0.6.3`). The book does not describe what the language does on `master`. It
+Nimony release. That release is the pin: tag `v6.0.0`, commit `a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff` (`nimony 6.0.0`). The book does not describe what the language does on `master`. It
 does describe, with strong interest, anything at the pin that the book got wrong.
 
 ## What you can send

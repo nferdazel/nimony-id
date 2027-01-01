@@ -1,3 +1,95 @@
+## Re-pin to nimony 6.0.0 (2026-12-31, status drafting, tech_review pending)
+
+Pin: nimony `6.0.0`, tag `v6.0.0`, commit `a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff`. Toolchain
+`~/.local/opt/nimony/6.0.0`. Citations were re-located against the source clone `~/.local/opt/nimony/src-6.0.0`,
+not the binary archive. Old line numbers are in parentheses. Status is drafting. Technical review is pending.
+The 0.6.3 record below stays as history.
+
+Probe sources: `/tmp/nimony6-swarm/g2/c7/` (one `.nim` per claim; output in `<name>_c.out` and `<name>_n.out`).
+Host Nim probes for the Nim 2 delta: `/tmp/nimony6-swarm/g2/nim2/` (Nim 2.4.4, Homebrew).
+
+### Claim table
+
+| # | Claim at 6.0.0 | Evidence | Probe | Verdict |
+| --- | --- | --- | --- | --- |
+| 1 | `0..3` is an iterator; the loop variable's scope ends with the body; `i` after the loop is undeclared | `doc/language.md:4495-4497` (was `:4041-4056`); `lib/std/system/iterators.nim:14-44` | `loopvar_after.nim` (`undeclared identifier: i`) | HOLDS (re-cited) |
+| 2 | `3..0` is empty | sample line `descending count 0` | sample; `half_empty.nim` | HOLDS |
+| 3 | `0..high(int)` is a compile-time contract violation | `lib/std/system/iterators.nim:14-19` (requires) | `high_inc.nim` (exit 1, c and n) | HOLDS |
+| 4 | Inclusive iterator needs `b < high(T)`, or spare bits | `lib/std/system/iterators.nim:15-31` (was `:15-32`) | `high_inc.nim` | HOLDS (re-cited) |
+| 5 | `let r = 0..3; for i in r` is a type mismatch at `items(r)` | `lib/std/system.nim:641-651` (was `:610-616`) | `range_var_iter.nim` (exit 1, c and n) | HOLDS (re-cited) |
+| 6 | `a..<b` is `a..pred(b)` as a value; a loop stops before `b` | `lib/std/system.nim:653-659` (was `:610-616`); `lib/std/system/iterators.nim:1-12` | sample `half 0..2`; `half_empty.nim` (`3..<3` prints nothing) | HOLDS (re-cited) |
+| 7 | `word[i]` in `0..<len(word)` compiles; `ensures` is what makes it provable | `lib/std/system/iterators.nim:1-12`; comment quotes "until hexer" | sample `index 0 a` … | HOLDS (re-cited) |
+| 8 | `0..len(word)` prints `a b c`, then `AssertionDefect` at `stringimpl.nim(697, 37)` | `lib/std/system/stringimpl.nim:697` (was `:686`, `(686, 37)`) | `word_inc.nim` (exit 1, c and n) | CHANGED (line 686 → 697) |
+| 9 | `countdown(3, 1)` prints `3 2 1` | `lib/std/system/iterators.nim:63-80` (was `:59-74`) | `cd31.nim` | HOLDS (re-cited) |
+| 10 | `3 >.. 0` prints `3 2 1 0` (both ends included) | `lib/std/system/iterators.nim:46-53` | `gt30.nim` (c and n) | CHANGED (was `# 3 2 1`; now four lines) |
+| 11 | `countup(0, 6, 2)` gives `0 2 4 6`; `countdown(5, 1, 2)` gives `5 3 1` | `lib/std/system/iterators.nim:63` (step), `:82` (countup step) | `cup.nim` (c and n) | HOLDS |
+| 12 | The step is `Positive`; `countup(0, 6, -2)` fails with `value out of range: -2 notin 1..9223372036854775807` | `lib/std/system/iterators.nim:63`, `:82` (was `:76`) | `cup_neg.nim` (exit 1, c and n) | HOLDS (re-cited) |
+| 13 | `countdown(5, 1, -1)` is a compile error (was: compiles and climbs away from `b`) | `lib/std/system/iterators.nim:63` | `cd_neg.nim`: `value out of range: -1 notin 1..9223372036854775807` (exit 1, c and n) | CHANGED (negative step no longer compiles) |
+| 14 | `countup` has a `requires` clause (`b < high(T)`); `countdown` has none, only `ensures` | `lib/std/system/iterators.nim:83-87` (countup); `:63-64` (countdown); the `:66-67` note is removed | `cd_neg.nim`, `cup.nim` | CHANGED (re-cited; `:66-67` note no longer applies) |
+| 15 | `char` ranges iterate; `ord` gives `97 98 99` | none (behaviour) | `char_loops.nim` (c and n) | HOLDS |
+| 16 | `countdown('c', 'a')` and `'c' >.. 'a'` print `c b a`; `'c'..'a'` is empty | `lib/std/system/iterators.nim:46-53`, `:63` | `char_loops.nim` (c and n) | HOLDS |
+| 17 | The loop variable is writable; `i = 3` moves the counter (`0 3 4 5`) | none (behaviour) | `loopvar_write.nim` (c and n) | HOLDS (Nimony 6.0.0 accepts) |
+| 18 | Writing past the bound prints `5` once and stops | none (behaviour) | `loopvar_past.nim` (c and n) | HOLDS |
+| 19 | Nim 2.4.4 rejects the same loop-variable write at compile time | none (host Nim) | `nim2/n4.nim` (`'i' cannot be assigned to`, exit 1) | NEW (Nim 2 contrast) |
+| 20 | `continue` skips to the next round (`1 3 5`) | `doc/language.md:2125-2148` (was `:2010-2015`) | `cont.nim` (c and n) | HOLDS (re-cited) |
+| 21 | `continue` in a bare `block` targets the loop (`0 2`) | `doc/language.md:2125-2148` | `cont_block.nim` (c and n) | HOLDS |
+| 22 | `while false` never runs its body | none (behaviour) | sample `after` | HOLDS |
+| 23 | Endless loops are no error; `break` leaves a `while` | `doc/language.md:2121-2122` (was `:1992-2006`) | `endless.nim` (`3`, c and n) | HOLDS (re-cited) |
+| 24 | `while` with an increment before `continue` (`1 2 4 5`) | none (behaviour) | `while_cont.nim` (c and n) | HOLDS |
+| 25 | A guarded range parameter prints `digit 7` and `not a digit` | none (behaviour) | `range_ok.nim` (c and n) | HOLDS |
+| 26 | Unguarded `clamped(n)` fails with `cannot prove 'n' is in range 0..9` | `src/nimony/contracts_fir.nim:2780-2781` (was `:2386-2387`); `checkInRange` at `:2516` | `range_noguard.nim` (exit 1, c and n) | HOLDS (re-cited) |
+| 27 | `n in 0..9` does not prove a parameter in range | `doc/differences.md:28` (the guide's example uses two comparisons, not `in`; was `:64-65`) | `range_in.nim` (exit 1, c and n) | CHANGED (guide example changed form) |
+| 28 | `n in 0..9` is accepted for a local `var` or `let` | none (behaviour) | `in_local.nim`, `in_let.nim` (`digit 7`, c and n): these set the local from a literal. 2026-12-31 re-check (the earlier `rt_local_in.nim` and `rt_let_in.nim` were not kept; the same shapes were re-run as `in_localcall` and `in_letcall` in `/tmp/rereview-G2/`) set it from a call (`seven()`) and fail with `cannot prove 'n' is in range 0..9`, c and n, exit 1 | NARROWED 2026-12-31: holds when the engine already knows the value (a literal, or a constant expression such as `3 + 4`); the chapter text now says so |
+| 29 | `n in 0..9` is accepted for a module-level `var` | none (behaviour) | `/tmp/chapv-a.ePz05f/p/in_module.nim` (2026-12-31): module-level `var n = 7`, then `if n in 0..9: clamped(n)` prints `digit 7`, exit 0, c and n; `in_let_module.nim` (module-level `let`) and `in_module_cmp.nim` (two comparisons) also print `digit 7`. 2026-12-31 re-check with a `range[0..9]` parameter: a module-level `var n = seven()` with `if n in 0..9: clamped(n)` directly before the use fails with `cannot prove 'n' is in range 0..9`, exit 1, c and n (`/tmp/r2-G2/modcall_range/p.nim`). A literal value passes with no guard at all: `var n = 7`, `clamped(n)`, prints `digit 7`, exit 0, c and n (`/tmp/r2-G2/mod_lit_noguard`). With an `int` parameter nothing is checked, and `if n in 0..9: clamped(n)` prints `digit 7`, exit 0, c and n (`/tmp/r2-G2/modcall_int`). The earlier "module `var` set from a call fails" result was measured with a range parameter | NARROWED 2026-12-31: as for locals, a value the engine already knows passes with or without the guard; `var n = seven()` fails with a range parameter, so the `in` guard does not prove the range there. en.md makes no module-level claim |
+| 30 | `clamped(n + 1)` fails with `stays in range`; `clamped(n + 0)` passes; a guard of `n <= 8` makes `n + 1` pass | `src/nimony/contracts_fir.nim:2599` (`stays in range`; was `:2780-2781`, `:2881-2882`, which build the `is in range` message) | `range_plus1.nim` (exit 1), `range_plus0.nim`, `range_plus1_fix.nim` (`digit 8`), c and n | HOLDS (citation corrected 2026-12-31) |
+| 31 | Assigning an unproven `int` variable to `range[0..4]` fails with the proof message | `src/nimony/contracts_fir.nim:2780-2781` | `range_assign.nim` (exit 1, c and n) | HOLDS |
+| 32 | A literal outside `range[0..4]` is `value out of range: 7 notin 0..4` | `doc/differences.md:28` (was `:63-64`) | `range_lit7.nim` (exit 1, c and n) | HOLDS (re-cited) |
+| 33 | No runtime check is emitted for a `range` | `doc/differences.md:28` (was `:58-62`): "checked at compile time by the contracts engine, never at run time"; no `RangeDefect` is declared under `lib/` (grep, no match) | `/tmp/chapv-a.ePz05f/p/rng_param.nim` (2026-12-31; guarded `clamped(n)` called with `7` and `70`), prints `digit 7`, `not a digit` under c. The emitted C `showDigit_0_rngz8njov` holds only the user's two tests (`!(IL64(0) <= n_0)`, `!(n_0 <= IL64(9))`) before the inlined `clamped` body; the module's C has no range test, no panic call and no `Defect` string | HOLDS (C output inspected; NIF/native output not inspected) |
+| 34 | Nim 2.4.4 host: a runtime `7` assigned to `range[0..4]` gives `RangeDefect`; a runtime `70` to `range[0..9]` gives `RangeDefect`; a literal `7` is a compile error (`cannot convert 7 to range 0..4(int)`) | none (host Nim) | `nim2/n2.nim`, `nim2/n3.nim`, `nim2/n1.nim` | CHANGED (host was recorded as 2.4.0; now 2.4.4; literal case is compile-time) |
+| 35 | Sample `loops.nim` prints 30 lines, exit 0, identical under `c` and `n` | sample | `/tmp/nimony6-swarm/g2/s3/samples/07-loops-ranges/loops.nim` | HOLDS |
+
+### Sample verification (6.0.0, both backends)
+
+```
+toolchain ~/.local/opt/nimony/6.0.0/bin/nimony  (nimony 6.0.0, commit a02d1c5c)
+scratch copy: /tmp/nimony6-swarm/g2/s3/samples
+nimony c -r samples/07-loops-ranges/loops.nim   exit=0   stdout=30 lines
+nimony n -r samples/07-loops-ranges/loops.nim   exit=0   stdout=30 lines
+stdout of c and n: identical (cmp, no difference)
+tools/verify-samples.sh: repo copy not run (writer rule); byte-identical scratch copy, 2026-12-31:
+  PASS c samples/07-loops-ranges/loops.nim exit=0
+  PASS n samples/07-loops-ranges/loops.nim exit=0
+```
+
+### Citations re-located
+
+`en.md` and `id.md` now point at the 6.0.0 clone. Each old number is in the table above. The iterator citations
+point at `lib/std/system/iterators.nim`, which is the path in the clone. The `..` and `..<` values are in
+`lib/std/system.nim`.
+
+### Open items for human tech review
+
+1. Row 29 (module-level `var` with `in`) was probed on 2026-12-31: accepted (`digit 7`, c and n). The chapter's wording
+   "accepted for a local `var` or `let`" is true but narrower than the compiler; the owner may keep it.
+2. Row 33 ("no runtime check is emitted") was checked on 2026-12-31 in the C output of a guarded range call: no range test
+   or panic is emitted beyond the user's own comparisons. The native backend's output was not inspected.
+3. Row 19 (Nim 2.4.4 rejects the loop-variable write) is a Nim 2 contrast. Decide whether to keep it in the Nim 2 box.
+4. The host Nim version for the Nim 2 box changed from 2.4.0 to 2.4.4 (Homebrew, the only Nim 2 installed). The
+   0.6.3 frontmatter named 2.4.0, which is not installed here.
+5. The `countdown` negative-step change (row 13) is a behaviour change. The chapter teaches the new compile error.
+   Confirm that the 0.6.3 wording "climbs away from `b`" is removed everywhere (it is removed in `en.md` and `id.md`).
+
+### ERRATA rows (not edited here)
+
+- Countdown negative step: the old `countdown(5, 1, -1)` row no longer describes 6.0.0. Mark it changed to a compile
+  error with `value out of range: -1 notin 1..9223372036854775807`.
+- `3 >.. 0`: the old `# 3 2 1` output is wrong. The output at 6.0.0 is `3 2 1 0`.
+- Guide example for the range proof: `doc/differences.md:28` now uses comparisons, not `in`.
+- Loop-variable write: the pin observation still holds at 6.0.0 (Nimony accepts the write). Add the Nim 2.4.4
+  contrast if the ERRATA row is kept.
+
+## Edisi 0.6.3 (tag v0.1.29)
+
 # Chapter 7 — review record
 
 Draft: 2026-11-12, Aksara. Pin: `4ba90a781b0b22d0821efaa153c129c37cef6143` (nimony `0.6.3`).

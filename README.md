@@ -9,23 +9,28 @@ label and not prose. It lives in `_quarto.yml` as `book.title` and `book.subtitl
 
 ## What this is
 
-The book teaches the Nimony language against one fixed commit (`4ba90a7`, `nimony 0.6.3`, `nimony c` only).
+The book teaches the Nimony language against one fixed commit (`a02d1c5`, `nimony 6.0.0`, tag `v6.0.0`), through both backends: `nimony c -r` and `nimony n -r`.
 Every claim can then be checked against a single snapshot. The claims do not drift with the compiler. The book
 ships two editions, Indonesian and English. A parity gate keeps the two editions in step.
 
 What it is not: it is not a general Nim book, because that book is [`nim-id`](https://github.com/nferdazel/nim-id).
-It does not cover the C or JavaScript backends beyond what the pin does. Nothing outside the pin appears here
+It covers only the two backends that the verifier runs, `nimony c` and `nimony n`. Nothing outside the pin appears here
 on purpose, because a newer compiler is a different book.
 
 ## Status
 
-Version `VERSION` sits at the root, tagged `vX.Y.Z`. Chapters 1 to 24 and Appendices A to D are in the book at
-pin `4ba90a7`. Each chapter has `en.md` and `id.md`, and each chapter is `frozen`. Nothing is drafting and
-nothing is planned.
+Version `VERSION` sits at the root, tagged `vX.Y.Z`. The new edition is book version 0.2.0. The root file still
+reads `0.1.29` until the next release. Chapters 1 to 24 and Appendices A to D are in the book in two editions.
+Each chapter has `en.md` and `id.md`.
 
-The verifier prints `SUMMARY 23/23 passed, 0 failed` (samples 02-24, Chapter 1 has none).
+The 6.0.0 edition, at pin `a02d1c5` (tag `v6.0.0`), is drafting. It waits for a human technical review that
+names a reviewer. The 0.6.3 edition is frozen at git tag `v0.1.29`, at pin `4ba90a7`.
 
-The review notes in this file cover Chapters 1 to 8. Every later chapter carries the same record in its own
+The verifier runs 24 sample files, in 23 chapters (samples 02-24; Chapter 1 has none, Chapter 15 has two), under
+both backends. It prints one `SUMMARY` line for `c` and one for `n`. The `n` line reports the exempt sample
+separately.
+
+The 0.6.3 review notes in this file cover Chapters 1 to 8. Every later chapter carries the same record in its own
 `review.md`. `ERRATA.md` holds the pin-level findings that outlived the chapter.
 
 - Chapter 1, `chapters/01-what-nimony-is/`: draft 2026-11-12, tech_review Momo 2026-11-12,
@@ -103,9 +108,11 @@ A content merge can then not leave the release one chapter behind.
 
 ### Prerequisites
 
-Quarto at the version CI pins, Nim with the pin `4ba90a7`'s toolchain (`nimony 0.6.3`), Python 3, and
-`poppler-utils` for the PDF parity check. CI clones Nimony into `$HOME/.local/opt/nimony/4ba90a7` before the
-sample gate runs.
+Quarto at the version CI pins (1.10.19), Python 3, and `poppler-utils` for the PDF parity check. The toolchain is
+the official nimony 6.0.0 archive (tag `v6.0.0`, commit `a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff`). Unpack it
+into `$HOME/.local/opt/nimony/6.0.0`, so that `bin/nimony` exists. The archive needs no Nim compiler. Its README
+requires a C compiler, `gcc` or `clang`, on `PATH`. CI downloads the Linux archive, checks it against
+`tools/nimony-6.0.0.sha256`, and unpacks it before the sample gate runs.
 
 ### Quickstart
 
@@ -130,7 +137,7 @@ golden CI/CD contract check over `ops/`.
 
 | Gate | Guards |
 |---|---|
-| sample verifier (`tools/verify-samples.sh`) | every sample compiles at the pin and matches `verify-samples.log` |
+| sample verifier (`tools/verify-samples.sh`) | every sample runs under `nimony c -r` and `nimony n -r` at the pin, except the one exemption in `NATIVE_EXEMPT`. The script checks the toolchain version and that `NIGHTLY.txt` names the pin commit. It writes a transcript to `tools/verify-samples.log` |
 | chapter shape | both editions carry the same chapter set, order and section shape |
 | `VERSION` versus tag | a `v*` tag must equal `VERSION`, checked in the workflow |
 | PDF parity | the site and the latest release list the same chapters |

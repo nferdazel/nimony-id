@@ -1,5 +1,129 @@
 # Chapter 22 review note — The C Boundary
 
+## Re-pin to nimony 6.0.0 (2026-12-31, status drafting, tech_review pending)
+
+Pin: nimony 6.0.0, commit `a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff`, toolchain `~/.local/opt/nimony/6.0.0`. Every
+citation was re-located against the clone `~/.local/opt/nimony/src-6.0.0`. Probe logs and sources:
+`/tmp/nimony6-swarm/g6/probes/probes.log` and `/tmp/nimony6-swarm/g6/probes/c22-*/`. Rows marked "phase 1" rest on the
+phase-1 runs, whose directories were lost. The closing pass probes are named `c22-*` and `nim2/n22*.nim` (host Nim
+2.4.4, Homebrew) and lived in a scratch directory under `/tmp/chapv-c.*`, not in the repository.
+
+### Claim table (verdict at 6.0.0)
+
+| Claim in the chapter | Verdict | Evidence |
+|---|---|---|
+| `strlen` with `<string.h>` header prints `5` | HOLDS | `c22-strlen-hdr`; sample |
+| Without a header the prototype is `strlen_0_<hash>(...) __asm__(NIM_ASM_PREFIX "strlen")`; the program still prints `5` | CHANGED: the 0.6.3 label text was wrong (`cstrlen_0`); the program runs | `c22-strlen-nohdr` (generated C line) |
+| `major` with `<sys/types.h>` prints `0` | HOLDS under `c`; under `n` fails at run time with `Symbol not found: _major` (recheck 2026-12-31, `c22-major-hdr` under both) | `c22-major-hdr` |
+| `major` without the header: undefined `_major` at link | HOLDS under `c`; under `n` the build succeeds and the program dies at start with `Symbol not found: _major` (recheck 2026-12-31, exit 134 from the binary) | `c22-major-nohdr` |
+| `dynlib: "libm.so.6"` fails with `could not load: libm.so.6` | HOLDS under `c`; under `n` the string is ignored: a non-existent name `libdoesnotexist_zz.so` also prints `1.0` (recheck 2026-12-31) | `c22-dynlib-so` (exit 1) |
+| `dynlib: "libm.dylib"` gives `1.0` | HOLDS | `c22-dynlib-dylib` |
+| `printf` varargs prints `hi 42` with a raw `\n` | HOLDS; output-order caveat ADDED (the `echo` after the call printed first in one probe) | `c22-printf` (`end` then `hi 42`) |
+| `sizeof(struct stat)` as importc with header is refused: `called object type 'unsigned long' is not a function` | CHANGED: full clang text is `... is not a function or function pointer` | `c22-sizeof-importc-hdr` |
+| `sizeof(struct stat)` as importc without header fails to link on `sizeof(struct stat)` | HOLDS | `c22-sizeof-importc-nohdr` |
+| `cint` 4, `cdouble` 8, `pointer` 8, `csize_t` 8 (bytes) | HOLDS (`clong` 8 too) | `c22-sizeof` |
+| Alias types come with `system` (no import) | HOLDS | `c22-sizeof` (no ctypes import); `lib/std/system.nim` includes `system/ctypes` |
+| `csize_t(sizeof(cint))` is needed; bare `sizeof` is a type mismatch | HOLDS | `c22-csize-mismatch` (`expected: uint64 but got: int64`) |
+| `memset` fills `xxx`, `buf[3]` stays zero | HOLDS | sample `cinterop.nim` (c and n) |
+| `cdiv` returns `3 1` through `DivT` | HOLDS | sample |
+| `stat` with `out Stat` fills the object and returns `0`; generated C calls `stat("<source>.nim", (&st_...))` | HOLDS under `c` (the source name replaces `main.nim`); under `n` a partial object is written past its end, wrong path `-1`, right path exit 138 or 139 depending on the directory (recheck 2026-12-31, `/tmp/c22-verify/stat`) | `c22-stat-out` (generated C) |
+| An `importc` struct with one field reports `144` for `sizeof` | HOLDS under `c` only; under `n` `sizeof` gives the declared fields, `8` (recheck 2026-12-31) | `c22-sizeof-struct` |
+| `toCString` shares the bytes: `hello` then `Hello` | HOLDS | sample |
+| `toCString` on a `let` is `cannot pass s to var/out T parameter` | HOLDS | `c22-tocstring-let` |
+| `cstring(var)` is refused: "Only string literals can be converted to cstring" | CHANGED: now "Only string literals and const strings ..." with `toCString` in backticks (`sem.nim:1017`) | `c22-cstring-cast-var` |
+| `echo` of a `cstring` (0.6.3: refused, cannot print) | CHANGED: prints the text | `c22-cstring-echo-lit`, `c22-cstring-echo-var` |
+| `$c` needs `std/strutils` (0.6.3: type mismatch without it) | CHANGED: `$c` compiles with no import (re-run in the closing pass: `let s = $c` on `cstring"abc"` prints `abc 3`, c and n; source `lib/std/system/dollars.nim:8`) | `c22-dollar-noimp`; `c22-dollar` |
+| `borrowCStringUnsafe` | ADDED: `undeclared identifier`; use `fromCString` | `c22-borrow` |
+| `"a\0b"`: Nimony length 3, C `strlen` 1 | HOLDS | sample |
+| `getenv` returning `nil cstring`: unset name gives `true`, `PATH` gives `false` | HOLDS | `c22-getenv-nil` |
+| `getenv` returning plain `cstring` compiles; `isNil` answer is `true` | HOLDS | `c22-getenv-plain` |
+| `var p: pointer = nil` and `var c: cstring = nil` give `expected non-nil value` | HOLDS | `c22-nil-pointer-assign`, `c22-nil-cstring-var` |
+| `gettimeofday(tv, nil)` with `nil pointer` parameter runs and prints `true` | HOLDS under `c` only; under `n` the one-field object is written past its end, exit 139 in one layout (recheck 2026-12-31) | `c22-gettimeofday` |
+| `var slots: array[2, cstring]` has no default value | HOLDS; full message now quoted with `(it contains a not-nil pointer)` | `c22-slot-decl` |
+| `slots[0] != nil` in place is `cannot analyze expression is not nil` | BROKEN: compiles and prints `true` (0.6.3 text removed) | `c22-slot-check` |
+| `isNil(slots[0])` fails the same way | BROKEN: compiles (`true` for the nil slot) | `c22-slot-check` |
+| `cast[cstring](slots[0])` gets past the check | MOOT: removed | none |
+| `strlen(let string)` is a type mismatch naming `cstring` and `string` | HOLDS | `c22-letstr` |
+| `{.compile: "helper2.c".}` resolved beside the source; `helper_call(41)` prints `42` | HOLDS | `c22-helper2` |
+| `{.exportc.}` symbol is `_book_add` under `nm` | HOLDS | `c22-exportc-nm` |
+| `{.cdecl.}` emits `N_CDECL(int, book_add)(...)`, macro expands to a plain `rettype name` | CHANGED: the 0.6.3 text said "expands to nothing"; the macro is `src/lengc/cprelude.nim:250` | `c22-cdecl` (`2`) and generated C |
+| `qsort` with a `pointer` callback: clang `incompatible function pointer types`, signature `int (void *, void *)` | HOLDS | `c22-qsort-direct` (clang text quotes `int (void *, void *)`) |
+| `cast[pointer](cmp)` sorts `3 1 2` into `123` | HOLDS | `c22-qsort-cast` |
+| `importc` bodies are not analysed (extern proc skips traversal) | HOLDS | source `src/nimony/contracts_fir.nim:7040-7049`, `:7107` |
+| A wrong `cint` where C has `long` compiles on both sides and reads wrong bytes | HOLDS (c backend): `long get_big(void)` returning `0x100000001L`, declared `proc get_big(): cint {.importc.}` with `{.compile: "big.c".}`, builds with no diagnostic and prints `1`; the same symbol declared `clong` prints `4294967297`. The generated C prototype is `int getQ_big_0_<hash>(void) __asm__(NIM_ASM_PREFIX "get_big")`. Under `nimony n -r` the probe does not build (`nifasm: --emit-obj does not yet support thread-local variables`, see open item 5) | `c22-cint-long` |
+| A call with three arguments to a two-parameter `importc` is a C error at most | BROKEN: refused by Nimony, `too many arguments` | `c22-toomany` |
+| `errno` as an `importc` global reads `7` after write and `2` after a failed `open` | HOLDS under `c` only; under `n` it reads `7` after the failed `open` (recheck 2026-12-31) | `c22-errno` |
+| Nim 2 delta: `allocCStringArray` is `undeclared identifier` | HOLDS | `c22-allocarr` |
+| Nim 2 delta: `getenv` declared `cstring` compiles while promising more than C keeps | HOLDS | `c22-getenv-plain` |
+
+### Sample verification (`samples/22-cinterop/cinterop.nim`)
+
+| Backend | Command | Exit | Output lines |
+|---|---|---|---|
+| c | `nimony c -r` | 0 | 11 |
+| n | `nimony n -r` | 0 | 11 |
+
+Output identical under c and n, and identical to the expected block in `en.md` and `id.md`. One sample change: the
+comment at line 52 now says `first` names the value once and the in-place checks compile too. The output is unchanged.
+
+### Citations re-located (old 0.6.3 to new 6.0.0)
+
+Moved: `sempragmas.nim:346` to `:361-378`; `nimlexer.nim:1061-1064` to `:1060-1064`; `sem.nim:880` to `:1017`;
+`genexprs.nim:527-533` to `:633-639`; `doc/language.md:2778` to `:3004`; `contracts_fir.nim:6036-6041` to
+`:7040-7049` (`isExternProc`); `contracts_fir.nim:5791` to `:6828-6832`.
+
+Unchanged: `contracts.nim:280` (`expected non-nil value`).
+
+Added: `lib/std/system/ctypes.nim:22, :28, :40, :42, :48` (the C-width aliases); `src/lengc/cprelude.nim:250`
+(`N_CDECL`); `src/nimony/contracts_fir.nim:7107` (traversal skip); `src/nimony/contracts_fir.nim:6858` (no default value
+message).
+
+Removed: `src/nimony/contracts.nim:293` ("cannot analyze expression is not nil"). The claim it supported is broken; the
+message no longer occurs for `slots[0] != nil`.
+
+Count: 7 citations moved, 1 unchanged, 1 removed, 8 added. None of the old citations could not be re-located.
+
+### Claims changed or removed
+
+- `cstring` literal `echo` and `$` on `cstring`: 0.6.3 said they fail; 6.0.0 accepts both. The Nim 2 delta box is updated.
+- `isNil(slots[0])` and `slots[0] != nil` in place: 0.6.3 said they are refused; both compile at 6.0.0.
+- Three-argument `importc` call: now refused by Nimony, not by the C compiler.
+- `borrowCStringUnsafe` and `allocCStringArray`: stated as `undeclared identifier`. The `alloc0`/`cast` recipe for the
+  array was removed because it was not checked.
+- `N_CDECL` expansion: "expands to nothing" replaced by the plain `rettype name` form.
+- Generalized-literal paragraph: the Nim 2.4.0 comparison was removed; it was not re-checked in this pass.
+
+### Open items for the human tech review
+
+1. Closed: HOLDS under the c backend (row on a wrong `cint`). `1` instead of `4294967297`, with no diagnostic.
+2. Closed on host Nim 2.4.4 (2.4.0 is not installed): HOLDS. `nim2/n22a.nim`: `cstring(s)` on a `var string` builds and
+   prints `hello`; `var p: pointer = nil`, `var q: ptr int = nil` and `var cs: cstring = nil` build and compare `true`
+   with `nil`; `allocCStringArray(["a", "b"])` exists and `arr[1]` prints `b`.
+3. Not closable here: only macOS arm64 is available. Source read: `lib/std/system/ctypes.nim:22` (`clong` is `int32` on
+   Windows), `:28` (`int` elsewhere), `:42` (`csize_t` is `uint`). Widths on other platforms were not run.
+4. Closed, with a CHANGED detail. Probe `c22-printf` (`echo "start"`, `printf`, `echo "end"`), binary run 5 times
+   through a pipe under the c backend: always `start|end|hi 42\n|`. The `printf` line comes last every time, because C
+   stdio buffers a pipe until exit. So through a pipe the order is fixed, not random. Under `nimony n -r`, the
+   `printf` line never appears through a pipe or a file (3 of 3 runs print only `start` and `end`; `od -c` of the
+   file shows 10 bytes), and the exit code is 0. A pty run was not possible (`script` fails in this sandbox). The
+   prose ("in one probe, an `echo` after the call printed before the `printf` line") is true but understates the
+   case: under the native backend the line can be lost. The sample does not use `printf`, so the sample is safe.
+   2027-01-01 re-check. Linux x86_64 (official linux_amd64 6.0.0 archive, disposable Debian container): `nimony c -r`
+   prints `end` then `hi 42\n` without `quit`, and with `quit` the `hi` line is missing under `c` and under `n -d:useLibc`.
+   `nimony n -r` without `-d:useLibc` does not build (`printf` is an external symbol). On macOS arm64 the `quit` case is
+   also lost under both backends, and `n` loses the line without `quit`. Reported upstream as nim-lang/nimony#3803.
+5. Closed: HOLDS under c. With `sub/main.nim`, `sub/helper2.c` and `sub/helper2.h`, `nimony c -r sub/main.nim` run from
+   the parent directory prints `42`, so `{.compile.}` resolves next to the source, not next to the working directory
+   (probe `c22-subdir`). New finding: `nimony n -r sub/main.nim` fails with
+   `nifasm: --emit-obj does not yet support thread-local variables` (exit 1). The same happens for every
+   `{.compile.}` probe in this pass. A `{.compile.}` program does not build under the native backend at 6.0.0. The
+   chapter does not claim that it does, but the reviewer should know before such a sample is added.
+
+---
+
+
+## Edisi 0.6.3 (tag v0.1.29)
+
 Status: `drafting`. Reviewer: **Momo**. This note is the claim table, the open questions and the errata
 candidates. Append your verdict at end of file; do not edit the table rows in place.
 

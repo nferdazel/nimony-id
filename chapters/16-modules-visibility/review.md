@@ -1,3 +1,112 @@
+## Re-pin to nimony 6.0.0 (2026-12-31, status drafting, tech_review pending)
+
+**Pin:** `a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff` (nimony 6.0.0, tag v6.0.0).
+**Binary:** `~/.local/opt/nimony/6.0.0/bin/nimony`. **Source read:** `~/.local/opt/nimony/src-6.0.0`, HEAD confirmed at the pin. The binary archive was not used as a source tree.
+**Nim 2 host:** Homebrew Nim 2.4.4. Nim 2.4.0 is not installed here.
+
+Probe labels name scratch directories `<scratch>/p/c16/<label>/`, with outputs in `<scratch>/out/`. The probes were written in this pass. Every label was re-run, and the rows below come from those runs. Probes ran with `nimony c -r`, except where the row says `n` or the sample line says both backends.
+
+**Sample verification (scratch copy of `samples/`, stdout kept apart from stderr):**
+
+```
+samples/16-modules-visibility/modules.nim   c -r   exit=0   6 lines   stderr 0 bytes
+samples/16-modules-visibility/modules.nim   n -r   exit=0   6 lines   stderr 0 bytes
+c stdout vs n stdout:                       identical
+en.md Samples block vs c and vs n:          identical (diff empty)
+```
+
+`tools/verify-samples.sh` was not run, as the writer brief requires. Its text has no `diff`, `cmp`, or stdout comparison, so the chapter's statement that it does not compare stdout holds.
+
+### Claim table (50 rows)
+
+Verdicts: HOLDS (same behaviour; a citation may have moved), CHANGED (wording or claim differs at 6.0.0), NEW (added in this edition), CARRIED (not re-measured here).
+Totals: 39 HOLDS, 9 NEW, 2 CHANGED, 0 CARRIED (row 12 moved from CARRIED to HOLDS in the closing pass).
+
+| # | Claim in en.md at 6.0.0 | Verdict | Probe label or source | Result |
+| --- | --- | --- | --- | --- |
+| 1 | A file is a module; `import support/shapes` then `shapes.describe(...)` works | HOLDS | `c16_qualified` | prints the shape line, exit 0 |
+| 2 | Two same-name modules: unqualified calls work when the exported names differ | CHANGED (clarified) | `c16_samename` | `aval()` and `bval()` compile; the old text did not say the names must differ |
+| 3 | A qualified `shapes.aval()` with two `shapes` modules is `ambiguous identifier` | HOLDS | `c16_samename` (6,6), `c16_samefile` (4,6) | exit 1 |
+| 4 | `import a/shapes as sa` plus `import b/shapes` leaves `shapes.` naming the second module | NEW | `c16_alias` | prints `2`, then `1` |
+| 5 | Module-level statements of an import run before the importer's body | HOLDS | `c16_init` | `module init`, `main start`, `ready 1` |
+| 6 | `import` brings exported top-level names unqualified | HOLDS | `c16_from` | `greet` works in the `from` form; see row 15 |
+| 7 | A module without `import std/syncio` cannot call `echo` | HOLDS | `c16_private` (second run) | `undeclared identifier: 'echo'` |
+| 8 | Imports are not transitive | HOLDS | `c16_transitive` | `dd` refused, `undeclared identifier: 'dd'` |
+| 9 | A private routine gives `undeclared identifier: 'secret'`, with no "private" wording | HOLDS | `c16_private` (main.nim(3,1)) | the message as written |
+| 10 | A private field is refused: `undeclared field: 'x' for type Point`; the exported field works | HOLDS | `c16_field` | `p.y` passes; `p.x` refused at (5,7) |
+| 11 | `Point(y: 2)` compiles and the private `x` takes 0 | HOLDS | `c16_ctor_default` | prints `2`, then `x 0` |
+| 12 | An enum exports all members or none | HOLDS | `enum_pub`, `enum_priv`, `enum_member_star` (closing pass) | exported `Color*`: `green`, `blue`, `Color.red` all usable from the importer; private `Color`: `show(pick())` works but `red` is `undeclared identifier: red` (4,11); `red*` in the member list is a parse error, `identifier expected, but got '*'`. Same under c and n |
+| 13 | A private type returned by an exported routine can be held and passed back | HOLDS | `c16_hidden` | prints `hidden 5`, exit 0 |
+| 14 | `var x: Hidden` in the importer is refused | HOLDS | `c16_hidden_name` (2,8) | `undeclared identifier: Hidden` |
+| 15 | `import util as u`: `u.greet` works, `greet` unqualified works, `util.greet` is refused | HOLDS | `c16_as` | line 4 only: `undeclared identifier: util` |
+| 16 | `import util except greet`: `greet` is refused | HOLDS | `c16_except` (2,1) | `undeclared identifier: 'greet'` |
+| 17 | `import util except nosuch` is accepted; the list is not checked | HOLDS | `c16_except_typo` | builds, prints `hello ada` |
+| 18 | `from util import greet`: a second exported routine is refused | HOLDS | `c16_from` (3,1) | `undeclared identifier: 'other'` |
+| 19 | `from util import secret` (private) gives the same undeclared message | HOLDS | `c16_from_private` (2,1) | refused |
+| 20 | `from util import nil`: `util.greet` works, `greet` is refused | HOLDS | `c16_from_nil` | line 2 passes; line 3 refused |
+| 21 | `show(t)` resolves through an attached routine; `banner` does not | HOLDS | `c16_attached` (4,1) | `banner` refused; `show` passes |
+| 22 | A routine attached to the type resolves after `from inner import nil` | HOLDS | `c16_attach_nil` | prints `thing 3` |
+| 23 | A routine in a third module is not attached unless that module is imported | HOLDS | `c16_attach_third2` (3,1) | `undeclared identifier: 'thirdShow'` |
+| 24 | A non-exported routine is never attached | HOLDS | `c16_attach_private` (3,1) | `undeclared identifier: 'hid'` |
+| 25 | The attached-routine rule is `doc/language.md:1389-1426` | HOLDS (moved) | doc read | was `1280-1315` |
+| 26 | A whole-module `export shapes` lets the importer see `Shape`, `shape` and `describe` | HOLDS | `c16_reexport_whole` | `sq: 4 sides, 360 degrees` twice |
+| 27 | The `shapes.` qualifier survives a whole-module `export shapes` | NEW | `c16_reexport_whole` | `shapes.describe(...)` passes |
+| 28 | A symbol-level `export shapes.Shape` with `export shapes.shape` leaves `shapes.` unusable | NEW | `c16_reexport_sym` (5,6) | `undeclared identifier: shapes` |
+| 29 | Under symbol-level re-export, an attached routine (`describe(s)`) still resolves | NEW | `c16_reexport_sym2` | prints the shape line, exit 0 |
+| 30 | An `export` name is a module name, and a sibling is imported as `import shapes` | HOLDS | `c16_reexport_whole` (`report.nim` imports `shapes`) | builds |
+| 31 | `export 3` never reports and runs past 60 s, exit 142 | HOLDS | `c16_export3` | `rc=142` after the 60 s limit |
+| 32 | `export support/shapes` never reports and runs past 60 s, exit 142 | HOLDS | `c16_export_path` | `rc=142` after the 60 s limit |
+| 33 | `include part` makes `twice` a declaration of `main` | HOLDS | `c16_include` | prints `8` |
+| 34 | Two modules that import each other are refused with the cycle message | HOLDS | `c16_cycle` | message as written |
+| 35 | `{.cyclic.}` on both imports builds | HOLDS | `c16_cyclic_ok` | prints `a`, exit 0 |
+| 36 | Two imports exporting `show` make the call ambiguous, with both declarations listed | HOLDS | `c16_ambig` (3,5) | message as written |
+| 37 | `import one except show` removes the ambiguity | HOLDS | `c16_ambig_fix` | prints `two 3` |
+| 38 | `from one import show` with a plain `import two` stays ambiguous | NEW | `c16_ambig_from` (3,5) | `ambiguous call: 'show'` |
+| 39 | `from one import show` with `from two import nil` builds | NEW | `c16_ambig_from2` | prints `one 3` |
+| 40 | A routine body that reads an exported global is refused | CHANGED (read added) | `c16_glob_read` (3,21) | `unsynchronized access to global variable 'counter'` |
+| 41 | A routine body that writes an exported global is refused | HOLDS | `c16_glob_write` (2,20) | same message |
+| 42 | Module-level `counter = 9` compiles and runs | HOLDS | `c16_glob_module` | prints `counter 9` |
+| 43 | `{.cast(assumeSync).}:` around the access builds | HOLDS | `c16_glob_cast` | prints `1`, exit 0 |
+| 44 | A `.sync` routine that takes `var int` can receive the global (`own(counter)`) | HOLDS | `c16_sync_routine`; `sync_print` (closing pass) | `own(counter)` from a routine body and from module level, then a `show` that reads under `{.cast(assumeSync).}`: prints `2`, exit 0, under c and n |
+| 45 | `{.feature: "assumeSync".}` at module level lets its routines read the global | NEW | `c16_own_sync` | prints `0`, then `4` |
+| 46 | `import util` inside a routine body builds and takes effect for the whole module | HOLDS | `c16_import_proc` | prints `hello x`, `hello y` |
+| 47 | The manual says `import` is top-level only (`doc/language.md:5096`) | HOLDS (doc) | doc read | the compiler accepts the routine-body form (row 46) |
+| 48 | Nim 2.4.4: `echo` needs no import | NEW | Nim 2.4.4 scratch run | prints `x`, exit 0 |
+| 49 | Nim 2.4.4: `show(Thing(v: 3))` with only `from inner import Thing` is refused | NEW | Nim 2.4.4 scratch run | `undeclared identifier: 'show'` |
+| 50 | Sample `modules.nim` prints the six book lines under both backends | HOLDS | sample | matches the book block |
+
+The NEW rows are 4, 27, 28, 29, 38, 39, 45, 48 and 49. Row 44 now has a printed value (closing pass). The CHANGED rows are 2 and 40.
+
+### Claims changed or removed
+
+- Row 2. The same-name sentence now says the calls must be unqualified and the exported names must differ. Otherwise the calls are ambiguous.
+- Row 40. The global rule covers reads as well as writes. The old text said "a direct write".
+- The re-export paragraph now states what happens to the `shapes.` qualifier under each form (rows 27 and 28).
+- The export hang now carries its measurement (rows 31 and 32).
+- The Nim 2 delta now cites Nim 2.4.4 measurements (rows 48 and 49). Its `read or write` wording follows row 40.
+- The sample section shows both backends.
+- Chapter checklist. The dated line and its heading are removed.
+
+### Citations re-located (0.6.3 to 6.0.0)
+
+| 0.6.3 citation | 6.0.0 citation | Note |
+| --- | --- | --- |
+| `doc/language.md:1280-1315` | `doc/language.md:1389-1426` | `### Routines attached to argument types`; the next heading is `## Overload resolution` at 1427 |
+
+New citations in the chapter: `doc/language.md:5096` (import at top level), `doc/language.md:5454` (`assumeSync` feature row). No other citation exists in the chapter. The `lib/` and `src/` paths are not cited.
+
+### Open items for the human technical review
+
+1. The enum rule (row 12) is VERIFIED by the closing-pass probes: the members follow the type's export, and a member cannot carry its own `*`.
+2. Row 44 is VERIFIED with a value: two `own(counter)` calls (`inc p`), then a cast-wrapped read, print `2`. **Prose note for the owner:** en.md line 308 says "the value was not printed in this pass". That is now out of date. The prose was not changed here.
+3. Probes ran under `nimony c` only, except the closing-pass probes for rows 12 and 44, which ran under both backends with the same result. The sample ran under `c` and `n`. The export hang tests ran under `c` only.
+4. Import in a routine body (row 46) is accepted and affects the whole module. The manual says top-level only (row 47). Decide whether to file this as a manual gap. `ERRATA.md` was not edited, as instructed.
+5. The export operand hang (rows 31 and 32) has no message. Both runs hit the 60-second limit.
+6. Nim 2 checks (rows 48 and 49) ran under Nim 2.4.4 only.
+7. The base-method placement point from the brief does not apply: this chapter has no base-method content.
+
+## Edisi 0.6.3 (tag v0.1.29)
+
 # Chapter 16 — technical review
 
 **Chapter:** Modules and Visibility (`chapters/16-modules-visibility/en.md`)

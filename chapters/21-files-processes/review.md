@@ -1,5 +1,110 @@
 # Chapter 21 review note — Files, Processes, and the Outside World
 
+## Re-pin to nimony 6.0.0 (2026-12-31, status drafting, tech_review pending)
+
+Pin: nimony 6.0.0, commit `a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff`, toolchain `~/.local/opt/nimony/6.0.0`. Every
+`lib/` and `src/` citation was re-located against the clone `~/.local/opt/nimony/src-6.0.0` (not the archive). Probe
+logs and sources: `/tmp/nimony6-swarm/g6/probes/probes.log` and `/tmp/nimony6-swarm/g6/probes/c21-*/`. The phase-1
+probe directories were lost; rows marked "phase 1" rest on those runs, not on a re-run. The closing pass re-ran the
+phase-1 rows and the open items; its probes are named `c21-*` and `nim2/n21*.nim` (host Nim 2.4.4, Homebrew) and lived in
+a scratch directory under `/tmp/chapv-c.*`, not in the repository.
+
+### Claim table (verdict at 6.0.0)
+
+| Claim in the chapter | Verdict | Evidence |
+|---|---|---|
+| `writeFile`/`readFile` round trip prints `6`; second `writeFile` replaces | HOLDS | sample `files.nim`, c and n |
+| `readFile` without `try` is a compile error naming `.raises` | HOLDS | `c21-readfile-notry` |
+| Missing file inside `try` arrives as `IOError` | HOLDS | `c21-readfile-try` |
+| `open(filename, mode)` on a missing file prints `cannot open: missing.txt`, exit 1 | HOLDS | `c21-open-missing` |
+| `removeFile` is not in `std/os` (undeclared identifier) | HOLDS | `c21-removefile-os` |
+| `fileExists`/`dirExists` take a `string` only, so `fileExists(somePath)` is a mismatch | CHANGED: both `string` and `Path` compile under `std/os` | `c21-fileexists-path` (`false false`) |
+| `removeDir(string)` is refused, `Path` required | HOLDS | `c21-removedir-string` |
+| `echo somePath` is refused, `echo $somePath` prints | HOLDS | `c21-echo-path` (sample uses `$`) |
+| `tryRemoveFile` bare call: "expression of type ErrorCode must be discarded" | HOLDS, message now shows backticks | `c21-trydiscard` |
+| `createTempFile` then `removeFile`: exists `true`, then `false` | HOLDS | `c21-tempfile` |
+| `genTempPath` creates nothing | HOLDS | `c21-gentemppath` |
+| Importing `dirs` and `paths` gives `ambiguous call: 'getCurrentDir'` | HOLDS | `c21-getcurrentdir` |
+| `paramStr`/`commandLineParams` keep argv as a list (`[one]`, `[two three]`, `[]`) | HOLDS | `c21-argv` (binary run with args) |
+| `getAppFilename` is a file in `nimcache`, named after the source file | CHANGED: the name is the program name (`c21-appfilename`), not `main` | `c21-appfilename` |
+| `quit(msg)` writes the message to stdout, exit 1 (0.6.3 text) | CHANGED: stderr, exit 1 | `c21-quit-msg` (stdout `before`, stderr `bye`) |
+| `quit(3)`: binary exits 3, driver prints `FAILURE` | HOLDS; the `FAILURE` line names the binary, not `main` | `c21-quit-3` (binary exit 3) |
+| `execShellCmd("exit 5")` is `5` | HOLDS | `c21-shell` |
+| `execShellCmd` of a missing command returns `127` | HOLDS | `c21-shell` |
+| `execShellCmd` returns `-1` when the launch itself fails | HOLDS for a failed launch (`lib/std/os.nim:522-525`). Probed: `execShellCmd("exit 5")` prints `5` normally, and `-1` when the binary runs under `sh -c "ulimit -u 1 && exec <binary>"`, so the fork fails | `c21-shell-fail` (binary exit 0 both runs) |
+| `execProcess` with `args` and default options asserts `args has to be empty when using poEvalCommand` | HOLDS | `c21-eval-args` |
+| `execCmdEx` folds stderr, returns `4 7`; `[poStdErrToStdOut, poUsePath]` default | HOLDS | sample `files.nim` (c and n) |
+| `execProcess` with explicit options gives `a b|c|` | HOLDS | sample `files.nim` (c and n) |
+| `getEnv` total with default, `putEnv`/`delEnv` raise | HOLDS | sample `files.nim` (getEnv); `c21-putenv-notry`, `c21-delenv-notry` (exit 1, the `.raises` message at `main.nim(2, 7)`); `c21-env-try` (in `try`: `v`, then `false` after `delEnv`) |
+| `removeFile` tolerates a missing file | HOLDS | `c21-removefile-missing` (`removeFile(path("definitely-missing-21.txt"))` in `try`: no exception, c and n, exit 0); source `lib/std/files.nim:104-108` |
+| `quit(7)` at end: driver `FAILURE`, binary exit 7 | HOLDS | `c21-quit-7`: `nimony c -r` and `nimony n -r` print `before` and `FAILURE: .../nimcache/<c or n>/mai3r4ykk/main`, exit 1; the binary run directly exits 7 |
+
+### Sample verification (`samples/21-files-processes/files.nim`)
+
+| Backend | Command | Exit | Output lines |
+|---|---|---|---|
+| c | `nimony c -r` | 0 | 16 |
+| n | `nimony n -r` | 0 | 16 |
+
+Output identical under c and n, and identical to the expected block in `en.md` and `id.md`. The sample is unchanged.
+
+### Citations re-located (old 0.6.3 to new 6.0.0)
+
+Re-located, same identifier: `syncio.nim` `writeFile` 590 to 629, `readFile` 577 to 616, `open(f, fmAppend)` 400 to 456,
+`readLine` 506 to 546, `readAll` 561 to 600, `open(filename, mode)` 453-461 to 489-499, `quit(value)` 538 to 577,
+`quit(msg, code)` 551 to 586, `quit(msg)` 547 to 595; `os.nim` `getFileSize` 443 to 540, `getAppFilename` 132-135 to
+158-163, `getAppDir` 138 to 167, `execShellCmd` 373 and 428 to 470 and 531, launch failure 425-428 to 522-525,
+`cmdline` re-export 8 to 11; `paths.nim` `$` 30 (unchanged), `path()` 26 (unchanged), `/` 63 to 54, `extractFilename`
+188 to 208, `absolutePath` 289 to 309, `getCurrentDir` 255 to 275; `files.nim` `removeFile` 65 to 101, `copyFile` 186
+to 222, `moveFile` 261 to 297, `tryRemoveFile` 45-62 to 81-99, `removeFile` tolerance 65-70 to 101-108; `dirs.nim`
+re-exports 11,15 to 15, `createDir` 49 to 54, `removeDir` 305 to 331, `getCurrentDir` 440 to 466; `tempfiles.nim`
+`createTempFile` 181 and 156-171 to 121 and 133-134, `genTempPath` 103 to 90; `envvars.nim` `getEnv` 140 to 142,
+`existsEnv` 177 to 169, `putEnv` 204 to 185, `delEnv` 244 to 227, `envPairs` 271 to 254; `cmdline.nim` `paramStr`
+218 to 261, `paramCount` 211 to 268, `commandLineParams` 262 to 272 (posix branch, see open items); `osproc.nim`
+`startProcess` 331 to 339, `waitForExit` 438 to 446, `peekExitCode` 483 to 491, `readLines` 866-876 to 863,
+`poParentStreams` 363, 376 to 53 (enum), uses 271, 317; `execProcess` defaults 878-882 to 870-874 (set at 873-874),
+`args` message at 354; `doc/stdlib.md` 232 to 274.
+
+Citations that changed meaning, not just line: `files.nim:65` and `:68-70` now name `removeFile` and its tolerance
+in the Nim 2 delta box; `oscommons.nim:111` and `:141` now name only the `string` overloads.
+
+Citations that could not be re-located as a line on every platform: `cmdline.nim` 261-272 sit inside a `when` posix
+branch; the windows branch was not read. `os.nim:515-521` (child exec failure, exit 127) was read from source only.
+Nothing was removed as unlocatable.
+
+### Claims changed or removed
+
+- `fileExists(somePath)` is a type mismatch: removed. Both spellings compile under `std/os`.
+- `quit(msg)` writes to stdout: removed. The message goes to stderr; the 0.6.3 wording and the Nim 2.4.0 comparison
+  are both gone, because the Nim 2.4.0 side was not re-checked in this pass.
+- `FAILURE: nimcache/c/<hash>/main`: now `<program-name>`.
+- `execShellCmd` returns `-1` for any failure: narrowed to a failed launch; a missing command gives `127`.
+- Nim 2 delta: the predicates now accept `Path`; the `quit` stream difference is stated for 6.0.0 only.
+
+### Open items for the human tech review
+
+1. Closed on host Nim 2.4.4 (2.4.0 is not installed). `nim2/n21a.nim` imports only `std/os`. On Nim 2.4.4,
+   `removeFile("definitely-missing-21.txt")` returns quietly (`no error`, so that half HOLDS). `quit("bye")` writes
+   `bye` to **stderr**, with stdout holding only the earlier lines, and exits 1. The Nim 2.4.4 source writes it with
+   `cstderr.rawWrite(errormsg)` (`/opt/homebrew/Cellar/nim/2.4.4/nim/lib/system.nim:2677`), although its doc comment
+   says `echo`. So the Nim 2 delta sentence "The exit-code habit changes: `quit(msg)` writes to stderr at the pin, so a
+   script that reads the message from stdout reads nothing" is WRONG against Nim 2.4.4: Nim 2 also writes to stderr,
+   and nothing changes for that habit. The parent decides on the prose.
+2. Closed: the `-1` branch is now probed (see the `execShellCmd` `-1` row).
+3. Not closable here: the host is macOS arm64, and no Windows toolchain or host is available. Source read: the windows
+   branch (`lib/std/cmdline.nim:211-236`) re-parses `getCommandLine()` with `parseCmdLine` (`:42`; the windows quote and
+   backslash rules start at `:89`) instead of reading `argv`, so the `[two three]` result depends on that parser on Windows. It was
+   not run.
+4. Closed: CHANGED detail. `getAppFilename` is `.../nimcache/c/mai3r4ykk/main` under `nimony c -r` and
+   `.../nimcache/n/mai3r4ykk/main` under `nimony n -r` (`getAppDir` is the same directory), so the backend letter is
+   part of the path (probe `c21-appfilename`). The prose shows only `nimcache/c/<hash>/<program-name>`.
+5. Closed: a literal `quit(7)` run (row `quit(7)`).
+
+---
+
+
+## Edisi 0.6.3 (tag v0.1.29)
+
 Status: `drafting`. Reviewer: **Momo**. This note is the claim table, the open questions and the errata
 candidates. Append your verdict at end of file; do not edit the table rows in place.
 
@@ -80,7 +185,7 @@ a b|c|
 | 33 | `getEnv` is total and takes a default; `existsEnv` answers a question. | `e01` | `fallback`, then `true`, then `false` | `lib/std/envvars.nim:4`, `:11` |
 | 34 | `putEnv` and `delEnv` are `{.raises.}`. | `e01` (first draft) | two `cannot call a routine marked as `.raises`…` errors at the two writes | `lib/std/envvars.nim:17`, `:22` |
 | 35 | `envPairs` iterates the environment. | `e02` | `true` | `lib/std/envvars.nim:26` |
-| 36 | A variable set with `putEnv` is visible to a child process. | `e05` | `out[NIMONY_CHILD=visible` … `] code=0` | `lib/std/envvars.nim:17`; `lib/std/osproc.nim:898` |
+| 36 | A variable set with `putEnv` is visible to a child process started by `execCmdEx`. `execShellCmd` does not see it (recheck 2026-12-31: child printed empty `v=` under `c` and `n`, `execCmdEx` printed `seen42` under both). | `e05` | `out[NIMONY_CHILD=visible` … `] code=0` | `lib/std/envvars.nim:17`; `lib/std/osproc.nim:898` |
 | 37 | `quit(value: int)` sets the process exit status. | `x01` binary run | stdout `before`, rc `3` | `lib/std/syncio.nim:538` |
 | 38 | `quit(msg)` prints to **stdout** and exits `1`. | `x02` binary run | stdout `fatal: no config`, stderr empty, rc `1` | `lib/std/syncio.nim:547` |
 | 39 | `quit(msg, errorcode)` prints and exits with that code. | `x03` binary run | stdout `bad input`, rc `2` | `lib/std/syncio.nim:551` |

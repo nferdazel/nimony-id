@@ -13,8 +13,25 @@ into this file.
 
 ## [Unreleased]
 
+## [0.2.0] - 2027-01-01
+
 ### Changed
 
+- New edition on nimony 6.0.0 (tag `v6.0.0`, commit `a02d1c5c4f8c`), book version 0.2.0. The 0.6.3 edition
+  stays frozen at tag `v0.1.29`, at pin `4ba90a7`. Chapters 1 to 24, Appendices A to D, `GLOSSARY.md`,
+  `OUTLINE.md`, `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `DESIGN.md`, `CHAPTER_TEMPLATE.md`, the index
+  files and the GitHub templates now name the 6.0.0 pin. Each chapter's `review.md` keeps the 0.6.3 review text
+  below a new 6.0.0 section. The 6.0.0 technical review is an AI review by Claude Opus, not a human review. Each chapter's
+  `tech_review` says so, and every chapter stays `drafting` until the owner decides otherwise.
+- The verifier (`tools/verify-samples.sh`) runs every sample under `nimony c -r` and under `nimony n -r`.
+  `samples/04-numbers-types-conversion/numbers.nim` is exempt from the `n` run, and its reason is in `ERRATA.md`.
+  It checks the toolchain's `--version` and the `nimony-commit:` line in `NIGHTLY.txt`.
+- The pinned archive is checked against `tools/nimony-6.0.0.sha256`, which holds our own SHA-256 values. The
+  release publishes no checksums. CI (`.github/workflows/ci.yml`) downloads the Linux archive, checks it the same
+  way, and caches it. CI no longer builds Nim 2 or `hastur`.
+- Samples changed for 6.0.0: `collections.nim` uses `toMutOpenArray` for the write, `ownership.nim` guards a
+  `nil` reference, `stdlib.nim` catches `ErrorCode` without a name, `strings.nim` adds the slice-assignment and
+  `cstring` examples that Chapter 5 now teaches, and `passive.nim` gains a rendezvous section.
 - Supporting documents only, with no change to book content. README, CONTRIBUTING, SECURITY, DESIGN,
   DEVIATIONS, CHAPTER_TEMPLATE, OUTLINE, GLOSSARY, ERRATA, this file, the GitHub templates and the notes in
   `reviews/` now follow ASD-STE100. The pass splits long sentences, removes modal verbs outside the allowed
@@ -43,6 +60,10 @@ into this file.
 
 ### Added
 
+- `samples/15-errors-as-values/result.nim`: the `?` operator of `std/result`. Chapter 15 now has two sample files.
+- `tools/nimony-6.0.0.sha256`: the SHA-256 values of the macOS arm64 and Linux amd64 archives.
+- `ERRATA.md`: a 6.0.0 status section that re-checks the 0.6.3 rows at 6.0.0 and records the rows that are new at 6.0.0.
+  It adds the `numbers.nim` native-backend crash as a row.
 - `ERRATA.md`: one editorial-corrections row for the Indonesian pass, dated 2026-11-27. The row also records
   the id-only process ruling, so that a later reader can tell a language correction from an erratum.
 

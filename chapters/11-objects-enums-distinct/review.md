@@ -1,5 +1,813 @@
 # Chapter 11 review sheet — Objects, Enums, and Distinct Types
 
+## Re-pin to nimony 6.0.0 (2026-12-31, status drafting, tech_review pending)
+
+Pin: nimony 6.0.0, tag `v6.0.0`, commit `a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff`. Toolchain `~/.local/opt/nimony/6.0.0`.
+Source lines were re-located in a clone of that tag (`~/.local/opt/nimony/src-6.0.0`); the archive `~/.local/opt/nimony/6.0.0`
+ships no compiler sources. Probes ran with `nimony c -r`, each in its own directory. Each probe is labelled
+`probes/ch11/<label>`; sources and raw output are in the last part of this section. Nim 2 behaviour was re-run in a
+later closing pass under Homebrew Nim 2.4.4 (`nim c -r --hints:off`); Nim 2.4.0 is not installed. The phase-1 probe sources were lost from scratch, so the ch11 probes were
+written again from the book text and checked against it.
+
+### Sample verification
+
+`samples/11-objects-enums-distinct/objects.nim`, run in a scratch copy of `samples/`.
+
+| Backend | Command | Exit | Output lines | Identical to book block |
+| --- | --- | --- | --- | --- |
+| c | `nimony c -r samples/11-objects-enums-distinct/objects.nim` | 0 | 36 | yes |
+| n | `nimony n -r samples/11-objects-enums-distinct/objects.nim` | 0 | 36 | yes (identical to c) |
+
+Output (36 lines, both backends):
+
+```
+1
+2
+9
+0
+0
+new
+4
+a
+1
+b
+99
+10
+11
+(11, 9)
+0
+2
+true
+green
+1
+5
+3
+red
+green
+blue
+2
+89
+word
+number
+symbol
+4
+4
+8
+8
+5
+4m
+7
+```
+
+### Probe pairs in en.md and id.md
+
+Each `nim` block followed directly by an output block was compiled with `nimony c -r` and compared after
+normalizing the user home and the lib path. en.md: 24 pairs, 24 match. id.md: 24 pairs, 24 match. The two files
+have the same code blocks in the same order (53 blocks each). Exit codes are in the appendix.
+
+### Claim table
+
+Verdicts: *Holds* = the 6.0.0 result matches the text; *Changed* = the text was rewritten to the 6.0.0 result;
+*Removed* = the claim was dropped; *Carried* = a Nim 2 fact kept from the 0.6.3 edition, not re-measured;
+*Doc reading* / *Source reading* = supported by the manual or the source, not by a probe.
+
+| # | Claim in en.md (6.0.0 text) | 6.0.0 result | Evidence | Verdict |
+| --- | --- | --- | --- | --- |
+| 1 | An object is a named set of fields, each with its own type; declaring one names a new type | holds | `doc/language.md:541-544`; `defaults` | Holds |
+| 2 | An omitted `int` field takes `0` | prints 0 | `defaults` | Holds |
+| 3 | An omitted `bool` field is `false`; an omitted `string` is empty | `Q()` prints `false`, `0` (`q.name.len`), `[]`; exit 0 | closing-pass probe `zero-bool-string` (object with `flag: bool`, `name: string`, `n: int`) | Removed from the text; holds at 6.0.0 and can return |
+| 4 | A field default (`label: string = "new"`) applies to `Badge()` and to fields the constructor leaves out | prints `new`, `4`, `new`, `x` | `defaults`; `doc/language.md:717-731` | Holds |
+| 5 | A field the type does not have is rejected: `undeclared field: 'z' for type P` | exit 1 | `undeclared-field` | Holds |
+| 6 | An unmarked field read from another module: `undeclared field: 'hidden' for type Widget` | exit 1 | `hidden-field` (with `widget.nim`); `doc/language.md:612-613` | Holds |
+| 7 | Assignment copies an object; the copy is independent | prints `1`, `99` | `copy-plain`; `doc/language.md:629` | Holds |
+| 8 | A `seq` field is copied on assignment; writing through the copy leaves the original alone | prints `1`, `99` | `copy-seq-field` | Holds |
+| 9 | Two objects with identical fields are different types; `a = b` is refused, `type mismatch: got: B but wanted: A` | exit 1, at (8, 5) | `nominal-assign`; `doc/language.md:613-614` | Holds |
+| 10 | `==` between two values of one object type compares field by field, sequences included | prints `true`, `false` | `eq-same`; `lib/std/system.nim:506-510`, `:512` | Holds |
+| 11 | `==` between two object types is refused | `Type mismatch at [position]`, 24 candidate lines; second-to-last candidate `system.nim(506, 1)` (2026-12-31: candidate 23 of 24) | `eq-different` | Changed: the old text quoted `does not match constraint Enum` |
+| 12 | `doc/language.md` has no paragraph on object equality | no such paragraph | grep of `doc/language.md`; ERRATA row for Chapter 11 (objects) | Holds (documentation gap) |
+| 13 | `echo p` on an object is a type error that lists the `write` overloads | exit 1; eleven candidates | `echo-object` | Changed: the count was nine |
+| 14 | `echo $p` with a user `$` prints `(11, 9)` | prints `(11, 9)` | `echo-dollar` | Holds |
+| 15 | `echo p` still fails after a `$` is defined | exit 1 | `echo-plain-after-dollar` | Holds |
+| 16 | For a distinct type with `$`, `echo $m` prints and `echo m` fails | prints `4m`; exit 1 | `distinct-dollar-echo`, `distinct-echo-plain` | Holds |
+| 17 | Nim 2: `echo p` applied the user `$` and printed `P1` | Nim 2.4.4: prints `P1`, exit 0 | closing-pass `n2_ch11_echo.nim` (object `P`, `proc $(p: P) = "P" & $p.x`, `echo P(x: 1)`) | Holds (Nim 2.4.4; the text cites 2.4.0) |
+| 18 | Enum: `ord`, comparison, qualified name, `for`, array index | `0`, `2`, `true`, `green`, `3`, `red`, `green`, `blue` | `enum-basic`; `doc/language.md:197-201` | Holds |
+| 19 | Explicit ordinals keep their values; `$` prints the string of a pair | `2`, `89`, `word` | `enum-explicit`; `doc/language.md:243-258` | Holds |
+| 20 | Descending explicit ordinals (`a = 5, b = 3, c`) compile | rejected: `enum field values must be in ascending order` at (3, 14) | `enum-descending`; `src/nimony/semdecls.nim:946-949` | Changed: now rejected |
+| 21 | An enum with holes is not ordinal: no array index, no `inc` | exit 1: `Token does not match constraint T` | `enum-hole-inc`; `doc/language.md:238-240` | Holds |
+| 22 | On a hole-free enum, `inc` works and `succ(blue)` leaves the set (empty line) | prints `green`, then an empty line | `enum-inc` | Holds |
+| 23 | `inc` past the last member gives ordinal 3, an empty line, and a value unequal to `red` | prints `3`, `false`, empty line | `enum-past-last` | Holds |
+| 24 | An enum member named `low`: `ord(low)` fails, `auto does not match constraint T (system.nim(220, 1))` | exit 1 | `enum-low-name`; `lib/std/system.nim:220` | Changed: line 207 became 220 |
+| 25 | `ord(Level.low)` is `0` | prints `0` | `enum-low-qualified` | Holds |
+| 26 | `Color(7)` on a three-value enum builds and prints an empty line | exit 0; empty line | `enum-literal-7` | Holds (ERRATA row 63 says it prints `7`; see open items) |
+| 27 | `Color(-1)` built from a variable builds and prints an empty line | exit 0; empty line | `enum-computed-neg` | Holds |
+| 28 | No runtime check for enum conversion, because the checks key on range types | the probes show no check; a range conversion is checked: `Small(n)` with `Small = range[0..2]`, `n = 7` gives `cannot prove 'n' is in range 0..2` at (4, 15), exit 1 | `src/nimony/contracts_fir.nim:879-890` (`staticRangeBounds` returns bounds only for `RangetypeT`, test at line 890); the message text is built at `:2780-2781` and at four similar sites; closing-pass probe `range-conv` | Source reading, supported by a probe |
+| 29 | Nim 2: literal `Color(7)` refused at compile time; computed value raises `RangeDefect`; `inc blue` raises `OverflowDefect` | Nim 2.4.4: `Error: 7 can't be converted to Color` at (2, 11); `value out of range: 7 notin 0 .. 2 [RangeDefect]`; `over- or underflow [OverflowDefect]`; each exit 1 | closing-pass `n2_ch11_lit7.nim`, `n2_ch11_comp.nim`, `n2_ch11_inc.nim` | Holds (Nim 2.4.4; the text says "not re-measured") |
+| 30 | `Meters(4)`: `int(m)` is 4; `sizeof` gives 8 and 8 | `4`, `8`, `8` | `distinct-basic`; `doc/language.md:1123-1131` | Holds |
+| 31 | `var m: Meters = 5` is refused: `got: int64 but wanted: Meters` | exit 1, at (3, 17) | `distinct-literal` | Holds |
+| 32 | `var i: int = Meters(4)` is refused: `got: Meters but wanted: int64` | exit 1, at (2, 20) | `distinct-to-int` | Holds |
+| 33 | An `int` literal names `int64` for `distinct int32`; an `int32` value names `int32` | exit 1 both; `int64` and `int32` | `distinct-int32-literal`, `distinct-int32-value` | Holds |
+| 34 | `Meters(2) + Meters(3)` and `Meters(2) == Meters(2)` are type errors until operators are written | exit 1; 17 and 24 candidate lines | `distinct-plus-none`, `distinct-eq-none` | Holds |
+| 35 | With hand-written `+` and `$`: `5`, `4m` | prints `5`, `4m` | `distinct-with-bodies` | Holds |
+| 36 | `{{.borrow.}}` on `+` works | prints `5` | `distinct-borrow` | Holds |
+| 37 | A borrowed operator does not carry `noSideEffect`, so an operator that should be pure is a `func` | `proc == {.borrow.}` called from a `func`: `cannot call a routine with side effects from a .noSideEffect context` at (4, 35), exit 1; the same with `func == {.borrow.}` prints `true`, exit 0 | `doc/porting.md:61-77` (line 68); closing-pass probes `borrow-proc-from-func`, `borrow-func-from-func` | Holds |
+| 38 | `$` is not borrowed automatically for a distinct type | `echo $m` for `Meters = distinct int` with no `$`: `Type mismatch at [position]` at (4, 6), exit 1; `echo $int(m)` prints `4` | `doc/porting.md:390`; closing-pass probes `dollar-distinct`, `dollar-distinct-base` | Holds |
+| 39 | `echo` needs `import std/syncio` | every echo block now imports it | `doc/porting.md:386`; chapter 9 and 10 probes | Holds |
+| 40 | Sample `objects.nim` runs under `c` and `n`, 36 lines, equal to the book block | exit 0 both; identical | sample verification above | Holds |
+
+### Citations re-located (old → new)
+
+25 doc or source citations were re-located or replaced, and 20 references to phase-1 probe files (`ch11-probes/*.nim`)
+were replaced by `probes/ch11/<label>`. No doc or source citation was left unlocated. The Nim 2 facts (row 17 and 29)
+have no source citation; they were re-measured under Nim 2.4.4 in the closing pass instead.
+
+| Old citation (0.6.3 text) | New citation (6.0.0) | Note |
+| --- | --- | --- |
+| `doc/language.md:476` (object defined as named fields) | `doc/language.md:541-544` | |
+| `doc/language.md:568-583` (construction leaves the rest alone) | `doc/language.md:649` | The old range covered tuple examples, not object construction |
+| `doc/language.md:652` (field default) | `doc/language.md:717-731` | |
+| `doc/language.md:546-549` (`*` export) | `doc/language.md:612-613` | |
+| `doc/language.md:564` (assignment copies) | `doc/language.md:629` | |
+| `doc/language.md:548-549` (nominal) | `doc/language.md:613-614` | |
+| `lib/std/system.nim:463` (`==` for tuple or object) | `lib/std/system.nim:506-510` | |
+| `lib/std/system.nim:470-480` (seq equality) | `lib/std/system.nim:512` | |
+| `system.nim(463, 1)` (candidate in the error text) | `system.nim(506, 1)` | |
+| `doc/language.md:466-471` (`echo` writes arguments) | `lib/std/syncio.nim:513-516` | |
+| `lib/std/syncio.nim:465-468` (`echo` template) | `lib/std/syncio.nim:513-516` | |
+| `doc/porting.md:346-347` (no generic `$`) | `doc/porting.md:393-394` | |
+| `doc/language.md:182` (enumeration) | `doc/language.md:197-201` | |
+| `doc/language.md:223-224` (ordinal, array index, `for`) | `doc/language.md:238-240` and probe `enum-basic` | |
+| `doc/language.md:213-224` (explicit ordinals) | `doc/language.md:225-236` | |
+| `doc/language.md:213-215` (ascending required) | `doc/language.md:225-228`; enforced at `src/nimony/semdecls.nim:946-949` | |
+| `doc/language.md:228` (`$` prints the name) | `doc/language.md:243-245` | |
+| `doc/language.md:228-240` (string values) | `doc/language.md:243-258` | |
+| `doc/language.md:223-225` (holes, `inc` unavailable) | `doc/language.md:238-240` | |
+| `lib/std/system/basic_types.nim:113-116` (`low`, `high`) | `lib/std/system/basic_types.nim:116-119` | |
+| `system.nim(207, 1)` (constraint for `ord`) | `system.nim(220, 1)` | |
+| `src/nimony/contracts_fir.nim:2551-2569`, `:2492-2500` (range checks) | `src/nimony/contracts_fir.nim:879-890` (`staticRangeBounds`); `checkInRange` at 2516, `checkRangeAssign` at 2886 | |
+| `doc/language.md:1058-1065` (distinct type) | `doc/language.md:1123-1131` | |
+| `src/nimony/semborrow.nim:17-60` (borrow body) | `src/nimony/semborrow.nim:17-73` | |
+| `doc/porting.md:51-62` (`func` vs `proc`) | `doc/porting.md:61-77` | |
+| (new) `doc/porting.md:386`, `:390` | `echo` needs an import; `$` is not borrowed | |
+
+### Claims changed or removed
+
+1. Descending explicit ordinals were stated as compiling. At 6.0.0 they are rejected (row 20). The paragraph about `a = 5, b = 3, c` was rewritten.
+2. The object `==` error was quoted as `does not match constraint Enum`. The output is `Type mismatch at [position]` with candidate lines (row 11).
+3. The `echo` candidate count for an object went from nine to eleven (row 13).
+4. The `ord(low)` constraint moved from `system.nim(207, 1)` to `system.nim(220, 1)` (row 24).
+5. The zero values of `bool` and `string` were removed. Only the `int` value was measured (row 3).
+6. The `echo` blocks now start with `import std/syncio`, which 6.0.0 requires. The `Reading` block in the distinct section has the import too.
+7. The `distinct-to-int` block no longer calls `echo`; its output is one error line.
+8. The Samples section shows `nimony c -r` and `nimony n -r`. The `verify-samples.sh` lines and the dated toolchain path were removed. This worker did not run `tools/verify-samples.sh`, and the closing pass did not either: the script writes into the repository, which the brief forbids. The sample itself was run under both backends (sample verification above).
+9. The dated "Chapter checklist" line and its heading were removed, as the brief asked (see open item 1).
+10. The Nim 2 box keeps its three-line shape. Its facts were re-measured under Nim 2.4.4 in the closing pass (open item 2).
+
+### Open items for the human tech review
+
+1. **Template conflict.** `CHAPTER_TEMPLATE.md` says the dated checklist line "stays in the source as the record of the process" and keeps its `## Chapter checklist` heading (lines 41-46 and 106-116). The brief asked for both to be removed. This draft follows the brief. The owner should decide, and the template may need a change.
+2. **Nim 2 facts re-measured under Nim 2.4.4 (closing pass).** All hold (rows 17 and 29): `echo p` prints `P1`; literal `Color(7)` gives `7 can't be converted to Color`; a computed `Color(n)` raises `RangeDefect`; `inc` past `blue` raises `OverflowDefect`. Nim 2.4.0 is not installed, so the 2.4.0 path in the box (`~/.local/opt/nim-2.4.0`) was not re-run. **Prose note for the owner:** en.md lines 436-438 say these facts "were not re-measured at 6.0.0, because no Nim 2 host compiler is installed". That is now false: Nim 2.4.4 is installed and the facts were measured. The prose was not changed here.
+3. **ERRATA.md rows for the ERRATA owner (not edited here).** Row 224 ("explicit ordinals are not required to ascend") is stale at 6.0.0: they are rejected (row 20 above). Row 63 says `Color(7)` "builds and prints `7`", but the 6.0.0 probe prints an empty line (row 26). The old 0.6.3 text also said empty. Row 222 (the enum watch row) still holds at 6.0.0. Row 223 (object equality, documentation gap) still holds.
+4. **Sentence "That is documented, not a bug."** It rests on `doc/porting.md:393-394` and `lib/std/syncio.nim:513-516`. The reviewer should confirm that the manual or the porting guide makes this a documented behaviour, not only a note.
+5. **Range mechanism (row 28).** VERIFIED in part by a probe. A conversion to a range type is checked (`cannot prove 'n' is in range 0..2`, probe `range-conv`), and the enum conversions are not (rows 26-27). That matches the reading of `src/nimony/contracts_fir.nim:879-890`. The probe does not show which routine skips the enum; that part stays a source reading.
+6. **`hidden-field` needs two files.** The reader needs a `widget.nim` next to the main file, with the content shown in the appendix. The probe directory has both.
+7. **Dropped claims.** The zero values of `bool` and `string` were removed. They are now measured (row 3: `false` and an empty string) and can come back.
+8. **Indonesian edition.** `id.md` is a first pass with the same code blocks as en.md. The Nim 2 box and the phrase "Dua sisi kasar" need a glossary check in the editorial pass.
+9. **Glossary.** The `glossary_added` terms (`nominal type`, `enum type`, `borrow`) are unchanged. `GLOSSARY.md` was not edited.
+
+### Probe sources and raw output
+
+Each probe was compiled with `nimony c -r <file>` inside `probes/ch11/<label>/`. The file name is the one shown in the output.
+Sources are the book's own code blocks where the book has one; otherwise they are the probe text used for the prose.
+
+#### probes/ch11/defaults/defaults.nim — exit 0
+
+```nim
+import std/syncio
+
+type Point = object
+  x: int
+  y: int
+type Badge = object
+  label: string = "new"
+  level: int = 1
+
+var empty = Point()
+echo empty.x
+echo empty.y
+echo Point(x: 1).y
+echo Badge().label
+echo Badge(level: 4).level
+echo Badge(level: 4).label
+echo Badge(label: "x").label
+```
+
+```
+0
+0
+0
+new
+4
+new
+x
+```
+
+#### probes/ch11/undeclared-field/undeclared-field.nim — exit 1
+
+```nim
+import std/syncio
+type P = object
+  x: int
+echo P(z: 1).x
+```
+
+```
+undeclared-field.nim(4, 1) Trace: instantiation from here
+undeclared-field.nim(4, 8) Error: undeclared field: 'z' for type P
+```
+
+#### probes/ch11/hidden-field/hidden-field.nim — exit 1
+
+```nim
+import std/syncio
+import widget
+var w = Widget(shown: 1)
+echo w.shown
+echo w.hidden
+```
+
+With `widget.nim` next to it:
+
+```nim
+type Widget* = object
+  shown*: int
+  hidden: int
+```
+
+```
+hidden-field.nim(5, 1) Trace: instantiation from here
+hidden-field.nim(5, 7) Error: undeclared field: 'hidden' for type Widget
+```
+
+#### probes/ch11/copy-plain/copy-plain.nim — exit 0
+
+```nim
+import std/syncio
+type Point = object
+  x: int
+  y: int
+var a = Point(x: 1, y: 2)
+var b = a
+b.x = 99
+echo a.x
+echo b.x
+```
+
+```
+1
+99
+```
+
+#### probes/ch11/copy-seq-field/copy-seq-field.nim — exit 0
+
+```nim
+import std/syncio
+type Bag = object
+  items: seq[int]
+var a = Bag(items: @[1, 2])
+var b = a
+b.items[0] = 99
+echo a.items[0]
+echo b.items[0]
+```
+
+```
+1
+99
+```
+
+#### probes/ch11/nominal-assign/nominal-assign.nim — exit 1
+
+```nim
+import std/syncio
+type A = object
+  x: int
+type B = object
+  x: int
+var a = A(x: 1)
+var b = B(x: 2)
+a = b
+```
+
+```
+nominal-assign.nim(8, 5) Error: type mismatch: got: B but wanted: A
+```
+
+#### probes/ch11/eq-same/eq-same.nim — exit 0
+
+```nim
+import std/syncio
+type Point = object
+  x: int
+  y: int
+echo Point(x: 1, y: 2) == Point(x: 1, y: 2)
+echo Point(x: 1, y: 2) == Point(x: 1, y: 3)
+```
+
+```
+true
+false
+```
+
+#### probes/ch11/eq-different/eq-different.nim — exit 1
+
+```nim
+import std/syncio
+type A = object
+  x: int
+type B = object
+  x: int
+echo A(x: 1) == B(x: 1)
+```
+
+```
+eq-different.nim(6, 1) Trace: instantiation from here
+eq-different.nim(6, 14) Error: Type mismatch at [position]
+A(x: 1) == B(x: 1)
+[1] A does not match constraint Enum (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/comparisons.nim(5, 1))
+[1] A does not match constraint Enum (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/comparisons.nim(7, 1))
+[1] expected: pointer but got: A (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/comparisons.nim(9, 1))
+[1] expected: char but got: A (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/comparisons.nim(12, 1))
+[1] expected: bool but got: A (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/comparisons.nim(14, 1))
+[1] expected: set[T] but got: A (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/comparisons.nim(16, 1))
+[1] expected: ref T but got: A (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/comparisons.nim(19, 1))
+[1] expected: ptr T but got: A (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/comparisons.nim(21, 1))
+[1] expected: int8 but got: A (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/comparisons.nim(61, 1))
+[1] expected: int16 but got: A (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/comparisons.nim(62, 1))
+[1] expected: int32 but got: A (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/comparisons.nim(63, 1))
+[1] expected: int64 but got: A (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/comparisons.nim(64, 1))
+[1] expected: uint8 but got: A (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/comparisons.nim(86, 1))
+[1] expected: uint16 but got: A (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/comparisons.nim(87, 1))
+[1] expected: uint32 but got: A (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/comparisons.nim(88, 1))
+[1] expected: uint64 but got: A (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/comparisons.nim(89, 1))
+[1] expected: float32 but got: A (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/comparisons.nim(99, 1))
+[1] expected: float64 but got: A (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/comparisons.nim(100, 1))
+[1] A does not match constraint T (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/comparisons.nim(198, 1))
+[1] A does not match constraint T (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/comparisons.nim(204, 1))
+[1] expected: string but got: A (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/stringimpl.nim(947, 1))
+[1] expected: openArray[T] but got: A (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/openarrays.nim(117, 1))
+[2] expected: A but got: B (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(506, 1))
+[1] expected: seq[T] but got: A (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(512, 1))
+```
+
+#### probes/ch11/echo-object/echo-object.nim — exit 1
+
+```nim
+import std/syncio
+type P = object
+  x: int
+echo P(x: 1)
+```
+
+```
+echo-object.nim(4, 1) Trace: instantiation from here
+~/.local/opt/nimony/6.0.0/lib/std/syncio.nim(516, 5) Error: Type mismatch at [position]
+write stdout, P(x: 1)
+[2] expected: string but got: P (declared in ~/.local/opt/nimony/6.0.0/lib/std/syncio.nim(378, 1))
+[2] expected: bool but got: P (declared in ~/.local/opt/nimony/6.0.0/lib/std/syncio.nim(381, 1))
+[2] expected: int64 but got: P (declared in ~/.local/opt/nimony/6.0.0/lib/std/syncio.nim(385, 1))
+[2] expected: int32 but got: P (declared in ~/.local/opt/nimony/6.0.0/lib/std/syncio.nim(388, 1))
+[2] expected: uint64 but got: P (declared in ~/.local/opt/nimony/6.0.0/lib/std/syncio.nim(391, 1))
+[2] expected: uint32 but got: P (declared in ~/.local/opt/nimony/6.0.0/lib/std/syncio.nim(394, 1))
+[2] P does not match constraint T (declared in ~/.local/opt/nimony/6.0.0/lib/std/syncio.nim(397, 1))
+[2] expected: char but got: P (declared in ~/.local/opt/nimony/6.0.0/lib/std/syncio.nim(400, 1))
+[2] expected: float64 but got: P (declared in ~/.local/opt/nimony/6.0.0/lib/std/syncio.nim(404, 1))
+[2] expected: float32 but got: P (declared in ~/.local/opt/nimony/6.0.0/lib/std/syncio.nim(413, 1))
+[2] expected: cstring but got: P (declared in ~/.local/opt/nimony/6.0.0/lib/std/syncio.nim(419, 1))
+```
+
+#### probes/ch11/echo-dollar/echo-dollar.nim — exit 0
+
+```nim
+import std/syncio
+type Point = object
+  x: int
+  y: int
+func `$`(v: Point): string =
+  "(" & $v.x & ", " & $v.y & ")"
+var p = Point(x: 11, y: 9)
+echo $p
+```
+
+```
+(11, 9)
+```
+
+#### probes/ch11/echo-plain-after-dollar/echo-plain-after-dollar.nim — exit 1
+
+```nim
+import std/syncio
+type Point = object
+  x: int
+  y: int
+func `$`(v: Point): string =
+  "(" & $v.x & ", " & $v.y & ")"
+var p = Point(x: 11, y: 9)
+echo p
+```
+
+```
+echo-plain-after-dollar.nim(8, 1) Trace: instantiation from here
+~/.local/opt/nimony/6.0.0/lib/std/syncio.nim(516, 5) Error: Type mismatch at [position]
+write stdout, p
+[2] expected: string but got: Point (declared in ~/.local/opt/nimony/6.0.0/lib/std/syncio.nim(378, 1))
+[2] expected: bool but got: Point (declared in ~/.local/opt/nimony/6.0.0/lib/std/syncio.nim(381, 1))
+[2] expected: int64 but got: Point (declared in ~/.local/opt/nimony/6.0.0/lib/std/syncio.nim(385, 1))
+[2] expected: int32 but got: Point (declared in ~/.local/opt/nimony/6.0.0/lib/std/syncio.nim(388, 1))
+[2] expected: uint64 but got: Point (declared in ~/.local/opt/nimony/6.0.0/lib/std/syncio.nim(391, 1))
+[2] expected: uint32 but got: Point (declared in ~/.local/opt/nimony/6.0.0/lib/std/syncio.nim(394, 1))
+[2] Point does not match constraint T (declared in ~/.local/opt/nimony/6.0.0/lib/std/syncio.nim(397, 1))
+[2] expected: char but got: Point (declared in ~/.local/opt/nimony/6.0.0/lib/std/syncio.nim(400, 1))
+[2] expected: float64 but got: Point (declared in ~/.local/opt/nimony/6.0.0/lib/std/syncio.nim(404, 1))
+[2] expected: float32 but got: Point (declared in ~/.local/opt/nimony/6.0.0/lib/std/syncio.nim(413, 1))
+[2] expected: cstring but got: Point (declared in ~/.local/opt/nimony/6.0.0/lib/std/syncio.nim(419, 1))
+```
+
+#### probes/ch11/distinct-dollar-echo/distinct-dollar-echo.nim — exit 0
+
+```nim
+import std/syncio
+type Meters = distinct int
+func `$`(v: Meters): string = $int(v) & "m"
+let m = Meters(4)
+echo $m
+```
+
+```
+4m
+```
+
+#### probes/ch11/distinct-echo-plain/distinct-echo-plain.nim — exit 1
+
+```nim
+import std/syncio
+type Meters = distinct int
+func `$`(v: Meters): string = $int(v) & "m"
+let m = Meters(4)
+echo m
+```
+
+```
+distinct-echo-plain.nim(5, 1) Trace: instantiation from here
+~/.local/opt/nimony/6.0.0/lib/std/syncio.nim(516, 5) Error: Type mismatch at [position]
+write stdout, m
+[2] expected: string but got: Meters (declared in ~/.local/opt/nimony/6.0.0/lib/std/syncio.nim(378, 1))
+[2] expected: bool but got: Meters (declared in ~/.local/opt/nimony/6.0.0/lib/std/syncio.nim(381, 1))
+[2] expected: int64 but got: Meters (declared in ~/.local/opt/nimony/6.0.0/lib/std/syncio.nim(385, 1))
+[2] expected: int32 but got: Meters (declared in ~/.local/opt/nimony/6.0.0/lib/std/syncio.nim(388, 1))
+[2] expected: uint64 but got: Meters (declared in ~/.local/opt/nimony/6.0.0/lib/std/syncio.nim(391, 1))
+[2] expected: uint32 but got: Meters (declared in ~/.local/opt/nimony/6.0.0/lib/std/syncio.nim(394, 1))
+[2] Meters does not match constraint T (declared in ~/.local/opt/nimony/6.0.0/lib/std/syncio.nim(397, 1))
+[2] expected: char but got: Meters (declared in ~/.local/opt/nimony/6.0.0/lib/std/syncio.nim(400, 1))
+[2] expected: float64 but got: Meters (declared in ~/.local/opt/nimony/6.0.0/lib/std/syncio.nim(404, 1))
+[2] expected: float32 but got: Meters (declared in ~/.local/opt/nimony/6.0.0/lib/std/syncio.nim(413, 1))
+[2] expected: cstring but got: Meters (declared in ~/.local/opt/nimony/6.0.0/lib/std/syncio.nim(419, 1))
+```
+
+#### probes/ch11/enum-basic/enum-basic.nim — exit 0
+
+```nim
+import std/syncio
+type Color = enum
+  red, green, blue
+echo ord(red)
+echo ord(blue)
+echo red < blue
+echo Color.green
+var counts: array[Color, int]
+counts[green] = 5
+echo counts.len
+for c in Color:
+  echo c
+```
+
+```
+0
+2
+true
+green
+3
+red
+green
+blue
+```
+
+#### probes/ch11/enum-descending/enum-descending.nim — exit 1
+
+```nim
+import std/syncio
+type T = enum
+  a = 5, b = 3, c
+echo ord(c)
+```
+
+```
+enum-descending.nim(3, 14) Error: enum field values must be in ascending order
+```
+
+#### probes/ch11/enum-explicit/enum-explicit.nim — exit 0
+
+```nim
+import std/syncio
+type Token = enum
+  word = (2, "word")
+  number = 4
+  symbol = 89
+echo ord(word)
+echo ord(symbol)
+echo word
+```
+
+```
+2
+89
+word
+```
+
+#### probes/ch11/enum-hole-inc/enum-hole-inc.nim — exit 1
+
+```nim
+import std/syncio
+type Token = enum
+  word = (2, "word")
+  number = 4
+var t = word
+inc t
+echo t
+```
+
+```
+enum-hole-inc.nim(6, 1) Error: Type mismatch at [position]
+inc t
+[1] Token does not match constraint T (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/arithmetics.nim(17, 1))
+[1] Token does not match constraint T (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/arithmetics.nim(21, 1))
+```
+
+#### probes/ch11/enum-inc/enum-inc.nim — exit 0
+
+```nim
+import std/syncio
+type Color = enum
+  red, green, blue
+var c = red
+inc c
+echo c
+echo succ(blue)
+```
+
+```
+green
+```
+
+#### probes/ch11/enum-past-last/enum-past-last.nim — exit 0
+
+```nim
+import std/syncio
+type Color = enum
+  red, green, blue
+var c = blue
+inc c
+echo ord(c)
+echo c == red
+echo c
+```
+
+```
+3
+false
+```
+
+#### probes/ch11/enum-low-name/enum-low-name.nim — exit 1
+
+```nim
+import std/syncio
+type Level = enum
+  low, high
+echo ord(low)
+```
+
+```
+enum-low-name.nim(4, 1) Trace: instantiation from here
+enum-low-name.nim(4, 9) Error: Type mismatch at [position]
+ord(low)
+[1] auto does not match constraint T (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(220, 1))
+```
+
+#### probes/ch11/enum-low-qualified/enum-low-qualified.nim — exit 0
+
+```nim
+import std/syncio
+type Level = enum
+  low, high
+echo ord(Level.low)
+```
+
+```
+0
+```
+
+#### probes/ch11/enum-literal-7/enum-literal-7.nim — exit 0
+
+```nim
+import std/syncio
+type Color = enum
+  red, green, blue
+echo Color(7)
+```
+
+```
+
+```
+
+#### probes/ch11/enum-computed-neg/enum-computed-neg.nim — exit 0
+
+```nim
+import std/syncio
+type Color = enum
+  red, green, blue
+var n = -1
+echo Color(n)
+```
+
+```
+
+```
+
+#### probes/ch11/distinct-basic/distinct-basic.nim — exit 0
+
+```nim
+import std/syncio
+type Meters = distinct int
+let m = Meters(4)
+echo int(m)
+echo sizeof(Meters)
+echo sizeof(int)
+```
+
+```
+4
+8
+8
+```
+
+#### probes/ch11/distinct-literal/distinct-literal.nim — exit 1
+
+```nim
+import std/syncio
+type Meters = distinct int
+var m: Meters = 5
+```
+
+```
+distinct-literal.nim(3, 17) Error: type mismatch: got: int64 but wanted: Meters
+```
+
+#### probes/ch11/distinct-to-int/distinct-to-int.nim — exit 1
+
+```nim
+type Meters = distinct int
+var i: int = Meters(4)
+```
+
+```
+distinct-to-int.nim(2, 20) Error: type mismatch: got: Meters but wanted: int64
+```
+
+#### probes/ch11/distinct-int32-literal/distinct-int32-literal.nim — exit 1
+
+```nim
+import std/syncio
+type Meters = distinct int32
+var m: Meters = 5
+```
+
+```
+distinct-int32-literal.nim(3, 17) Error: type mismatch: got: int64 but wanted: Meters
+```
+
+#### probes/ch11/distinct-int32-value/distinct-int32-value.nim — exit 1
+
+```nim
+import std/syncio
+type Meters = distinct int32
+var v: int32 = 5
+var m: Meters = v
+```
+
+```
+distinct-int32-value.nim(4, 17) Error: type mismatch: got: int32 but wanted: Meters
+```
+
+#### probes/ch11/distinct-plus-none/distinct-plus-none.nim — exit 1
+
+```nim
+import std/syncio
+type Meters = distinct int
+echo int(Meters(2) + Meters(3))
+```
+
+```
+distinct-plus-none.nim(3, 20) Error: Type mismatch at [position]
+Meters(2) + Meters(3)
+[1] expected: int8 but got: Meters (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/arithmetics.nim(30, 1))
+[1] expected: int16 but got: Meters (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/arithmetics.nim(31, 1))
+[1] expected: int32 but got: Meters (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/arithmetics.nim(32, 1))
+[1] expected: int64 but got: Meters (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/arithmetics.nim(33, 1))
+[1] expected: int8 but got: Meters (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/arithmetics.nim(48, 1))
+[1] expected: int16 but got: Meters (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/arithmetics.nim(49, 1))
+[1] expected: int32 but got: Meters (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/arithmetics.nim(50, 1))
+[1] expected: int64 but got: Meters (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/arithmetics.nim(51, 1))
+[1] expected: uint8 but got: Meters (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/arithmetics.nim(153, 1))
+[1] expected: uint16 but got: Meters (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/arithmetics.nim(154, 1))
+[1] expected: uint32 but got: Meters (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/arithmetics.nim(155, 1))
+[1] expected: uint64 but got: Meters (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/arithmetics.nim(156, 1))
+[1] expected: float32 but got: Meters (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/arithmetics.nim(228, 1))
+[1] expected: float32 but got: Meters (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/arithmetics.nim(230, 1))
+[1] expected: float64 but got: Meters (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/arithmetics.nim(235, 1))
+[1] expected: float64 but got: Meters (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/arithmetics.nim(237, 1))
+[1] expected: set[T] but got: Meters (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/setops.nim(20, 1))
+```
+
+#### probes/ch11/distinct-eq-none/distinct-eq-none.nim — exit 1
+
+```nim
+import std/syncio
+type Meters = distinct int
+echo Meters(2) == Meters(2)
+```
+
+```
+distinct-eq-none.nim(3, 1) Trace: instantiation from here
+distinct-eq-none.nim(3, 16) Error: Type mismatch at [position]
+Meters(2) == Meters(2)
+[1] Meters does not match constraint Enum (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/comparisons.nim(5, 1))
+[1] Meters does not match constraint Enum (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/comparisons.nim(7, 1))
+[1] expected: pointer but got: Meters (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/comparisons.nim(9, 1))
+[1] expected: char but got: Meters (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/comparisons.nim(12, 1))
+[1] expected: bool but got: Meters (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/comparisons.nim(14, 1))
+[1] expected: set[T] but got: Meters (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/comparisons.nim(16, 1))
+[1] expected: ref T but got: Meters (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/comparisons.nim(19, 1))
+[1] expected: ptr T but got: Meters (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/comparisons.nim(21, 1))
+[1] expected: int8 but got: Meters (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/comparisons.nim(61, 1))
+[1] expected: int16 but got: Meters (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/comparisons.nim(62, 1))
+[1] expected: int32 but got: Meters (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/comparisons.nim(63, 1))
+[1] expected: int64 but got: Meters (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/comparisons.nim(64, 1))
+[1] expected: uint8 but got: Meters (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/comparisons.nim(86, 1))
+[1] expected: uint16 but got: Meters (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/comparisons.nim(87, 1))
+[1] expected: uint32 but got: Meters (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/comparisons.nim(88, 1))
+[1] expected: uint64 but got: Meters (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/comparisons.nim(89, 1))
+[1] expected: float32 but got: Meters (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/comparisons.nim(99, 1))
+[1] expected: float64 but got: Meters (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/comparisons.nim(100, 1))
+[1] Meters does not match constraint T (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/comparisons.nim(198, 1))
+[1] Meters does not match constraint T (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/comparisons.nim(204, 1))
+[1] expected: string but got: Meters (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/stringimpl.nim(947, 1))
+[1] expected: openArray[T] but got: Meters (declared in ~/.local/opt/nimony/6.0.0/lib/std/system/openarrays.nim(117, 1))
+[1] Meters does not match constraint T (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(506, 1))
+[1] expected: seq[T] but got: Meters (declared in ~/.local/opt/nimony/6.0.0/lib/std/system.nim(512, 1))
+```
+
+#### probes/ch11/distinct-with-bodies/distinct-with-bodies.nim — exit 0
+
+```nim
+import std/syncio
+type Meters = distinct int
+func `+`(lhs, rhs: Meters): Meters = Meters(int(lhs) + int(rhs))
+func `$`(v: Meters): string = $int(v) & "m"
+echo int(Meters(2) + Meters(3))
+echo $Meters(4)
+```
+
+```
+5
+4m
+```
+
+#### probes/ch11/distinct-borrow/distinct-borrow.nim — exit 0
+
+```nim
+import std/syncio
+type Meters = distinct int
+func `+`(lhs, rhs: Meters): Meters {.borrow.}
+echo int(Meters(2) + Meters(3))
+```
+
+```
+5
+```
+
+---
+
+## Edisi 0.6.3 (tag v0.1.29)
+
 Draft: `chapters/11-objects-enums-distinct/en.md` (`status: drafting`).
 Sample: `samples/11-objects-enums-distinct/objects.nim`.
 Toolchain: `~/.local/opt/nimony/4ba90a7`, pin `4ba90a781b0b22d0821efaa153c129c37cef6143` (nimony 0.6.3).

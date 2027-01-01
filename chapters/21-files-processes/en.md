@@ -2,13 +2,12 @@
 chapter: 21
 title: Files, Processes, and the Outside World
 job: Read and write files, read arguments and environment, return exit codes, and run a subprocess.
-nimony_version: 0.6.3
-nimony_commit: 4ba90a781b0b22d0821efaa153c129c37cef6143
-toolchain: ~/.local/opt/nimony/4ba90a7
-host_compiler: ~/.local/opt/nim-2.4.0
-status: frozen
-tech_review: Momo 2026-11-13
-editorial_pass: 2026-11-13
+nimony_version: 6.0.0
+nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
+toolchain: ~/.local/opt/nimony/6.0.0
+status: drafting
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
+editorial_pass:
 samples: [samples/21-files-processes/files.nim]
 glossary_added: [Path, process exit code, poEvalCommand, poUsePath, environment variable, temp directory]
 ---
@@ -30,7 +29,7 @@ program written against `os` stops compiling.
 
 ## A file, read and written whole
 
-The smallest useful pair is `writeFile` and `readFile` (`lib/std/syncio.nim:590`, `:577`). Both are
+The smallest useful pair is `writeFile` and `readFile` (`lib/std/syncio.nim:629`, `:616`). Both are
 `{.raises.}`, which is the compiler telling you the truth about a disk:
 
 ```nim
@@ -51,7 +50,7 @@ A second `writeFile` to the same name replaces the file. It never appends, and i
 `writeFile("t.txt", "first version\n")` and then `writeFile("t.txt", "second\n")`, `readFile` returns `second`.
 That is worth knowing before you use `writeFile` in a loop and wonder where the earlier lines went.
 
-Appending needs an explicit file handle and an open mode (`lib/std/syncio.nim:400`):
+Appending needs an explicit file handle and an open mode (`lib/std/syncio.nim:456`):
 
 ```nim
 var f: File
@@ -61,14 +60,14 @@ close(f)
 ```
 
 `open` in that form returns a `bool` and does not raise. The reading side of the same type has two shapes:
-`readLine(f, s: var string): bool` returns whether a line was read (`lib/std/syncio.nim:506`), which is how you
-count lines without knowing the file size; `readAll(f)` returns everything left (`lib/std/syncio.nim:561`), and
-it is `{.raises.}` while the `readLine` pair is not. `getFileSize` (`lib/std/os.nim:443`) and `fileExists` are
+`readLine(f, s: var string): bool` returns whether a line was read (`lib/std/syncio.nim:546`), which is how you
+count lines without knowing the file size; `readAll(f)` returns everything left (`lib/std/syncio.nim:600`), and
+it is `{.raises.}` while the `readLine` pair is not. `getFileSize` (`lib/std/os.nim:540`) and `fileExists` are
 the two taps on the side of the file that do not open it.
 
 One overload of `open` is a trap. `open(filename, mode)` — the form that returns a `File` instead of filling a
 `var` — does not raise on a missing file: it prints `cannot open: missing.txt` and ends the program with exit
-code `1` (`lib/std/syncio.nim:453-461`). The docstring above it still says it raises an `IOError`, and the line
+code `1` (`lib/std/syncio.nim:489-499`). The docstring above it still says it raises an `IOError`, and the line
 that would have done so is commented out with a `TODO` beside it. Read the body, not the docstring: the form
 that quits is not the form you want inside a `try`.
 
@@ -76,48 +75,50 @@ that quits is not the form you want inside a `try`.
 
 At the pin a path has a type, `Path`, built with `path("...")` and turned back into a string with `$`
 (`lib/std/paths.nim:26`, `:30`). Join two with `/`, take one apart with `extractFilename` or `splitFile`, and
-resolve a relative one against the working directory with `absolutePath` (`lib/std/paths.nim:63`, `:188`,
-`:289`). The type is not cosmetic. `echo somePath` is refused, because the nine `write` overloads of Chapter 20
+resolve a relative one against the working directory with `absolutePath` (`lib/std/paths.nim:54`, `:208`,
+`:309`). The type is not cosmetic. `echo somePath` is refused, because the eleven `write` overloads of Chapter 20
 have no `Path` in them, while `echo $somePath` prints; the conversion is explicit on purpose, since a path is
 data about the filesystem, not text a reader wants.
 
 The API is split across two modules, and the split is not symmetric:
 
 - the mutators are in `std/files` and take a `Path`: `removeFile`, `copyFile`, `moveFile`, `tryRemoveFile`
-  (`lib/std/files.nim:65`, `:186`, `:261`, `:45`); `std/dirs` re-exports the two removers
-  (`lib/std/dirs.nim:11`, `:15`), so a module that already imports `dirs` reaches them without a second import;
-- the predicates are in `std/os` and take a `string`: `fileExists`, `dirExists`
-  (`lib/std/private/oscommons.nim:111`, `:141`), re-exported by `lib/std/os.nim:11`;
+  (`lib/std/files.nim:101`, `:222`, `:297`, `:81`); `std/dirs` re-exports the two removers
+  (`lib/std/dirs.nim:15`), so a module that already imports `dirs` reaches them without a second import;
+- the predicates are in `std/os` and take either a `string` or a `Path`: `fileExists`, `dirExists`.
+  The `string` forms are in `lib/std/private/oscommons.nim:111`, `:141`; the `Path` forms are in
+  `lib/std/files.nim:48` and `lib/std/dirs.nim:32`, and `lib/std/os.nim:17` re-exports them;
 - the directory operations are in `std/dirs` and take a `Path`: `createDir`, `removeDir`
-  (`lib/std/dirs.nim:49`, `:305`).
+  (`lib/std/dirs.nim:54`, `:331`).
 
-So `fileExists(somePath)` is a type mismatch and `fileExists($somePath)` is not, while `removeDir(somePath)`
-wants the `Path` and refuses the string. Two modules, two conventions, and the compiler will not let you guess
-wrong silently — it just makes you look.
+So `fileExists(somePath)` and `fileExists($somePath)` both compile under `std/os`, because the predicates take
+either type, while `removeDir(somePath)` wants the `Path` and refuses the string. Two modules, two conventions,
+and the compiler still will not let you guess wrong silently: a directory operation given a string is a type
+mismatch, and the predicates are the one place where both spellings are accepted.
 
 `tryRemoveFile` deserves its own paragraph. It returns an `ErrorCode`, so a bare call is
-`expression of type ErrorCode must be discarded`, and the success value is the enum member `Success`
-(`lib/std/files.nim:45-62`). Discard it when you only want the attempt, or compare it when the reason matters.
+``expression of type `ErrorCode` must be discarded``, and the success value is the enum member `Success`
+(`lib/std/files.nim:81-99`). Discard it when you only want the attempt, or compare it when the reason matters.
 `removeFile` is the same operation with a `try` contract instead, and it treats a missing file as nothing to do
-(`lib/std/files.nim:65-70`): a cleanup step needs neither an existence check nor a caught `NameNotFound`.
+(`lib/std/files.nim:101-108`): a cleanup step needs neither an existence check nor a caught `NameNotFound`.
 
 Temporary work belongs in a temporary directory. `createTempDir(prefix, suffix)` returns a `Path` under the
 system temp directory; `createTempFile` returns a `(File, Path)` tuple whose handle is already open and whose
-documented contract is that you close the handle and remove the path (`lib/std/tempfiles.nim:181`, `:156-171`);
-`genTempPath` gives the name without creating anything (`:103`). A sample that writes beside the repository
+documented contract is that you close the handle and remove the path (`lib/std/tempfiles.nim:121`; the contract note is at `:133-134`);
+`genTempPath` gives the name without creating anything (`:90`). A sample that writes beside the repository
 leaves litter behind; a sample that writes into a temporary directory removes it at the end and is safe to run
 twice.
 
 One ambiguity is worth knowing before you meet it: importing `dirs` and `paths` together gives two
-`getCurrentDir`, one in each module (`lib/std/dirs.nim:440`, `lib/std/paths.nim:255`), and a call is then
+`getCurrentDir`, one in each module (`lib/std/dirs.nim:466`, `lib/std/paths.nim:275`), and a call is then
 `ambiguous call: 'getCurrentDir'`. Name the module, or import only the one you use. The two return the same
 type; the compiler simply will not pick for you.
 
 ## Arguments arrive as a list
 
-`paramCount` and `paramStr` are the primitive pair (`lib/std/cmdline.nim:211`, `:218`), and
-`commandLineParams` returns them as a `seq[string]` (`lib/std/cmdline.nim:262`). All three come with `std/os`,
-which re-exports the module (`lib/std/os.nim:8`).
+`paramCount` and `paramStr` are the primitive pair (`lib/std/cmdline.nim:268`, `:261`), and
+`commandLineParams` returns them as a `seq[string]` (`lib/std/cmdline.nim:272`). All three come with `std/os`,
+which re-exports the module (`lib/std/os.nim:11`).
 
 The list is the argument vector, not a string to be split: an argument containing a space arrives as one
 element, and an empty argument arrives as an empty string. Running a probe with `one "two three" ""` prints
@@ -128,62 +129,72 @@ to get right and no shell involved, because the shell already did its work befor
 its elements in a loop, not the sequence.
 
 The other name in the module is not what a reader expects. `getAppFilename` returns the running executable
-(`lib/std/os.nim:132-135`), and under the pin that is a file inside `nimcache` — `nimcache/c/<hash>/main` in a
-probe — not the name of the source you compiled. Use it to find out what the process is, never to find files
-that sit beside your source. `getAppDir` is the same directory by another name (`lib/std/os.nim:138`).
+(`lib/std/os.nim:158-163`), and under the pin that is a file inside `nimcache` — `nimcache/c/<hash>/<program-name>` under `nimony c` and `nimcache/n/<hash>/<program-name>` under `nimony n` (in the probe, the program name was `main`), not the path of the source you compiled. Use it to find out what the process is, never to find files
+that sit beside your source. `getAppDir` is the same directory by another name (`lib/std/os.nim:167`).
 
 ## The environment you inherit
 
 `getEnv` is total and takes a default, `existsEnv` answers a question, and `putEnv`/`delEnv` are the writes
-(`lib/std/envvars.nim:140`, `:177`, `:204`, `:244`). The reads never raise; the two writes do, so they belong in
+(`lib/std/envvars.nim:142`, `:169`, `:185`, `:227`). The reads never raise; the two writes do, so they belong in
 a `try` like everything else that changes state outside the process. `envPairs` iterates the whole environment
-(`lib/std/envvars.nim:271`), which is the honest way to answer "what did I inherit" instead of guessing at
+(`lib/std/envvars.nim:254`), which is the honest way to answer "what did I inherit" instead of guessing at
 variable names.
 
-A variable you set is visible to a child process you start, because the environment is inherited, not copied
-into the child by hand. A probe that sets `NIMONY_CHILD` and then runs `/usr/bin/env` through a shell sees the
-value. That is the whole mechanism behind configuration by environment: no API, a process-level table.
+A variable you set with `putEnv` reaches a child that `std/osproc` starts. A probe that sets `NIMONY_CHILD` and
+then runs `/usr/bin/env` through `execCmdEx` sees the value, under both `c` and `n`. `execShellCmd` does not: in
+the same program where `getEnv` returned `seen42`, its child shell printed an empty `v=`. `execShellCmd` hands its
+child `posix_environ` (`lib/std/os.nim:510-520`), which is `nimEnviron`, the block `main` received at startup
+(`lib/std/posix/posix.nim:281-282`). `putEnv` never writes that block: it updates the `std/envvars` table, and under
+`c` also libc's copy through `setenv` (`lib/std/envvars.nim:200-205`, `:224`). `execCmdEx` builds the child's
+environment from that table through `envPairs` (`lib/std/osproc.nim:168-173`, `:361`). So when a child must see a value, start it through `execCmdEx` and check what the child sees
+with a probe.
 
 ## Exit codes are part of the interface
 
 A program says two things when it ends: what it printed, and what it returned. `quit(value: int)` sets the
-second (`lib/std/syncio.nim:538`); a program ending in `quit(3)` exits with status `3`. The string forms are
-the trap: `quit(msg)` prints the message to **stdout** and exits `1` (`lib/std/syncio.nim:547`), and
-`quit(msg, errorcode)` prints and exits with your code (`:551`). A wrapper script that separates stdout from
-stderr will not find that message where it looked, and it is the one habit here that a Nim 2 reader has to
-unlearn: Nim 2.4.0 and `doc/stdlib.md:232` both send the message to stderr, the pin sends it to stdout.
+second (`lib/std/syncio.nim:577`); a program ending in `quit(3)` exits with status `3`. The string forms are
+the trap: `quit(msg)` prints the message to **stderr** and exits `1` (`lib/std/syncio.nim:595`; the stdlib index,
+`doc/stdlib.md:274`, says the same), and `quit(msg, errorcode)` prints to stderr and exits with your code
+(`lib/std/syncio.nim:586`). The 0.6.3 edition of this book said the message goes to stdout. At 6.0.0 it goes to
+stderr, so a wrapper script that reads only stdout will not find the message.
 
 Behind the driver, a nonzero exit is reported as a failed build step: `nimony c -r` prints
-`FAILURE: nimcache/c/<hash>/main` and reports failure, without naming your code. That line is the driver's, not
+`FAILURE: nimcache/c/<hash>/<program-name>` and reports failure, without naming your code. That line is the driver's, not
 yours, and it is the reason a deliberately failing probe looks like a broken build until you read the output
 above it.
 
 From the other side, `execShellCmd` returns the exit status of the shell command it ran
-(`lib/std/os.nim:373`, `:428`), so `execShellCmd("exit 5")` is `5`. It inherits your streams, so the child's
+(`lib/std/os.nim:470`; the status is read at `:531`), so `execShellCmd("exit 5")` is `5`. It inherits your streams, so the child's
 output appears without being captured, and that is the right call when the child is the point — a formatter, a
 test runner — rather than data you want to inspect. It is also the one routine in the chapter that does not
-raise when the launch itself fails: there is no shell to run, and the answer is `-1` (`lib/std/os.nim:425-428`).
+raise when the launch itself fails. If the process cannot be started (the `fork` or `posix_spawn` call fails), the
+answer is `-1` (`lib/std/os.nim:522-525`). A shell that starts and cannot find the command returns `127`:
+`execShellCmd("nosuchcmd")` is `127`, which a probe confirms. The `-1` branch is read from source only, since a
+probe cannot make `fork` fail.
 
 ## Running another program
 
 `std/osproc` is the module for a child you want to talk to, and its defaults are the first thing to understand.
 `execProcess(command, args = [...])` looks like the direct call, but its default options include
-`poEvalCommand` (`lib/std/osproc.nim:878-882`; the set is on `:881-882`), and a command line that is evaluated
+`poEvalCommand` (`lib/std/osproc.nim:870-874`; the set is on `:873-874`), and a command line that is evaluated
 by a shell cannot also take an argument list. The combination that looks natural therefore asserts at run
-time, with the message `args` has to be empty when using poEvalCommand. The fix is to pass options explicitly,
+time, with the message `` `args` has to be empty when using poEvalCommand. `` (`lib/std/osproc.nim:354`). The fix is to pass options explicitly,
 and the two useful shapes are:
 
 ```nim
-let printed = execProcess("/usr/bin/printf", args = ["%s|", "a b", "c"],
-                          options = {poUsePath})
-echo printed
+try:
+  let printed = execProcess("/usr/bin/printf", args = ["%s|", "a b", "c"],
+                            options = {poUsePath})
+  echo printed
 
-let (noise, code) = execCmdEx("/bin/sh -c 'echo err 1>&2; exit 7'")
-echo noise.len, " ", code
+  let (noise, code) = execCmdEx("/bin/sh -c 'echo err 1>&2; exit 7'")
+  echo noise.len, " ", code
+except ErrorCode as e:
+  echo "failed: ", e
 ```
 
 The first passes an argument vector: each element is one `argv` entry, so `a b` stays one argument. The second
-evaluates a shell line, folds stderr into stdout — hence the `poStdErrToStdOut` in the default set — and returns
+evaluates a shell line, folds stderr into stdout — hence the `poStdErrToStdOut` in the default set (`lib/std/osproc.nim:891`) — and returns
 the exit code beside the output. Its output ends with a newline, so `echo noise` prints a blank line after it;
 print a length, a comparison, or the first line instead.
 
@@ -192,12 +203,12 @@ status `127` and the message as output. A child that fails for its own reasons r
 distinction between "I could not start it" and "it started and failed" is the exit status and nothing else.
 
 When the output is large or arrives slowly, take the process apart:
-`startProcess` (`lib/std/osproc.nim:331`), `inputStream` and `outputStream`, then `readLine` while it runs and
-`waitForExit` at the end (`lib/std/osproc.nim:438`). `peekExitCode` answers `-1` while the child is still
-running (`:483`), which is how the loop that reads output and the loop that cannot block stay separate.
-`readLines(p)` is the convenience that does both and returns `(seq[string], int)` (`lib/std/osproc.nim:866-876`).
+`startProcess` (`lib/std/osproc.nim:339`), `inputStream` and `outputStream`, then `readLine` while it runs and
+`waitForExit` at the end (`lib/std/osproc.nim:446`). `peekExitCode` answers `-1` while the child is still
+running (`:491`), which is how the loop that reads output and the loop that cannot block stay separate.
+`readLines(p)` is the convenience that does both and returns `(seq[string], int)` (`lib/std/osproc.nim:863`).
 With `poParentStreams` instead of the capture options, the child writes straight to your terminal and there is
-nothing to read (`lib/std/osproc.nim:363`, `:376`).
+nothing to read (`lib/std/osproc.nim:53`; the uses are at `:271` and `:317`).
 
 Everything in this section is `{.raises.}`, and the tags on the declarations say why: starting a process is an
 effect, and a failing `fork`, a missing executable, or a dead pipe all arrive as `ErrorCode`. Wrap the call, not
@@ -209,11 +220,10 @@ the loop.
 there — it ran to completion on a nonexistent path. Path-taking `std/files` existed, but the string form was
 always within reach.
 *What Nimony does:* `std/os` no longer carries `removeFile`; it is `std/files.removeFile(file: Path)` and it is
-`{.raises.}` (`lib/std/files.nim:65`), with `tryRemoveFile` returning the reason as an `ErrorCode`. It is still
-tolerant of a missing file (`lib/std/files.nim:68-70`), so the change is the module and the type, not the
-tolerance. The predicates stayed in `std/os` and still take a `string`, so half of a Nim 2 file program compiles
-and half does not. The exit-code habits break too: `quit(msg)` writes to stdout at the pin and to stderr in
-Nim 2.4.0.
+`{.raises.}` (`lib/std/files.nim:101`), with `tryRemoveFile` returning the reason as an `ErrorCode`. It is still
+tolerant of a missing file (`lib/std/files.nim:104-108`), so the change is the module and the type, not the
+tolerance. The predicates stay in `std/os` and take a `string` or a `Path` (`lib/std/os.nim:17`), so the Nim 2
+`fileExists` call compiles unchanged. The exit-code habit is the same on both sides: `quit(msg)` writes to stderr at the pin (`lib/std/syncio.nim:595`) and in Nim 2.4.4 (`system.nim:2677`), so a script that reads the message from stdout reads nothing.
 *What breaks if you keep the habit:* `removeFile("x.txt")` is `undeclared identifier: 'removeFile'` with only
 `std/os` imported, and after the import is fixed, the string is a type mismatch until it becomes
 `path("x.txt")`. The habit of ignoring the result becomes a compile error too, since an `ErrorCode` cannot be
@@ -221,7 +231,8 @@ discarded silently.
 
 ## Samples
 
-`samples/21-files-processes/files.nim`, run at the pinned commit:
+`samples/21-files-processes/files.nim`, run at the 6.0.0 pin. It prints the same output under `nimony c -r` and
+`nimony n -r`:
 
 ```
 nimony c -r samples/21-files-processes/files.nim
@@ -268,7 +279,3 @@ the merged stderr plus exit code from a shell child (`4 7`).
    the value appears in the child's output.
 6. Run `quit(7)` at the end of a program. Expected: the driver reports `FAILURE` and the binary's own exit
    status is `7` when you run it directly.
-
-## Chapter checklist
-
-draft 2026-11-13 · tech_review 2026-11-13 · editorial_pass 2026-11-13 · frozen 2026-11-13

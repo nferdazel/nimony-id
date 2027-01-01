@@ -1,5 +1,118 @@
 # Chapter 17 — technical review
 
+## Re-pin to nimony 6.0.0 (2026-12-31, status drafting, tech_review pending)
+
+Pin: `a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff` (nimony 6.0.0, tag v6.0.0). Toolchain: `~/.local/opt/nimony/6.0.0`.
+Source for every citation: the clone `~/.local/opt/nimony/src-6.0.0`. Probe labels `probes/g5/...` name the probe
+files of the g5 pass. Those files are not in the repository. Host Nim 2.4.0 is not installed. The closing pass ran the
+Nim 2 side on host Nim 2.4.4 (Homebrew) instead. Closing-pass probes are named `c17-*` and `nim2/n17*.nim`; they lived in
+a scratch directory under `/tmp/chapv-c.*` and are not in the repository.
+
+### Claim table
+
+Verdicts: HOLDS, CHANGED (true, new detail), BROKEN (false at 6.0.0, text rewritten), NEW (added), UNVERIFIED (gap).
+Exit is the process exit code of the compile or run. `1` means the compile was refused.
+
+| # | Claim | Verdict | Probe | Exit |
+|---|---|---|---|---|
+| 1 | `id[T]` with `id(3)`, `id("s")`, `id[int](3)` | HOLDS | probes/g5/p17/a1_id.nim | 0 |
+| 2 | Concrete `pick` beats generic `pick[T]` | HOLDS | probes/g5/p17/a1_id.nim | 0 |
+| 3 | `Box[int](v: 3)` and bare `Box(v: 3)` both build | HOLDS | probes/g5/p17/a2_box.nim | 0 |
+| 4 | `pair(1, "x")[1]` is a string; `pairUp(7).len` is 2 | HOLDS | probes/g5/p17/a3_pair.nim | 0 |
+| 5 | `fill[3](7).len` is 3 (static parameter) | HOLDS | probes/g5/p17/a4_static.nim | 0 |
+| 6 | `var s: seq[int]` then `s.add` refused (definite assignment) | HOLDS | probes/g5/p17/a4b_static_noinit.nim | 1 |
+| 7 | `undeclared field` reported at the definition | HOLDS (position changed; see text) | probes/g5/w17/main.nim | 1 |
+| 8 | `when T is int` branch local invisible after the branch | HOLDS | probes/g5/p17/a6_when.nim | 1 |
+| 9 | `{.untyped.}` with `when T is ...` | HOLDS | probes/g5/p17/a7_untyped_pragma.nim | 0 |
+| 10 | `twice[T: Addable](3)` is 6 | HOLDS | probes/g5/p17/a8_twice.nim | 0 |
+| 11 | `NoAdd does not match constraint Addable` at the call | HOLDS | probes/g5/p17/a9_nomatch.nim | 1 |
+| 12 | `Box[NoAdd]` prints `missing: proc +(a: Self, b: Self)` | HOLDS | probes/g5/p17/a10_boxcons.nim | 1 |
+| 13 | Container concept `Findable[T]`: `find(mc, 3)` prints 2 | HOLDS | probes/g5/p17/a11_findable.nim | 0 |
+| 14 | `concept of` inheritance: `describe` prints `ada 3` | HOLDS | probes/g5/p17b/b3_person.nim | 0 |
+| 15 | Child-only type fails `P2 does not match constraint Aged` | HOLDS | probes/g5/p17/a12_inherit.nim | 1 |
+| 16 | `var Self` requirement; `run(c)` makes `c.v` 2 | HOLDS | probes/g5/p17/a13_bumpable.nim | 0 |
+| 17 | `var Self` accepts a value-taking candidate | HOLDS (manual differs; see open items) | probes/g5/p17c/c1_varself_valuecand.nim | 0 |
+| 18 | Plain `Self` accepts a `var` candidate | HOLDS | probes/g5/p17c/c3_plainself_varcand.nim | 0 |
+| 19 | `run[T](x: T)` cannot pass `x` on to a `var` parameter | HOLDS | probes/g5/p17c/c2_runvalue_passvar.nim | 1 |
+| 20 | Plain `find[T](x: Findable[T]; ...)` refused at its definition | HOLDS | probes/g5/p17/a11b_findable_plain.nim | 1 |
+| 21 | The call repeats `expected: Findable[T] but got: MyCollection` | HOLDS | probes/g5/p17b/b4_findable_plain_call.nim | 1 |
+| 22 | `var T` inference supported; `g(v, i)` leaves `i` at 100 | BROKEN (refused; manual is right) | probes/g5/p17b/b1_varT_manual.nim, b1b_varT_explicit.nim | 1 / 1 |
+| 23 | Plain `proc f(x: Addable)`: first call runs, second crashes the backend | BROKEN (refused at the definition, no crash) | probes/g5/p17/a15a_plainparam.nim, a15b_plainparam2.nim | 1 / 1 |
+| 24 | `Comparable` requirement accepted with no diagnostic | BROKEN (refused on the requirement line) | probes/g5/p17b/b2_concept_only.nim | 1 |
+| 25 | Call repeats `expected: Comparable but got: int64` | BROKEN (`[1] invalid parameter type`) | probes/g5/p17/a17_comparable.nim | 1 |
+| 26 | Nim 2 delta: plain-position concept "not a route at all" | BROKEN (a route only behind `implicitGenerics`) | probes/g5/p17/a15a_plainparam.nim, a19_implicit_concept.nim | 1 / 0 |
+| 27 | `implicitGenerics` lets `SomeInteger` signature compile; without it, type class error | HOLDS | probes/g5/p17b/b5b_implicit_sig_only.nim, p17/a18_implicit_off.nim | 0 / 1 |
+| 28 | `{.untyped.}` is the explicit opt-out | HOLDS | probes/g5/p17/a7_untyped_pragma.nim | 0 |
+| 29 | Sample `generics.nim` prints 42, 6, 12 | HOLDS | probes/g5/s17/generics.nim | 0 |
+| 30 | Object subtype satisfies `[T: Base]`; `x.id` on `T: Base` refused | NEW | probes/g5/p17d/s1_subtype.nim, s5, s6, s7, s8 | 0 / 1 |
+| 31 | Rewritten Check 5: `proc f[T: Addable](x: T)` with `int` and `float` | HOLDS | probes/g5/w17/check5.nim | 0 |
+
+Row 22 also covers the manual's own example (`doc/language.md:4927-4948`, `test = "nim c $1" status = 1`), which
+expects a refusal.
+
+### Sample verification
+
+| Command (scratch copy) | Exit | Output lines | Identical to log block |
+|---|---|---|---|
+| `nimony c -r samples/17-generics-concepts/generics.nim` | 0 | 3 | yes (`42`, `6`, `12`) |
+| `nimony n -r samples/17-generics-concepts/generics.nim` | 0 | 3 | yes |
+
+### Citations re-located (old to new, clone `src-6.0.0`)
+
+| Old (0.6.3) | New (6.0.0) | Note |
+|---|---|---|
+| `doc/language.md:4319` | `doc/language.md:4768` | the rule that `Self` is replaced by the checked type |
+| `doc/language.md:4317-4339` | `doc/language.md:4766-4782` | section "Satisfying a concept" |
+| `doc/language.md:4429-4441` | `doc/language.md:4859-4875` | `Findable` and `find` example |
+| `doc/language.md:4477-4499` | `doc/language.md:4927-4948` | "Generic inference restrictions" |
+| `doc/language.md:4427` | `doc/language.md:4877` | "A concept can only be used as a constraint..." |
+
+Re-located: 5 of 5. Not re-locatable: 0. The `doc/language.md` mention at the start of the manual-rules section
+has no line number and needed no change.
+
+### Changed or removed claims
+
+- Frontmatter: `nimony_version`, `nimony_commit`, `toolchain` set to 6.0.0; `host_compiler` removed; `status` is
+  `drafting`; `tech_review` and `editorial_pass` empty. The dated "Chapter checklist" line and its heading are removed.
+- "Checked, not pasted": the error line now shows `main.nim(2, 13)` for a body with `result = x.nonexistent`
+  (probe `probes/g5/w17/main.nim`). The old `(2, 28)` was not reproduced.
+- "Two manual rules": the heading is "checked at 6.0.0". The inference rule and the concept rule are now refused
+  by the compiler and agree with the manual (rows 22, 23). The old claim that the concept crashes the backend is removed.
+- Comparable requirement: the text now names the refusal on the requirement line and the `invalid parameter type`
+  message at the call (rows 24, 25). The quoted message is shortened to the part the probe confirms.
+- Nim 2 delta: plain-position concept is refused at its definition unless `{.feature: "implicitGenerics".}` is set
+  at module top level (row 26). The `SomeInteger` body caveat is added (row 27).
+- Generic types: new paragraph on object subtype constraints (row 30).
+- Check 5 rewritten for the 6.0.0 refusal (row 31).
+
+### Open items for the human tech review
+
+1. Manual and compiler differ on `var Self`. `doc/language.md:4773` says a `var Self` parameter is only met by a
+   `var` candidate. The compiler accepts a value candidate, and the text describes the compiler (row 17). Decide
+   whether to file this against the manual or the compiler.
+2. `doc/language.md:4762` says `Self` stands for "the currently defined concept itself". The text cites the rule at
+   `:4768` instead. Confirm the wording.
+3. Closed: HOLDS. `both[T: Addable; U: Addable](a: T; b: U)` called as `both(3, n)` with `n: NoAdd` gives
+   `main.nim(7, 1) Trace: instantiation from here`, `main.nim(7, 10) Error: Type mismatch at [position]` and
+   `[2] NoAdd does not match constraint Addable (declared in main.nim(5, 1))`, exit 1 (probe `c17-two-arg`). Detail for
+   the reviewer: `declared in` points at the generic routine's line (5, the `proc both` line), not at the concept's line
+   (2). The one-argument probe `c17-one-arg` shows the same (`declared in main.nim(7, 1)`, the `proc twice` line). The
+   prose says "where the constraint was declared", which is true for the `[T: Addable]` constraint but not for the
+   concept itself.
+4. Closed: HOLDS. `{.feature: "v2".}` at module top level enables `implicitGenerics` (`src/nimony/features.nim:121-125`;
+   `doc/differences.md:69` says "(or `v2`)"). Probe `c17-v2`: `proc f(x: Addable)` builds and `f(3)`, `f(4.5)` print
+   `took it` twice; `twice(x: SomeInteger): int = int(x) + int(x)` prints `6`; exit 0 under c and n. Inside a routine
+   body the pragma is refused: ``main.nim(3, 5) Error: `feature` pragma is only allowed at module top level`` (probe
+   `c17-v2-in-body`, exit 1).
+5. Closed on host Nim 2.4.4, not 2.4.0: HOLDS. `nim c -r` of `nim2/n17a.nim`: `proc f(x: Addable)` with a `Self`
+   concept compiles and prints `took it 6` and `took it 9.0`; `proc g[T](x: T) = echo x.nonexistent` compiles when it is
+   never called. `nim2/n17b.nim`: `g(P(nonexistent: 7))` is accepted and `g(3)` fails only at its instantiation,
+   `n17b.nim(3, 25) Error: undeclared field: 'nonexistent' for type system.int`. This is the paste-and-try behaviour the
+   text describes.
+6. The object subtype section is new text. Confirm that it fits the chapter's scope.
+
+## Edisi 0.6.3 (tag v0.1.29)
+
 **Chapter:** Generics and Concepts (`chapters/17-generics-concepts/en.md`)
 **Status:** `drafting` · **Words:** 1,994 (body, frontmatter excluded) · **Claims:** 30
 **Pin:** `4ba90a781b0b22d0821efaa153c129c37cef6143` (nimony 0.6.3) · **Host compiler for contrasts:** Nim 2.4.0 (`~/.local/opt/nim-2.4.0`)

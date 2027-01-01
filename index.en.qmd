@@ -1,8 +1,9 @@
 # Nimony {.unnumbered}
 
 Nimony is the Nim 3 line: a new implementation of Nim built on a NIF pipeline, with plugins instead of
-macros. This book teaches it against one fixed commit, `4ba90a781b0b` of `nim-lang/nimony`, reported by the
-compiler as `0.6.3`.
+macros. This book teaches it against one fixed release, tag `v6.0.0` of `nim-lang/nimony`, which is commit
+`a02d1c5c4f8c` and is reported by the compiler as `6.0.0`.
 
-Every code sample in this book is compiled and run by `tools/verify-samples.sh` at that pin. A sample that
-runs on another compiler version does not count.
+Every code sample in this book is compiled and run by `tools/verify-samples.sh` at that pin, through both the
+C backend (`nimony c`) and the native backend (`nimony n`). The one exception is listed in the verifier. A
+sample that runs on another compiler version does not count.

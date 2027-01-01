@@ -1,3 +1,88 @@
+## Re-pin to nimony 6.0.0 (2026-12-31, status drafting, tech_review pending)
+
+Pin: nimony `6.0.0`, tag `v6.0.0`, commit `a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff`. Toolchain
+`~/.local/opt/nimony/6.0.0`. Citations were re-located against the source clone `~/.local/opt/nimony/src-6.0.0`,
+not the binary archive. Old line numbers are in parentheses. Status is drafting. Technical review is pending.
+The 0.6.3 record below stays as history.
+
+Probe scratch: `/tmp/nimony6-swarm/g2/` (`p/` chapter probes, `w/` writer probes, `c5/`, `c5b/` last checks).
+Each probe has a `.nim` file and its output in a matching `.out` or `_c.out`/`_n.out` file.
+
+### Claim table
+
+| # | Claim at 6.0.0 | Evidence | Probe | Verdict |
+| --- | --- | --- | --- | --- |
+| 1 | Every string literal is a `string`; `len` is builtin | `doc/language.md:293-295` (was `:280-283`) | `g2/p/p05*` (`len`) | HOLDS |
+| 2 | Strings are value types; assignment copies the payload | `doc/language.md:299` (was `:284`) | `g2/p/p05*` (copy) | HOLDS |
+| 3 | `&` concatenates; `add` appends in place and needs `var` | `doc/language.md:318` (was `:303`) | `g2/c5b/addlet.nim`: `cannot pass s to var/out T parameter` (c and n, exit 1) | HOLDS (message text changed from `frozen` to `s`) |
+| 4 | `&` takes a `char` on either side; no implicit `string` conversion | `lib/std/system/stringimpl.nim:1075-1076` (was `:1062-1063`); error at `:1075` | `g2/w/` and `g2/p/p05*` (`"n=" & 42`) | HOLDS (re-cited) |
+| 5 | Lower bound is 0; `s[i]` is a `char`; `s[^1]` is the last | `doc/language.md:301-302`, `:312-315` (was `:287-288`, `:299-300`) | `g2/p/p05*` | HOLDS (re-cited) |
+| 6 | A variable index past the end is a runtime `AssertionDefect` at `stringimpl.nim(697, 37)` (was `(686, 37)`); a literal index is a compile error | `lib/std/system/stringimpl.nim:697`; literal error `contract violated: i < len(s) and 0 <= i` | `g2/w/idx_lit.nim` (c and n, exit 1); `g2/p/p05c.nim` and `p05x.nim` for the runtime case (exit 1 under c and n); `p05c.nim` with `-d:release` exit 1, with `-d:danger` exit 0 | CHANGED (literal index now compile-time) |
+| 7 | A slice returns a new string, clamps both bounds, and yields `""` for an empty range | `lib/std/system.nim:706-709`; `lib/std/system/stringimpl.nim:717-742` (was `system.nim:649-652`, `stringimpl.nim:706-717`) | `g2/p/p05*` (`"abc"[0..5]`, `"abc"[2..1]`) | HOLDS (re-cited) |
+| 8 | Slice assignment works, and the length may change; `s[i] = c` writes one character | `lib/std/system.nim:743-747`; `lib/std/system/stringimpl.nim:701` | `g2/p/p05s.nim`: `[0..1] = "HE"` gives `HEllo`, `[1..2] = "a"` gives `Halo`; `g2/p/p05k.nim`: `"HEllo"` with `[1..1] = "abc"` gives `Habcllo` (c and n) | CHANGED (was "no slice assignment") |
+| 9 | Comparison is lexicographic; all operators exist; `"ABC" < "abc"` is `true` | `doc/language.md:301-302` (was `:286-288`) | `g2/p/p05*` | HOLDS (re-cited) |
+| 10 | `case` matches string literals directly | `doc/language.md:303-310`; `:1926-1927` (no `else` needed for string case) | `g2/w/cs_string_case` | HOLDS (re-cited) |
+| 11 | Strings are UTF-8 by convention; `s[i]` is a byte; `len("héllo")` is 6 and `ord(s[1])` is 195 | `doc/language.md:312-315` (was `:297-300`) | `g2/p/p05*`; sample lines `6`, `195` | HOLDS (re-cited) |
+| 12 | A `string` has no null terminator; `toCString` writes one through `ensureTerminatingZero`, so it takes `var string` and refuses a `let` | `doc/differences.md:16-18` (was `:15-18`); `lib/std/system/stringimpl.nim:1123-1134` (was `:1095-1106`) | `g2/c5b/tclet.nim`: `cannot pass s to var/out T parameter` (c and n, exit 1) | HOLDS (re-cited) |
+| 13 | `cstring(s)` converts only from a literal; the message names `toCString` | `src/nimony/sem.nim:1017` (was `:880`) | `g2/c5b/csvar.nim` (c and n, exit 1): `Only string literals and const strings can be converted to cstring. Use `toCString` for safe conversion.` | CHANGED (message text) |
+| 14 | `fromCString` copies back; `$` for `cstring` is in `system` | `lib/std/system/stringimpl.nim:1119-1121` (was `:1108-1109`); `lib/std/system/dollars.nim:8` (was `strutils.nim:230`) | `g2/w/cs_nosutil` (c and n): `echo $cstring"hi"` with only `import std/syncio` prints `hi` | CHANGED (the `$` documentation gap of 0.6.3 is closed at 6.0.0) |
+| 15 | `len` on a `cstring` calls `strlen`; a `cstring` works in `case` | `lib/std/system/stringimpl.nim:368-377` (was `:369-377`); `doc/language.md:369` (was `:341`) | `g2/p/p05*`, `g2/w/cs_nosutil` | HOLDS (re-cited); 2026-12-31 re-check: `strlen` is Nimony's own loop, not C's (the chapter said C's; corrected) |
+| 16 | `string` has no `insert` and no `delete`; `setLen` grows or shrinks and zeroes the new tail | `lib/std/system/stringimpl.nim:663-692` (zeroing at `:673`, `:683`, `:692`) | `g2/p/p05*` | CHANGED (slice assignment is no longer in this list) |
+| 17 | No bounds check is performed on a `cstring` index | `doc/language.md:323-329` (was `:312-314`) | `g2/p/p05r.nim` (`cstring"hi"`, index 5): `c` prints `72`, `n` prints `123`, same on a second run; `p05y.nim`, `p05z.nim` show other indexes also differ; `p05q.nim` (after `toCString`, index 3) prints `0` under both | HOLDS for the check; the value read is undefined and backend-dependent (NEW) |
+| 18 | `$` for `char` is in `system`, so `$c` works without `strutils` | `lib/std/system/dollars.nim:3` (was `strutils.nim:240`) | `g2/c5/charsys.nim`: `import std/syncio` plus `echo $'z'` prints `z` (c and n, exit 0) | CHANGED (no import needed) |
+| N1 | `let c: cstring = nil` is refused | `g2/w/nil_cs_c.out`, `nil_cs_n.out` | `g2/w/nil_cs.nim`: `expected non-nil value` (c and n) | NEW |
+| N2 | `cstring` literal `case` and `echo cstring"hi"` need no `strutils` | `g2/w/cs_nosutil` | `hi` for both forms (c and n) | NEW |
+
+### Sample verification (6.0.0, both backends)
+
+```
+toolchain ~/.local/opt/nimony/6.0.0/bin/nimony  (nimony 6.0.0, commit a02d1c5c)
+scratch copy: /tmp/nimony6-swarm/g2/s3/samples
+nimony c -r samples/05-strings/strings.nim   exit=0   stdout=31 lines
+nimony n -r samples/05-strings/strings.nim   exit=0   stdout=31 lines
+stdout of c and n: identical (cmp, no difference)
+tools/verify-samples.sh: repo copy not run (writer rule); byte-identical scratch copy, 2026-12-31:
+  PASS c samples/05-strings/strings.nim exit=0
+  PASS n samples/05-strings/strings.nim exit=0
+```
+
+The sample's 31 lines are the list in `en.md` and `id.md` (adds `HEllo`, `Halo`, and `hi`). The old 28-line list
+is gone.
+
+### Citations re-located
+
+Citations in `en.md` and `id.md` now point at the 6.0.0 clone. Most cited line numbers moved. The claim table
+lists the old and new number for each claim. A citation that did not resolve, or whose wording changed, is
+listed in the claim table with its verdict.
+
+### Open items for human tech review
+
+1. The chapter now says a variable index past the end stops with `AssertionDefect`, and a literal index is a
+   compile error. Confirm the `-d:danger` description. Re-checked 2026-12-31 against source and a second probe
+   (`/tmp/chapv-a.ePz05f/p/sidx.nim`, `s[i]` with `i = five()` on `"hello"`): default and `-d:release` exit 1 with
+   `stringimpl.nim(697, 37): i < len(s) [AssertionDefect]` under c and n; `-d:danger` exit 0, prints `before`, `0`,
+   `after` under both. Source: `src/nimony/nimony.nim:275-276` (`danger` clears every check mode); `lib/std/system/stringimpl.nim:697`
+   (the check is the `requires` contract); `doc/language.md:3421-3423` (an undecided contract keeps a run-time guard that
+   `-d:danger` removes). The description holds.
+2. A `cstring` read past the end is undefined: for `cstring"hi"` at index 5, `c` gives `72` and `n` gives `123`.
+   The chapter now says the value is not defined. Confirm that wording.
+3. The 6.0.0 `"removed by -d:danger"` statement. Closed 2026-12-31 by reading the emitted C for `sidx.nim` under `nimony c`:
+   the default build's `nimcache/c/sid8zcmgu1/sysvq0asl.c:835` holds the guard's message string
+   `stringimpl.nim(697, 37): i < len(s) [AssertionDefect]`; the `-d:danger` build's same file has no such string (`grep -c`
+   gives `0`). The guard is gone from the output, not only silent at run time.
+4. The Nim 2 box cites Nim 2.4.4 (Homebrew). The 0.6.3 frontmatter named Nim 2.4.0, which is not installed here.
+   Confirm the host version to record.
+5. The 0.6.3 "Ruled 2026-11-12" notes below are historical. They do not apply to 6.0.0 without a new ruling.
+
+### ERRATA rows (not edited here)
+
+- The 0.6.3 `$` for `cstring` documentation gap row: resolved at 6.0.0 (`dollars.nim:8`). Mark it fixed.
+- New row: `cstring` index value past the end is undefined and backend-dependent (`cstring"hi"` at index 5: `c` = `72`, `n` = `123`).
+- New row: slice assignment works at 6.0.0. Mark any "no slice assignment" statement as changed.
+- New row: literal index out of range is a compile error at 6.0.0.
+
+## Edisi 0.6.3 (tag v0.1.29)
+
 # Chapter 5 — review record
 
 Draft: 2026-11-12, Aksara. Pin: `4ba90a781b0b22d0821efaa153c129c37cef6143` (nimony `0.6.3`).

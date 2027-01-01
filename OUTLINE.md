@@ -1,9 +1,6 @@
 title: Nimony: A Pinned Guide subtitle: Learning the language against one fixed commit title decided: 2026-11-12
 by the editor, on the owner's delegation. The title lives in `_quarto.yml` only, and the preface heading stays "Nimony" in
-both editions. pin: nimony 0.6.3 @ commit 4ba90a781b0b22d0821efaa153c129c37cef6143 (2026-11-12) pin decided:
-2026-11-12 by Engineering. Momo verified it, and Raka verified it again. Wira gates the book scope. pin source
-build: official Nim 2.4.0 tarball, sha256 93a1e638289077b972b684e6e71cb11b2029602ccac4f8fd8dfa70f193fac7df. Never
-Homebrew Nim. samples run through: nimony c. `nimony n` is NOT available at this pin and is out of scope. language
+both editions. pin: nimony 6.0.0 @ tag v6.0.0, commit a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff. The new edition is book version 0.2.0. Its status is drafting, re-pinned 2026-12-31, tech_review pending. toolchain: the official nimony 6.0.0 archive, unpacked at ~/.local/opt/nimony/6.0.0. CI checks the archive against tools/nimony-6.0.0.sha256 before unpacking it. The archive needs no Nim compiler, and gcc or clang must be on PATH. samples run through: `nimony c -r` and `nimony n -r`. The one exemption is samples/04-numbers-types-conversion/numbers.nim under `nimony n`, because the native backend stops with an arkham assertion on its overflow expression. 0.6.3 record (frozen at git tag v0.1.29): pin nimony 0.6.3 @ commit 4ba90a781b0b22d0821efaa153c129c37cef6143 (2026-11-12). pin decided: 2026-11-12 by Engineering. Momo verified it, and Raka verified it again. Wira gates the book scope. pin source build: official Nim 2.4.0 tarball, sha256 93a1e638289077b972b684e6e71cb11b2029602ccac4f8fd8dfa70f193fac7df. Never Homebrew Nim. samples ran through: nimony c. `nimony n` was not available at that pin and was out of scope. language
 policy: one id/en pair per chapter. `en` is the manuscript of record and `id` is the mirror. A chapter cannot freeze
 with one side missing. The heading rule is set 2026-11-12 by the owner's call. The `id.md` heading is the Indonesian
 title of that chapter. A term that reads worse translated stays English. The `title:` frontmatter stays this file's
@@ -37,13 +34,15 @@ The **Job:** line of each chapter keeps its wording, because each chapter frontm
 - **Job:** Give the reader a working mental model — Nimony is the Nim 3 line, built on a NIF pipeline, with plugins instead of macros — so later rules read as design choices rather than surprises.
 - **Prerequisites:** none
 - **Nim 2 delta:** yes — Nimony is not a drop-in replacement.
-- **Status:** frozen — draft 2026-11-12, tech_review Momo 2026-11-12, editorial_pass 2026-11-12
+- **Status:** drafting — re-pinned to nimony 6.0.0 on 2026-12-31; tech_review pending (0.6.3 record: tag v0.1.29, chapters/01-what-nimony-is/review.md).
+- **Status (0.6.3 record):** frozen — draft 2026-11-12, tech_review Momo 2026-11-12, editorial_pass 2026-11-12
 
 ### Chapter 2: The Pinned Toolchain
-- **Job:** Build the pinned commit from source with the official Nim 2.4.0 tarball, compile and run a first program with `nimony c`, and recognize why Homebrew Nim and `nimony n` are both dead ends here.
+- **Job:** Install the pinned release from its official archive, check the archive against the checksum in `tools/nimony-6.0.0.sha256`, compile and run a first program with `nimony c` and with `nimony n`, and say which backend each later sample uses.
 - **Prerequisites:** 1
 - **Nim 2 delta:** no
-- **Status:** frozen — draft 2026-11-12, tech_review Momo 2026-11-12, editorial_pass 2026-11-12. `id.md` is written
+- **Status:** drafting — re-pinned to nimony 6.0.0 on 2026-12-31; tech_review pending (0.6.3 record: tag v0.1.29, chapters/02-the-pinned-toolchain/review.md).
+- **Status (0.6.3 record):** frozen — draft 2026-11-12, tech_review Momo 2026-11-12, editorial_pass 2026-11-12. `id.md` is written
   and dated in the same pass.
 
 ## Part II — The Core Language
@@ -52,14 +51,16 @@ The **Job:** line of each chapter keeps its wording, because each chapter frontm
 - **Job:** Introduce `let`, `var`, `const`, lexical scope, and the fact that names are case-sensitive.
 - **Prerequisites:** 2
 - **Nim 2 delta:** yes — case sensitivity, and what `const` evaluates at.
-- **Status:** frozen — draft 2026-11-12 (Aksara), tech_review Momo 2026-11-12: 11 claims, 6 PASS, 2 PASS as
+- **Status:** drafting — re-pinned to nimony 6.0.0 on 2026-12-31; tech_review pending (0.6.3 record: tag v0.1.29, chapters/03-values-names-mutability/review.md).
+- **Status (0.6.3 record):** frozen — draft 2026-11-12 (Aksara), tech_review Momo 2026-11-12: 11 claims, 6 PASS, 2 PASS as
   documented, 2 corrected, and 1 rewritten for scope. Editorial_pass 2026-11-12. `id.md` is written in the same pass.
 
 ### Chapter 4: Numbers, Types, and Conversion
 - **Job:** Cover integers, floats, booleans, characters, ranges, and explicit conversion, including the fact that integer overflow wraps instead of raising.
 - **Prerequisites:** 3
 - **Nim 2 delta:** yes — overflow wraps, and there is no `OverflowDefect` rescue.
-- **Status:** frozen — draft 2026-11-12 (Aksara), tech_review Momo 2026-11-12. Of 14 claims, 13 are PASS, three of
+- **Status:** drafting — re-pinned to nimony 6.0.0 on 2026-12-31; tech_review pending (0.6.3 record: tag v0.1.29, chapters/04-numbers-types-conversion/review.md).
+- **Status (0.6.3 record):** frozen — draft 2026-11-12 (Aksara), tech_review Momo 2026-11-12. Of 14 claims, 13 are PASS, three of
   them with citation fixes, and 1 is corrected, because `toInt`/`toFloat` exist only for `Rational[T]`. Editorial_pass 2026-11-12. `id.md`
   is written in the same pass, and `samples/04-numbers-types-conversion/numbers.nim` passes.
 
@@ -67,7 +68,8 @@ The **Job:** line of each chapter keeps its wording, because each chapter frontm
 - **Job:** Treat `string` as an ordinary value with no null terminator: build, index, slice, and compare it, and know where `cstring` still appears.
 - **Prerequisites:** 4
 - **Nim 2 delta:** yes — no null terminator, so C-string habits break.
-- **Status:** frozen — draft 2026-11-12 (Aksara), tech_review Momo 2026-11-12 (18/18 hold), editorial_pass
+- **Status:** drafting — re-pinned to nimony 6.0.0 on 2026-12-31; tech_review pending (0.6.3 record: tag v0.1.29, chapters/05-strings/review.md).
+- **Status (0.6.3 record):** frozen — draft 2026-11-12 (Aksara), tech_review Momo 2026-11-12 (18/18 hold), editorial_pass
   2026-11-12. `samples/05-strings/strings.nim` passes at the pin. Its review added the rune iterator (`std/unicode`, `runes`, `runeLen`) after the draft assumed
   that none existed.
 
@@ -76,7 +78,8 @@ The **Job:** line of each chapter keeps its wording, because each chapter frontm
 - **Prerequisites:** 4
 - **Nim 2 delta:** yes — a labelled `break` is required to leave an outer loop. An `elif` after the `of` branches of a `case`
   is rejected, so nest an `if` in `else`.
-- **Status:** frozen 2026-11-12 — tech review by Momo 2026-11-12 (24 verdicts, 6 fixes applied), both editions
+- **Status:** drafting — re-pinned to nimony 6.0.0 on 2026-12-31; tech_review pending (0.6.3 record: tag v0.1.29, chapters/06-branching/review.md).
+- **Status (0.6.3 record):** frozen 2026-11-12 — tech review by Momo 2026-11-12 (24 verdicts, 6 fixes applied), both editions
   written. `samples/06-branching/branching.nim` passes at the pin (`5/5`). One finding of record: a string `case` expression with no match **executes**
   the last `of` branch as its fallback. That is an unfixed defect, not a rule, and it is the reason the chapter
   requires `else` on every string `case` expression.
@@ -86,7 +89,8 @@ The **Job:** line of each chapter keeps its wording, because each chapter frontm
 - **Prerequisites:** 6
 - **Nim 2 delta:** yes — a `range` proof must be visible where the value is used, written as two comparisons on a
   parameter. It does not travel into another routine (see the ERRATA watch list).
-- **Status:** frozen 2026-11-12. `en.md` and `id.md` are written, 28 claims are probed at the pin, and `samples/07-loops-ranges/loops.nim` passes (`6/6` in
+- **Status:** drafting — re-pinned to nimony 6.0.0 on 2026-12-31; tech_review pending (0.6.3 record: tag v0.1.29, chapters/07-loops-ranges/review.md).
+- **Status (0.6.3 record):** frozen 2026-11-12. `en.md` and `id.md` are written, 28 claims are probed at the pin, and `samples/07-loops-ranges/loops.nim` passes (`6/6` in
   the book verifier). Tech review by Momo 2026-11-12, editorial pass 2026-11-12. Review corrections: `countup`'s step is
   `Positive`. `countdown`'s step is an unconstrained ordinal. `n + 0` needs no new range proof, because the offset has to clear the
   guard's bound. Four findings of record. The loop variable is writable and moves the counter (observation only).
@@ -100,7 +104,8 @@ The **Job:** line of each chapter keeps its wording, because each chapter frontm
 - **Job:** Define `proc` and `func`, return through `result`, pass by `var` and `sink`, and use default and named arguments.
 - **Prerequisites:** 7
 - **Nim 2 delta:** no
-- **Status:** frozen — draft 2026-11-12 (Aksara), tech review Momo 2026-11-12 (27 of 30 claims held, one
+- **Status:** drafting — re-pinned to nimony 6.0.0 on 2026-12-31; tech_review pending (0.6.3 record: tag v0.1.29, chapters/08-procedures/review.md).
+- **Status (0.6.3 record):** frozen — draft 2026-11-12 (Aksara), tech review Momo 2026-11-12 (27 of 30 claims held, one
   corrected, two narrowed), editorial pass 2026-11-12. `samples/08-procedures/procedures.nim` passes (`7/7`). Five findings of record in `ERRATA.md`. A default
   that names an earlier parameter dies in the backend with `[Bug] could not find symbol: x.0` (defect candidate, to file). The compiler can read
   an `out` parameter before the routine writes it, and the guide says it cannot. A `proc` that touches a module-level
@@ -112,7 +117,8 @@ The **Job:** line of each chapter keeps its wording, because each chapter frontm
 - **Prerequisites:** 8
 - **Nim 2 delta:** yes — `var T` indexing overloads are removed. Two checks carry the removal, not one. Resolution has
   no `var`-ness dimension, so a `var T`/`T` pair is one ambiguity. `validBorrowsFrom` decides where a `var` result can point.
-- **Status:** frozen 2026-11-12 — draft 2026-11-12 (Aksara), tech review Momo 2026-11-12. Of 23 claims, 21 held, 1
+- **Status:** drafting — re-pinned to nimony 6.0.0 on 2026-12-31; tech_review pending (0.6.3 record: tag v0.1.29, chapters/09-overloading-and-ufcs/review.md).
+- **Status (0.6.3 record):** frozen 2026-11-12 — draft 2026-11-12 (Aksara), tech review Momo 2026-11-12. Of 23 claims, 21 held, 1
   is wrong as generalised, and 1 is right in substance with a wrong detail. No claim was left open. Editorial pass
   2026-11-12, 8/8 samples pass. `en.md` + `id.md`.
 
@@ -123,7 +129,8 @@ The **Job:** line of each chapter keeps its wording, because each chapter frontm
 - **Carries from 9:** the rule for a `var` accessor result. It needs a path it can borrow: a `var`/`out`/`lent` parameter,
   or indirection such as a `seq` field. An inline field of a by-value object is not a path. Chapter 9 owns the rule,
   and Chapter 10 points at it rather than restating it.
-- **Status:** frozen 2026-11-12 — draft 2026-11-12 (Aksara), tech review Momo 2026-11-12. Of 32 claims, 27 held,
+- **Status:** drafting — re-pinned to nimony 6.0.0 on 2026-12-31; tech_review pending (0.6.3 record: tag v0.1.29, chapters/10-arrays-sequences-tuples/review.md).
+- **Status (0.6.3 record):** frozen 2026-11-12 — draft 2026-11-12 (Aksara), tech review Momo 2026-11-12. Of 32 claims, 27 held,
   and 2 are half held (the observable half only). 3 are wrong: `newSeq` wording, the mangled-suffix claim, and the
   21-line candidate count. No claim was left open. 13 text corrections applied, editorial pass 2026-11-12, `9/9`
   samples pass. `en.md` + `id.md`. Rulings of record in `ERRATA.md`. Different tuple field names are a documentation gap (`sigmatch.nim:2435`).
@@ -135,7 +142,8 @@ The **Job:** line of each chapter keeps its wording, because each chapter frontm
 - **Job:** Model data with nominal `object` types, ordinal `enum` types and representation-sharing `distinct` types, and explain value copy at assignment.
 - **Prerequisites:** 10
 - **Nim 2 delta:** no — one inline box for `echo` and `$`. The outline flag stays "no".
-- **Status:** **FROZEN 2026-11-12.** `en.md` is final after 13 corrections from the tech review, `id.md` is written from
+- **Status:** drafting — re-pinned to nimony 6.0.0 on 2026-12-31; tech_review pending (0.6.3 record: tag v0.1.29, chapters/11-objects-enums-distinct/review.md).
+- **Status (0.6.3 record):** **FROZEN 2026-11-12.** `en.md` is final after 13 corrections from the tech review, `id.md` is written from
   that final text, and both are `frozen`. Verifier 10/10 at pin `4ba90a7`, with sample `samples/11-objects-enums-distinct/objects.nim`. Rulings of record in `ERRATA.md`. `echo`
   does not apply a user-defined `$`. The manual documents this (`doc/language.md:466-471`), and it becomes the chapter's one delta box.
   Enum values are not bounds-checked, which is a watch row (`contracts_fir.nim:2551-2569`). Object `==` is `lib/std/system.nim:463`, a documentation gap.
@@ -146,11 +154,12 @@ The **Job:** line of each chapter keeps its wording, because each chapter frontm
 - **Job:** Express alternatives as variants and match the discriminator with an exhaustive `case`, preferring that over sentinel fields and flags.
 - **Prerequisites:** 11
 - **Nim 2 delta:** yes — this is the shape that Nim 2 readers reach for `case` objects and inheritance to fake.
-- **Proof gate:** **CLOSED 2026-11-12** (Momo, pin `4ba90a7`). A variant object with payload-carrying alternatives
+- **Proof gate (0.6.3 record):** **CLOSED 2026-11-12** (Momo, pin `4ba90a7`). A variant object with payload-carrying alternatives
   compiles and runs. Omitting a variant from `case` is rejected with `not all cases are covered; missing: {Triangle}`. One correction to the gate as first
   written. There is no `match` construct at the pin (no `Match` tag in `src/models/nimony_tags.nim`). The chapter therefore says `case`, and the
   chapter title changed with it. A `match` chapter waits on the syntax. The book does not promise it as "later".
-- **Status:** **FROZEN 2026-11-12.** `en.md` is final after the tech review: 34 of 36 claims held. The two wrong
+- **Status:** drafting — re-pinned to nimony 6.0.0 on 2026-12-31; tech_review pending (0.6.3 record: tag v0.1.29, chapters/12-sum-types-case/review.md).
+- **Status (0.6.3 record):** **FROZEN 2026-11-12.** `en.md` is final after the tech review: 34 of 36 claims held. The two wrong
   numbers were the inactive-branch read printing `1.0` and `sizeof(Shape)` being `32`. `id.md` is written from that final text, and
   both are `frozen`. Verifier 11/11 at pin `4ba90a7`, with sample `samples/12-sum-types-case/sumtypes.nim`. Rulings of record in `ERRATA.md`. The union layout does not
   check the branch at runtime by design, and that stays a watch row. A name-spelled discriminator is
@@ -164,11 +173,12 @@ The **Job:** line of each chapter keeps its wording, because each chapter frontm
 - **Job:** Separate managed `ref` from raw `ptr`, write the nil-ability into the type (`nil ref T`), and dereference only after proving non-nil.
 - **Prerequisites:** 12
 - **Nim 2 delta:** yes — nilability is in the type, not a runtime surprise.
-- **Proof gate:** **CLOSED 2026-11-12** (Momo, pin `4ba90a7`). `nil ref T` accepts `nil` and a not-nil `ref T`, and a dereference
+- **Proof gate (0.6.3 record):** **CLOSED 2026-11-12** (Momo, pin `4ba90a7`). `nil ref T` accepts `nil` and a not-nil `ref T`, and a dereference
   under `if x != nil` runs. An unguarded dereference is rejected with `cannot prove expression is not nil: x`. The probe also hit a companion rule that the
   chapter must teach. A module-level `var base: ref int` is rejected with "no default value (it contains a not-nil pointer)". The
   same declaration inside a proc is legal once a write reaches it first.
-- **Status:** **FROZEN 2026-11-13.** `en.md` is final after the tech review: 38 of 40 claims held. Claim 27 was the
+- **Status:** drafting — re-pinned to nimony 6.0.0 on 2026-12-31; tech_review pending (0.6.3 record: tag v0.1.29, chapters/13-references-pointers-nil/review.md).
+- **Status (0.6.3 record):** **FROZEN 2026-11-13.** `en.md` is final after the tech review: 38 of 40 claims held. Claim 27 was the
   one wrong claim, and 28 needed scoping. `id.md` is written from that final text, and both are `frozen`. Verifier 12/12 at
   pin `4ba90a7` (`samples/13-references-pointers-nil/refs.nim`). The chapter's Allocation section was rewritten: `new` takes `out T` for any `T: ref`, so a not-nil local is
   a legal destination (`rv26`, `rv34`). Nullable-plus-guard is the sample's variant, not a requirement. Rulings of
@@ -183,11 +193,12 @@ The **Job:** line of each chapter keeps its wording, because each chapter frontm
 - **Nim 2 delta:** yes — the compiler rejects code that Nim 2 accepted.
 - **Carries from 9:** `validBorrowsFrom` (`src/nimony/derefs.nim:258-314`) is where the `var`-result rule lives. Chapter 9 states the rule, and this chapter
   generalises it and cites the source.
-- **Proof gate:** **PARTLY CLOSED 2026-11-12** (Momo, pin `4ba90a7`). Two rejections are proven verbatim: `mutable argument aliases with immutable parameter`, and `borrow of 'a' escapes the proc; it does not live long enough`.
+- **Proof gate (0.6.3 record):** **PARTLY CLOSED 2026-11-12** (Momo, pin `4ba90a7`). Two rejections are proven verbatim: `mutable argument aliases with immutable parameter`, and `borrow of 'a' escapes the proc; it does not live long enough`.
   The first half of the gate failed as written: a use-after-move is **not** rejected. `let b = move(a)` compiles, and `a` reads
   as an empty string at runtime. The chapter teaches the two rules that exist, and it never teaches "the compiler
   catches use-after-move". Move-as-checked-operation stays open and is not promised.
-- **Status:** **FROZEN 2026-11-13.** `en.md` is final after the tech review: 35 of 38 claims stood. Claims 10 and 35
+- **Status:** drafting — re-pinned to nimony 6.0.0 on 2026-12-31; tech_review pending (0.6.3 record: tag v0.1.29, chapters/14-ownership-borrow/review.md).
+- **Status (0.6.3 record):** **FROZEN 2026-11-13.** `en.md` is final after the tech review: 35 of 38 claims stood. Claims 10 and 35
   were narrowed, and 13 had a wrong note with a correct chapter text. `id.md` is written from that final text, and
   both are `frozen`. Verifier 13/13 at pin `4ba90a7` (`samples/14-ownership-borrow/ownership.nim`). Two content corrections landed. The aliasing rule is the four
   conditions of `passedByPointer` (`src/nimony/contracts_fir.nim:4340-4351`). It also covers the 24-byte `passByConstRef` branch (`src/nimony/sizeof.nim:282-288`, `:306-318`). The move half is scoped: `move` is
@@ -200,9 +211,10 @@ The **Job:** line of each chapter keeps its wording, because each chapter frontm
 - **Job:** Report failure with `ErrorCode`, `{.raises.}` and `except ErrorCode`, and explain why there is no exception object to catch.
 - **Prerequisites:** 8, 13
 - **Nim 2 delta:** yes — no `raise`/`try`/`except` exception hierarchy.
-- **Proof gate:** **CLOSED 2026-11-12** (Momo, pin `4ba90a7`). An `ErrorCode`-returning proc, a `{.raises.}` proc, `except ErrorCode as e` and the no-raise
+- **Proof gate (0.6.3 record):** **CLOSED 2026-11-12** (Momo, pin `4ba90a7`). An `ErrorCode`-returning proc, a `{.raises.}` proc, `except ErrorCode as e` and the no-raise
   path compile and run. A call to a `{.raises.}` proc outside `try` is rejected with `cannot call a routine marked as `.raises` outside of a `try`..`except` block`.
-- **Status:** frozen 2026-11-13 — draft 2026-11-13 (Aksara), tech_review Momo 2026-11-13: 42/42 claims stand, and
+- **Status:** drafting — re-pinned to nimony 6.0.0 on 2026-12-31; tech_review pending (0.6.3 record: tag v0.1.29, chapters/15-errors-as-values/review.md).
+- **Status (0.6.3 record):** frozen 2026-11-13 — draft 2026-11-13 (Aksara), tech_review Momo 2026-11-13: 42/42 claims stand, and
   no claim is open. It made two sentence-level corrections. The `porting.md` construction row is the Nim 2 column, and only
   row `:106` is wrong. The `ref`-arm escape has a cause in `emitDispatcher`. Editorial_pass 2026-11-13. `id.md` is written in the same
   pass, and sample `samples/15-errors-as-values/errors.nim` passes 14/14 at `4ba90a7`. Three ERRATA rows were added. The first is catch shape (a
@@ -215,7 +227,8 @@ The **Job:** line of each chapter keeps its wording, because each chapter frontm
 - **Job:** Split a program across files, mark what leaves a module with `*`, and import selectively.
 - **Prerequisites:** 8
 - **Nim 2 delta:** no
-- **Status:** frozen 2026-11-13 — draft 2026-11-13 (Aksara), tech_review Momo 2026-11-13: 48 of 50 claims stand.
+- **Status:** drafting — re-pinned to nimony 6.0.0 on 2026-12-31; tech_review pending (0.6.3 record: tag v0.1.29, chapters/16-modules-visibility/review.md).
+- **Status (0.6.3 record):** frozen 2026-11-13 — draft 2026-11-13 (Aksara), tech_review Momo 2026-11-13: 48 of 50 claims stand.
   #37 and #42 are corrected, and none are open. Editorial_pass 2026-11-13. `id.md` is written from that final
 text. Sample `samples/16-modules-visibility/modules.nim` (four files under `support/`) passes 15/15 at `4ba90a7`. Two content corrections landed. An `export` operand that
 is not a name spins the front end with no diagnostic (minimal repro `export 3`, not the path as such). The shared-global
@@ -229,10 +242,11 @@ watch row.
 - **Job:** Parameterize routines, types and constraints that are checked structurally, using concepts instead of implicit type-class generics.
 - **Prerequisites:** 12, 16
 - **Nim 2 delta:** yes — implicit generics through type classes are not available.
-- **Proof gate:** **CLOSED 2026-11-12** (Momo, pin `4ba90a7`). A concept constrains a generic proc, and the conforming
+- **Proof gate (0.6.3 record):** **CLOSED 2026-11-12** (Momo, pin `4ba90a7`). A concept constrains a generic proc, and the conforming
   call runs. A non-conforming type is rejected with the type, the constraint and where it was declared (`NoAdd does not match constraint Addable (declared in …)`). Do
   not promise the `missing: proc …` detail for every failure, because this shape does not print it.
-- **Status:** **FROZEN 2026-11-13.** `en.md` is final after the tech review: 24 of 30 claims stood. Claims 4, 15, 18
+- **Status:** drafting — re-pinned to nimony 6.0.0 on 2026-12-31; tech_review pending (0.6.3 record: tag v0.1.29, chapters/17-generics-concepts/review.md).
+- **Status (0.6.3 record):** **FROZEN 2026-11-13.** `en.md` is final after the tech review: 24 of 30 claims stood. Claims 4, 15, 18
   and 19 were corrected, and 17 and 24 were narrowed. The `[N]` sentence was rewritten. `id.md` is written from that
   final text, and both are `frozen`. Verifier 17/17 at pin `4ba90a7` (`samples/17-generics-concepts/generics.nim`, with 17 because Chapter 18's sample is already in
   the folder). Two content corrections landed. `Box(v: 3)` builds, so the field does tell `T`. The manual's `proc find[T](x: Findable[T]; elem: T)` is refused
@@ -246,11 +260,12 @@ watch row.
 - **Prerequisites:** 17
 - **Nim 2 delta:** yes — templates are the supported repetition tool. `macro` still compiles at this pin but is
   compatibility surface, not a technique that the book teaches.
-- **Proof gate:** **CLOSED 2026-11-13** (Momo, pin `4ba90a7`). `const Nine = square(3)` folds to `9`. A `for` with an `if` folds to `30`, and
+- **Proof gate (0.6.3 record):** **CLOSED 2026-11-13** (Momo, pin `4ba90a7`). `const Nine = square(3)` folds to `9`. A `for` with an `if` folds to `30`, and
   recursion folds to `120`. `const Overflow = 127'i8 + 1'i8` is refused with `expression overflow at compile time`. The evaluator does not fold `.len` of a seq reached through a
   named `const`. Do not promise a bounds error for an out-of-range constant index, because it reports
   cannot-evaluate.
-- **Status:** **FROZEN 2026-11-13.** `en.md` is final after the tech review: 42 of 45 claims stood. Claims 14 and 19
+- **Status:** drafting — re-pinned to nimony 6.0.0 on 2026-12-31; tech_review pending (0.6.3 record: tag v0.1.29, chapters/18-templates-compiletime/review.md).
+- **Status (0.6.3 record):** **FROZEN 2026-11-13.** `en.md` is final after the tech review: 42 of 45 claims stood. Claims 14 and 19
   were corrected, and 41 was narrowed. `id.md` is written from that final text, and both are `frozen`. Verifier 17/17 at
   pin `4ba90a7` (`samples/18-templates-compiletime/templates.nim`). Three prose passages changed with the verdict. `{.dirty.}` is inert without `{.feature: "untyped".}` and then injects in both
   directions (`semdecls.nim:1183`). `varargs[untyped]` is accepted and unreadable rather than refusing every use. A routine that is folded does
@@ -264,11 +279,12 @@ watch row.
 - **Prerequisites:** 18
 - **Nim 2 delta:** yes — the design replaces macros with plugins. A `macro` that still compiles at this pin is
   compatibility surface, not the sanctioned route.
-- **Proof gate:** **CLOSED 2026-11-12** (Momo, pin `4ba90a7`), both halves. A `typed` parameter receives semantically
+- **Proof gate (0.6.3 record):** **CLOSED 2026-11-12** (Momo, pin `4ba90a7`), both halves. A `typed` parameter receives semantically
   checked, lowered NIF. `a + 1` arrives as `(add (i 64)a.0.… 1)`, with the operand already resolved to a symbol that carries its type.
   The plugin's output replaces the call in the compiled program. An `untyped` parameter receives raw syntax before name
   resolution, so a node with an undeclared identifier compiles.
-- **Status:** **FROZEN 2026-11-13.** `en.md` is final after the tech review: 29 of 33 claims stood, three of those
+- **Status:** drafting — re-pinned to nimony 6.0.0 on 2026-12-31; tech_review pending (0.6.3 record: tag v0.1.29, chapters/19-plugins-nif/review.md).
+- **Status (0.6.3 record):** **FROZEN 2026-11-13.** `en.md` is final after the tech review: 29 of 33 claims stood, three of those
   with a corrected citation, and four were corrected. `id.md` is written from that final text, and both are `frozen`.
   Verifier 18/18 at pin `4ba90a7` (`samples/19-plugins-nif/plugins.nim`). Four passages changed with the verdict. A for-loop plugin's variable is typed
   from the iterator's declared yield type, and the body is transformable when one is declared. The plugin
@@ -286,7 +302,8 @@ watch row.
 - **Nim 2 delta:** yes — `std/strformat` and `std/re` are absent at the pin, and `&` is string-only. An atomic is an operation on a
   plain `var`, not a wrapper type. The editor changed this from "no" on 2026-11-13. The chapter's job is to say what
   a Nim 2 reader can rely on, and these three are exactly the habits that mislead.
-- **Status:** frozen 2026-11-13 — draft 2026-11-13 (Aksara), 65 claims probed at the pin, tech review by Momo the
+- **Status:** drafting — re-pinned to nimony 6.0.0 on 2026-12-31; tech_review pending (0.6.3 record: tag v0.1.29, chapters/20-stdlib/review.md).
+- **Status (0.6.3 record):** frozen 2026-11-13 — draft 2026-11-13 (Aksara), 65 claims probed at the pin, tech review by Momo the
   same day. 59 of the claims stood, 2 stood with a source-line fix, and 2 were narrowed. 2 paragraphs were
   rewritten, and no claim is open. Momo re-ran the verifier himself: `19/19 passed` at `4ba90a7`, and the sample output was 26
   lines byte-identical. Corrections in the text. Iteration order at the pin is insertion order (with the guide
@@ -300,7 +317,8 @@ watch row.
 - **Prerequisites:** 20
 - **Nim 2 delta:** yes — at the pin `removeFile` is not in `std/os` any more but in `std/files`, and it takes a `Path`. `fileExists` still takes a
   `string`. `quit(msg)` writes to stdout where Nim 2.4.0 writes stderr. A Nim 2 file program compiles in half its lines.
-- **Status:** frozen 2026-11-13 — draft 2026-11-13 (Aksara), 52 claims probed at the pin, tech review by Momo the
+- **Status:** drafting — re-pinned to nimony 6.0.0 on 2026-12-31; tech_review pending (0.6.3 record: tag v0.1.29, chapters/21-files-processes/review.md).
+- **Status (0.6.3 record):** frozen 2026-11-13 — draft 2026-11-13 (Aksara), 52 claims probed at the pin, tech review by Momo the
   same day. 44 stood as written, 5 stood with a source-line fix, and 3 were narrowed. No claim is open. Momo
   re-ran the verifier himself: `20/20 passed` at `4ba90a7`, and the sample output was 16 lines byte-identical. Corrections in the
   text: `removeFile` still ignores a missing file, so the delta is the module and the type, not the tolerance. `quit(msg)` writes
@@ -315,7 +333,8 @@ watch row.
 - **Prerequisites:** 13, 20
 - **Nim 2 delta:** yes — only a string literal converts to `cstring` (`toCString` for a `var`), and `$` for `cstring` comes from `std/strutils`.
   There is no `allocCStringArray`. `ptr`/`pointer`/`cstring` are non-null unless the type is written `nil cstring`.
-- **Status:** frozen 2026-11-13 — draft 2026-11-13 (Aksara), 48 claims probed at the pin, tech review by Momo the
+- **Status:** drafting — re-pinned to nimony 6.0.0 on 2026-12-31; tech_review pending (0.6.3 record: tag v0.1.29, chapters/22-cinterop/review.md).
+- **Status (0.6.3 record):** frozen 2026-11-13 — draft 2026-11-13 (Aksara), 48 claims probed at the pin, tech review by Momo the
   same day. 42 stood as written, 3 cited the wrong line, and 3 were corrected. No claim is open. Momo re-ran the
   verifier himself: `21/21 passed` at `4ba90a7`, and the sample output was 11 lines byte-identical. Corrections in the text: `header` is
   not what puts a prototype in front of C. Nimony writes one itself, and the header supplies the real declaration.
@@ -333,7 +352,8 @@ watch row.
 - **Nim 2 delta:** yes — `assert` is in `std/assertions`, not `system`, and `doAssert` and `static:` are absent. `std/unittest` does not exist. A mutable global
   that a routine touches needs a `var`/`ptr` parameter, an `{.cast(assumeSync).}:` block, or a `{.feature: "assumeSync".}` module. Declaring the routine `{.sync.}` is
   not enough.
-- **Status:** **frozen 2026-11-13** (Momo's verdict in `chapters/23-testing/review.md`: 24 claims stand, four citations fixed, two text
+- **Status:** drafting — re-pinned to nimony 6.0.0 on 2026-12-31; tech_review pending (0.6.3 record: tag v0.1.29, chapters/23-testing/review.md).
+- **Status (0.6.3 record):** **frozen 2026-11-13** (Momo's verdict in `chapters/23-testing/review.md`: 24 claims stand, four citations fixed, two text
   changes, and none open. Verifier `23/23`, four output lines byte-identical). Draft 2026-11-13 (Aksara), 30 claims
   probed at the pin. The findings that shape the chapter: `assert` needs `import std / [assertions]` because it is not in `system` (a01). A routine
   cannot touch a mutable module-level variable by name, and `{.sync.}` on the routine does not lift that. A `var`/`ptr`
@@ -347,12 +367,13 @@ watch row.
 - **Job:** Suspend and resume work with passive procs, the single mechanism standing in for both async and threaded procedures, and state the scheduling limit instead of implying parallelism.
 - **Prerequisites:** 14, 20
 - **Nim 2 delta:** yes — no separate `async`/`thread` split.
-- **Proof gate:** **CLOSED 2026-11-12 with a limit** (Momo, pin `4ba90a7`). Two `.passive` procs each start, call `suspend()` and run
+- **Proof gate (0.6.3 record):** **CLOSED 2026-11-12 with a limit** (Momo, pin `4ba90a7`). Two `.passive` procs each start, call `suspend()` and run
   past it to their end. A third passive proc drives them with `delay`/`complete`, and the source has no `async` or `await`. **Not
   proven: interleaving.** `complete` runs a chain to completion on the default `trivialTick` scheduler, so A finishes before B
   starts. The chapter teaches suspension and resume and never promises concurrency. An interleaving claim waits on
   a `std/threadpool` `submit(delay(...))` sample.
-- **Status:** **frozen 2026-11-13** (Momo's verdict in `chapters/24-passive-procs/review.md`: 43 claims stand, 26 narrowed to "does not guarantee
+- **Status:** drafting — re-pinned to nimony 6.0.0 on 2026-12-31; tech_review pending (0.6.3 record: tag v0.1.29, chapters/24-passive-procs/review.md).
+- **Status (0.6.3 record):** **frozen 2026-11-13** (Momo's verdict in `chapters/24-passive-procs/review.md`: 43 claims stand, 26 narrowed to "does not guarantee
   overlap", and none are open. Verifier `23/23`, ten output lines byte-identical). Draft 2026-11-13 (Aksara), 43
   claims probed at the pin. The findings that shape the chapter: `complete` on a coroutine that parks never returns
   (`p05`). A `delay()` with no following `suspend()` kills the compiler with a `cps.nim:269` assertion, while a bare `suspend()` is silently a
@@ -364,19 +385,28 @@ watch row.
 
 ## Back matter
 
-- **Appendix A — Nim 2 to Nimony delta table:** one consolidated table of everything removed or changed at the
-  pin. Each row cites `doc/differences.md` or a Nimony source file. **FROZEN 2026-11-13**, `chapters/a1-nim2-delta-table/{en,id}.md`. It is assembled only from Chapters
-  3-24, so it adds no claim and needs no new technical review. The rows that it deliberately omits are named in
+- **Appendix A — Nim 2 to Nimony delta table:**
+  - **Status:** drafting — re-pinned to nimony 6.0.0 on 2026-12-31; tech_review pending (0.6.3 record: tag v0.1.29, chapters/a1-nim2-delta-table/{en,id}.md; no review.md).
+
+  One consolidated table of everything removed or changed at the
+  pin. Each row cites `doc/differences.md` or a Nimony source file. **FROZEN 2026-11-13** (0.6.3 record), `chapters/a1-nim2-delta-table/{en,id}.md`. It is assembled only from Chapters
+  3-24, so it adds no claim of its own. Its rows still need the reviewer's check at 6.0.0. The rows that it deliberately omits are named in
   its last section.
-- **Appendix B — Sample verification record:** the exact command, pin, and output format that
-  every chapter must reproduce. **FROZEN 2026-11-13**, `chapters/a2-sample-verification-record/{en,id}.md`. It carries the `23/23 passed` run of 2026-11-13 verbatim and the
-  chapter-to-sample map. The scope sentence added 2026-11-13 says that the gate proves one program per chapter,
-  not every listing on the page.
-- **Appendix C — Errata index:** a pointer to `ERRATA.md`. **FROZEN 2026-11-13**, `chapters/a3-errata-index/{en,id}.md`. It
+- **Appendix B — Sample verification record:**
+  - **Status:** drafting — re-pinned to nimony 6.0.0 on 2026-12-31. The 6.0.0 run is recorded in the appendix (two clean runs: `SUMMARY c 24/24`, `SUMMARY n 23/23 ... 1 exempt`); tech_review pending.
+  - **Status (0.6.3 record):** FROZEN 2026-11-13 at tag v0.1.29, `chapters/a2-sample-verification-record/{en,id}.md` at that tag. It carried the `23/23 passed` run of 2026-11-13 verbatim and the chapter-to-sample map. The scope sentence added 2026-11-13 says that the gate proves one program per sample file, not every listing on the page.
+  - **Job:** The exact command, pin, and output format that every chapter must reproduce.
+- **Appendix C — Errata index:**
+  - **Status:** drafting — re-pinned to nimony 6.0.0 on 2026-12-31; tech_review pending (0.6.3 record: tag v0.1.29, chapters/a3-errata-index/{en,id}.md; no review.md).
+
+  A pointer to `ERRATA.md`. **FROZEN 2026-11-13** (0.6.3 record), `chapters/a3-errata-index/{en,id}.md`. It
   restates the errata rule, the three parts of `ERRATA.md`, and the one filed upstream defect
   (`nim-lang/nimony#2985`, fix in `#2988`).
-- **Appendix D — Sources and references:** the sources the book cites, in the form that its pages cite them.
-  **FROZEN 2026-11-13**, `chapters/a4-sources/{en,id}.md`. It holds the citation address at the pin and the eight most-cited files inside the
+- **Appendix D — Sources and references:**
+  - **Status:** drafting — re-pinned to nimony 6.0.0 on 2026-12-31; tech_review pending (0.6.3 record: tag v0.1.29, chapters/a4-sources/{en,id}.md; no review.md).
+
+  The sources the book cites, in the form that its pages cite them.
+  **FROZEN 2026-11-13** (0.6.3 record), `chapters/a4-sources/{en,id}.md`. It holds the citation address at the pin and the eight most-cited files inside the
   compiler tree, with their counts. It also names the host compiler and its role. It also lists the two upstream
   issue numbers, IEEE 754, the book's own record files, and the licences. It adds no claim about the compiler:
   every row restates a location that a chapter already cites. The file lists what an audit checked (paths and
@@ -391,11 +421,10 @@ them A, B, C, D and never numbers them as chapters 25-28.
 1. One job per chapter. A chapter that needs a second job gets split, not stretched.
 2. No chapter text refers to nim-id, and no chapter requires it.
 3. Every compiler or language claim cites a Nimony source file or commit, and passes `tech_review`.
-4. Every code sample compiles and runs at the pinned commit through `nimony c`. `nimony n` never appears as an
-   instruction.
+4. Every code sample compiles and runs at the pinned commit through both `nimony c -r` and `nimony n -r`. The one exemption is `samples/04-numbers-types-conversion/numbers.nim` under `nimony n`. The native backend stops there with an arkham assertion on the overflow expression. `tools/verify-samples.sh` lists the exemption in `NATIVE_EXEMPT`, with the same reason.
 5. A term used with a special meaning is in `GLOSSARY.md` in the same handoff that introduces it. Retired Nim 2
    terms stay listed and marked.
-6. A frozen chapter is never rewritten for a newer pin. The break goes to `ERRATA.md`.
+6. A frozen chapter is never rewritten for a newer pin. The break goes to `ERRATA.md`. "Frozen" applies per edition. Each edition is frozen against its own pin. The 0.6.3 edition is kept at git tag `v0.1.29`. A re-pin starts a new edition. Its chapters are rewritten on `main` for the new pin, and the text of the previous edition stays readable at its tag.
 7. Design intent is not pin behaviour. A chapter whose core job rests on a feature that was never demonstrated
    at `nimony_commit` stays `planned` and carries a **Proof gate** line. The gate closes only when Engineering
    records the run that proves it, with the verdict and date written into that line.
@@ -404,7 +433,7 @@ them A, B, C, D and never numbers them as chapters 25-28.
    to `ERRATA.md` by name. Two gates failed in part on 2026-11-12 (`match`, use-after-move), and both are
    rewritten above.
 9. Every sample is proven by `tools/verify-samples.sh` at the fixed install path (`$NIMONY_HOME`, default
-   `~/.local/opt/nimony/4ba90a7`), never by a toolchain under a temp directory.
+   `~/.local/opt/nimony/6.0.0`), never by a toolchain under a temp directory.
 
 ## Open questions
 

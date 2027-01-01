@@ -49,7 +49,7 @@ echo greeting
 var withNul = "a\0b"
 echo withNul.len, " ", strlen(toCString(withNul))
 
-# An array of `nil cstring`: the check works on a local copy, not on the slot.
+# An array of `nil cstring`: `first` names the value once; the in-place checks compile too.
 var slots: array[2, nil cstring]
 slots[0] = cstring"one"
 slots[1] = nil

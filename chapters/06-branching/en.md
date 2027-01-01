@@ -2,13 +2,12 @@
 chapter: 6
 title: Branching That Returns a Value
 job: Use `if`, `case` and `when` as expressions, rely on exhaustive `case`, and label `break` because unlabelled `break` only leaves the innermost loop.
-nimony_version: 0.6.3
-nimony_commit: 4ba90a781b0b22d0821efaa153c129c37cef6143
-toolchain: ~/.local/opt/nimony/4ba90a7
-host_compiler: ~/.local/opt/nim-2.4.0
-status: frozen
-tech_review: Momo 2026-11-12
-editorial_pass: 2026-11-12
+nimony_version: 6.0.0
+nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
+toolchain: ~/.local/opt/nimony/6.0.0
+status: drafting
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
+editorial_pass:
 samples: ["samples/06-branching/branching.nim"]
 glossary_added: ["if expression", "case expression", "when", "exhaustive case", "labelled break", "block expression"]
 ---
@@ -29,7 +28,7 @@ unlabelled `break` leaves only the innermost loop, so leaving two nested loops n
 
 ## `if` as a statement
 
-The statement form is what you already expect (`doc/language.md:1737-1775`):
+The statement form is what you already expect (`doc/language.md:1852-1890`):
 
 ```
 let score = 72
@@ -48,7 +47,7 @@ one branch is not visible in another.
 ## `if` as an expression
 
 Put the same construct where a value is expected and it returns the value of the branch that ran
-(`doc/language.md:2069-2081`):
+(`doc/language.md:2184-2196`):
 
 ```
 let score = 72
@@ -58,7 +57,7 @@ echo label        # pass
 
 The `else` is not optional in this form. An expression has to produce a value on every path, and the compiler
 enforces that through definite assignment rather than through syntax — the error comes from the checker that
-tracks whether a variable has been written before it is read (`src/nimony/contracts_fir.nim:4165`).
+tracks whether a variable has been written before it is read (`src/nimony/contracts_fir.nim:4667-4668`).
 
 The diagnostic is worth seeing once, because it does not mention `else` at all:
 
@@ -94,7 +93,7 @@ echo sign(-2), " ", sign(0), " ", sign(7)   # neg zero pos
 
 ## `case` as a statement
 
-`case` selects by value instead of by condition (`doc/language.md:1776-1804`):
+`case` selects by value instead of by condition (`doc/language.md:1891-1986`):
 
 ```
 let n = 3
@@ -109,7 +108,7 @@ in an `of` branch must be constant expressions — the compiler checks exhaustiv
 know the set in advance.
 
 The `else` branch is the fallback. For an ordinal selector it is optional **only** when the branches already
-cover every value the type can hold (`doc/language.md:1800-1804`).
+cover every value the type can hold (`doc/language.md:1915-1919`).
 
 ## Exhaustiveness
 
@@ -125,7 +124,7 @@ let name = case c
 echo name         # g
 ```
 
-Leave one out and the compiler refuses, naming what is missing (`src/nimony/sem.nim:2746`):
+Leave one out and the compiler refuses, naming what is missing (`src/nimony/sem.nim:3256`):
 
 ```
 of red: "r"
@@ -138,7 +137,7 @@ Error: not all cases are covered; missing: {blue}
 
 That message is a gift: add the value it names and the chapter of accidental falls-through never happens.
 When the selector is not an enum — an `int`, a `char` — the compiler cannot list what is absent, so the
-message is bare (`src/nimony/sem.nim:2748`):
+message is bare (`src/nimony/sem.nim:3258`):
 
 ```
 Error: not all cases are covered
@@ -151,7 +150,7 @@ range; that shape needs an `else` too.
 ## `case` as an expression
 
 The same construct produces a value, with the branch's last expression as the result
-(`doc/language.md:2086-2103`):
+(`doc/language.md:2201-2217`):
 
 ```
 let grade = case score
@@ -208,16 +207,17 @@ let r = case n
     if n > 10: "medium" else: "small"
 ```
 
-The rejection is deliberate and recent: an earlier build dropped the whole tail after an `elif` without a
-diagnostic, which silently deleted a default branch in the compiler's own source
-(`src/nimony/sem.nim:3292-3307`). Erroring is the safer trade, so a `case` at this pin is `of`…`else`, and
-anything more conditional goes inside the `else`.
+The rejection is deliberate. The compiler refuses the branch and names the fix (`src/nimony/sem.nim:3933-3935`).
+The language guide says `elif` is "handled just like `else: if`" (`doc/language.md:1913-1914`). That sentence
+conflicts with the rejection, and the compiler follows the rejection. An earlier build dropped the tail after an
+`elif` without a diagnostic; the 6.0.0 source records this as the reason for the error
+(`src/nimony/sem.nim:3922-3931`). A `case`
+at 6.0.0 is `of`…`else`, and anything more conditional goes inside the `else`.
 
 ## A string selector: no `else` required, so always write one
 
 `string` is the exception in the rules above: a `case` on a string does not require an `else` or an `elif`
-(`doc/language.md:1811-1812`), and the exhaustiveness check is skipped for it entirely
-(`src/nimony/sem.nim:3287-3290`).
+(`doc/language.md:1926-1927`). The exhaustiveness check is skipped for it entirely (`src/nimony/sem.nim:3917`).
 
 Skipping the check is not the same as handling the miss. In a **statement** `case`, an unmatched string simply
 does nothing, which is harmless:
@@ -230,8 +230,12 @@ of "stop": r = 222
 echo r            # -1
 ```
 
-In an **expression** `case`, the miss does not stop at the value: at this pin the last `of` branch is executed
-as the fallback, side effects and all, and the expression takes its value.
+In an **expression** `case`, the miss has no defined value at 6.0.0. The result depends on the backend:
+
+- `nimony c` runs the last `of` branch as the fallback, side effects and all, and the expression takes its value.
+- `nimony n` returns an unrelated number, and runs no branch body. In 13 runs of the listing below it printed
+  `8278917504` every time. An earlier probe printed `8464744832`; its source is not kept, so the reason for the
+  different value is not known.
 
 ```
 var s = "zzz"
@@ -245,19 +249,28 @@ let r = case s
 echo r
 ```
 
+`nimony c` prints:
+
 ```
 stop branch
 222
 ```
 
-Reorder the branches and both the line printed and the number follow. Nothing warns you. That is why the rule
-for this book is: **every `case` expression on a `string` gets an `else`**, whether or not the language asks
-for one. The skipped exhaustiveness check is documented; the fallthrough into the last branch is not. Ruled
-2026-11-12: the check skip is intended, the fallthrough is an unfixed defect at this pin.
+`nimony n` prints an unrelated number. It printed this value in each of 13 runs:
+
+```
+8278917504
+```
+
+Both runs exit 0. Reorder the branches and the `c` output follows the new last branch: `go branch`, then `111`.
+The `n` output does not change. Neither backend warns you. That is why the rule for this book is: **every `case`
+expression on a `string` gets an `else`**, whether or not the language asks for one. The skipped check is
+documented (`doc/language.md:1926-1927`). The fallthrough is not documented, the two backends disagree on it,
+and the source of the fallthrough was not located.
 
 ## `when`: branching at compile time
 
-`when` looks like `if` and is resolved before the program exists (`doc/language.md:1872-1901`). Each condition
+`when` looks like `if` and is resolved before the program exists (`doc/language.md:1987-2017`). Each condition
 must be a constant expression of type `bool`, and only the taken branch is compiled:
 
 ```
@@ -290,6 +303,9 @@ Error: cannot evaluate expression at compile time:
 undeclared identifier: x
 ```
 
+At 6.0.0 the error line carries a location in `lib/std/system/comparisons.nim(112, 3)`, not the line of the
+`when`. The message text is the same.
+
 `when` does not open a new scope, unlike `if`. A definition inside the taken branch stays visible after it:
 
 ```
@@ -312,7 +328,7 @@ echo width        # 64
 
 ## `block`: an expression with a name you can leave
 
-A `block` groups statements, and a named one can be left early (`doc/language.md:1946-1974`):
+A `block` groups statements, and a named one can be left early (`doc/language.md:2061-2089`):
 
 ```
 var found = false
@@ -329,7 +345,7 @@ echo found        # true
 step without a flag.
 
 A `block` can also be an expression, and its value is the last expression inside it
-(`doc/language.md:2105-2119`):
+(`doc/language.md:2220-2235`):
 
 ```
 let total = block:
@@ -345,7 +361,7 @@ That shape keeps a scratch variable out of the surrounding scope: `sum` exists o
 ## Labels: `break` leaves one loop by default
 
 This is the part that bites Nim 2 code. An unlabelled `break` leaves the innermost loop only
-(`doc/language.md:1975-1990`), and it never leaves a `block` (`doc/language.md:1963`; `doc/differences.md:23`):
+(`doc/language.md:2098-2104`), and it never leaves a `block` (`doc/language.md:2077-2079`; `doc/differences.md:25`):
 
 ```
 var pairs = 0
@@ -375,11 +391,11 @@ Two habits from Nim 2 stop working here.
 
 **Leaving nested loops.** In Nim 2 an unlabelled `break` inside a `block` inside a loop could leave the block;
 at this pin an unlabelled `break` always means the innermost loop. The replacement is a named `block` and
-`break <name>` (`doc/differences.md:23`). `{.feature: "anonBlockBreaks".}` restores the old reading per module,
+`break <name>` (`doc/differences.md:25`). `{.feature: "anonBlockBreaks".}` restores the old reading per module,
 but the book does not use it: the named form says what it leaves, and that is the whole point.
 
 **`elif` in a `case`.** The pin rejects it and tells you to nest an `if` in the `else`
-(`src/nimony/sem.nim:3305`). Older examples and older habits will reach for the `elif` chain; rewrite it.
+(`src/nimony/sem.nim:3933-3935`). Older examples and older habits will reach for the `elif` chain; rewrite it.
 
 One more delta, in the other direction: the `if`/`case`/`when` **expression** forms are the normal way to
 produce a value, not a trick. Nim 2 code that declares a variable and assigns it in every branch can usually
@@ -387,7 +403,14 @@ collapse into one `let`.
 
 ## Samples
 
-`samples/06-branching/branching.nim` — every construct in this chapter, in order:
+`samples/06-branching/branching.nim` — every construct in this chapter, in order. Run it with both backends:
+
+```
+nimony c -r samples/06-branching/branching.nim
+nimony n -r samples/06-branching/branching.nim
+```
+
+Both runs exit 0 and print the same 11 lines:
 
 ```
 B
@@ -420,16 +443,12 @@ The `B` twice is not a duplicate: the first is the `if` statement, the fifth lin
 5. Write the `elif`-in-`case` shape from this chapter. Expected: three errors — `not all cases are covered`,
    then `` `elif` branch in a `case` is not supported; use `else:` with a nested `if` ``, then the same for the
    following `else`. Rewrite it as `else:` plus an `if` and expect it to compile.
-6. Write `let r = case "zzz"` with `of "go": 111` and `of "stop": 222`, no `else`, and an `echo` in each branch.
-   Expected: the first run prints the last branch's line and `222`. Swap the two branches and expect the other
-   line and `111`. Then add `else: 999` and expect `999` with no branch line.
-7. Write `when x > 0` with `var x = 5` above it. Expected: `cannot evaluate expression at compile time` and
+6. Write `var s = "zzz"` and `let r = case s` with `of "go": 111` and `of "stop": 222`, no `else`, and an `echo`
+   in each branch. Expected under `nimony c`: the last branch's line and `222`. Expected under `nimony n`:
+   an unrelated number and no branch line. Add `else: 999` and expect `999` with no branch line under both backends.
+7. Write `when x > 0` with `let x = 5` above it. Expected: `cannot evaluate expression at compile time` and
    `undeclared identifier: x`.
 8. Write `when false:` with `let q: int = "not an int"` inside. Expected: it compiles. Remove the `when` and
    expect a type mismatch.
 9. Write a doubly nested `for` with an unlabelled `break` in the inner loop. Expected: the outer loop
    continues. Wrap both in `block outer:` and use `break outer`. Expected: both loops end.
-
-## Chapter checklist
-
-draft 2026-11-12 · tech_review Momo 2026-11-12 · editorial_pass 2026-11-12 · frozen 2026-11-12
