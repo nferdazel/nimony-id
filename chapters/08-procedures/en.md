@@ -6,7 +6,7 @@ nimony_version: 6.0.0
 nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 toolchain: ~/.local/opt/nimony/6.0.0
 status: drafting
-tech_review:
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
 editorial_pass:
 samples: ["samples/08-procedures/procedures.nim"]
 glossary_added: ["proc", "func", "result", "var parameter", "out parameter", "sink parameter", "default argument", "named argument"]
@@ -337,7 +337,7 @@ body looks pure. The defaults are the declaration's, and the annotations overrid
 ## A value is not a statement
 
 A statement position does not accept a value. Calling a routine that returns something and ignoring the result
-is a static error (`doc/language.md:1685-1689`; `src/nimony/sem.nim:762`):
+is a static error (`doc/language.md:1692-1693`; `src/nimony/sem.nim:762`):
 
 ```
 proc add(a, b: int): int = a + b
@@ -357,7 +357,7 @@ a void routine unusable as a value: `let x = greet("a")` does not build, with `e
 
 Three forms, all the same call (`doc/language.md:2376-2386`).
 
-**Positional**, with parentheses: `add(1, 2)`, `5.add(6)`.
+**Positional**, with parentheses: `add(1, 2)`.
 
 **Dot form**, where the receiver becomes the first argument (`doc/language.md:3062-3068`): `5.add(6)` is
 `add(5, 6)` and prints `11`. It composes with defaults: `1.optarg(optarg(8))` calls `optarg(1, optarg(8))` and

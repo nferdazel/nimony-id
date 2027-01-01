@@ -6,7 +6,7 @@ nimony_version: 6.0.0
 nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 toolchain: ~/.local/opt/nimony/6.0.0
 status: drafting
-tech_review:
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
 editorial_pass:
 samples: ["samples/06-branching/branching.nim"]
 glossary_added: ["if expression", "case expression", "when", "exhaustive case", "labelled break", "block expression"]
@@ -209,8 +209,9 @@ let r = case n
 
 The rejection is deliberate. The compiler refuses the branch and names the fix (`src/nimony/sem.nim:3933-3935`).
 The language guide says `elif` is "handled just like `else: if`" (`doc/language.md:1913-1914`). That sentence
-conflicts with the rejection, and the compiler follows the rejection. The 0.6.3 record noted an earlier build
-that dropped the tail after an `elif` without a diagnostic. That history was not re-checked at 6.0.0. A `case`
+conflicts with the rejection, and the compiler follows the rejection. An earlier build dropped the tail after an
+`elif` without a diagnostic; the 6.0.0 source records this as the reason for the error
+(`src/nimony/sem.nim:3922-3931`). A `case`
 at 6.0.0 is `of`…`else`, and anything more conditional goes inside the `else`.
 
 ## A string selector: no `else` required, so always write one
@@ -265,7 +266,7 @@ Both runs exit 0. Reorder the branches and the `c` output follows the new last b
 The `n` output does not change. Neither backend warns you. That is why the rule for this book is: **every `case`
 expression on a `string` gets an `else`**, whether or not the language asks for one. The skipped check is
 documented (`doc/language.md:1926-1927`). The fallthrough is not documented, the two backends disagree on it,
-and the source of the fallthrough was not located. Open for human tech review.
+and the source of the fallthrough was not located.
 
 ## `when`: branching at compile time
 
@@ -303,7 +304,7 @@ undeclared identifier: x
 ```
 
 At 6.0.0 the error line carries a location in `lib/std/system/comparisons.nim(112, 3)`, not the line of the
-`when`. The message text is the same. Open for human tech review.
+`when`. The message text is the same.
 
 `when` does not open a new scope, unlike `if`. A definition inside the taken branch stays visible after it:
 

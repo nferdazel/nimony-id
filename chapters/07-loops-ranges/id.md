@@ -6,7 +6,7 @@ nimony_version: 6.0.0
 nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 toolchain: ~/.local/opt/nimony/6.0.0
 status: drafting
-tech_review:
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
 editorial_pass:
 samples: ["samples/07-loops-ranges/loops.nim"]
 glossary_added: ["for loop", "loop variable", "iterator", "countup", "countdown", "range proof"]
@@ -157,7 +157,7 @@ dibuktikan dengan crash.
 
 ## Menghitung turun, dan step
 
-Tiga cara turun di 6.0.0:
+Dua cara turun di 6.0.0:
 
 ```
 for i in countdown(3, 1):
@@ -345,9 +345,12 @@ Empat detail menentukan apakah buktinya diterima.
    memanggil `clamped` tanpa menjaga lagi, gagal di panggilan dalam itu. Buktinya tidak ikut berpindah.
 2. **Dua perbandingan bekerja di mana saja**, termasuk pada parameter: `n >= 0 and n <= 9`, atau
    `0 <= n and n <= 9`.
-3. **`n in 0..9` bukan bukti yang sama.** Bentuk itu diterima untuk `var` atau `let` lokal, tapi tidak untuk
-   parameter prosedur, di mana panggilan yang sama tetap gagal dengan `cannot prove 'n' is in range 0..9`. Contoh di
-   guide memakai dua perbandingan (`doc/differences.md:28`); pada parameter, tulis perbandingannya.
+3. **`n in 0..9` bukan bukti yang sama.** Bentuk itu gagal pada parameter prosedur, dan gagal pada lokal (`var` atau `let`) yang
+   nilainya hasil hitungan: setelah `var n = seven()`, `if n in 0..9: clamped(n)` tetap memberi
+   `cannot prove 'n' is in range 0..9`. Bentuk itu lolos hanya kalau engine sudah tahu nilainya tanpa penjagaan (`var n = 7`, atau ekspresi konstan
+   seperti `var n = 3 + 4`), dan di sana penjagaannya memang tidak perlu. Penjagaannya sendiri tidak pernah dipakai
+   sebagai bukti: dengan `var n = 20`, baris yang sama tetap gagal. Contoh di guide memakai dua perbandingan (`doc/differences.md:28`); tulis
+   perbandingannya.
 4. **Nilai hasil hitungan butuh bukti yang mencakup hitungannya.** Engine mengikuti offset konstan: dengan
    penjagaan `n >= 0 and n <= 9`, `clamped(n + 0)` lolos, dan `clamped(n + 1)` gagal dengan
    `cannot prove 'n' stays in range 0..9` karena penjagaan itu menjanjikan `n <= 9`, bukan `n <= 8`. Sempitkan
@@ -380,8 +383,8 @@ buktikan ulang nilai hasil hitungan terhadap batas yang benar-benar dijanjikan p
 > adalah compile error, walaupun nilainya masuk akal saat program jalan.
 >
 > **Apa yang patah kalau kebiasaan lama dibawa.** Pola "validasi sekali, terus teruskan" berhenti compile:
-> penjagaannya harus terlihat di routine tempat tipe range dibutuhkan. Penjagaan yang ditulis `x in a..b` pada
-> parameter tidak dihitung, jadi baris yang tadinya terbaca sebagai pengecekan sekarang gagal dibangun. Dan
+> penjagaannya harus terlihat di routine tempat tipe range dibutuhkan. Penjagaan yang ditulis `x in a..b` tidak
+> dihitung, jadi baris yang tadinya terbaca sebagai pengecekan sekarang gagal dibangun. Dan
 > hitungan yang dibangun dari nilai terjaga bisa melewati penjagaannya: dengan penjagaan `n <= 9`, `n + 1` butuh
 > `n <= 8`, jadi buktinya harus mencakup hasilnya, bukan hanya nilainya.
 

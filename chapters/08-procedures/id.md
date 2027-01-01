@@ -6,7 +6,7 @@ nimony_version: 6.0.0
 nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 toolchain: ~/.local/opt/nimony/6.0.0
 status: drafting
-tech_review:
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
 editorial_pass:
 samples: ["samples/08-procedures/procedures.nim"]
 glossary_added: ["proc", "func", "result", "var parameter", "out parameter", "sink parameter", "default argument", "named argument"]
@@ -342,7 +342,7 @@ body-nya terlihat murni. Default-nya berasal dari deklarasinya, dan anotasinya y
 ## Nilai bukan statement
 
 Posisi statement tidak menerima nilai. Memanggil routine yang mengembalikan sesuatu lalu mengabaikan hasilnya
-adalah error statis (`doc/language.md:1685-1689`; `src/nimony/sem.nim:762`):
+adalah error statis (`doc/language.md:1692-1693`; `src/nimony/sem.nim:762`):
 
 ```
 proc add(a, b: int): int = a + b
@@ -362,7 +362,7 @@ membuat routine void tidak bisa dipakai sebagai nilai: `let x = greet("a")` tida
 
 Tiga bentuk, panggilan yang sama (`doc/language.md:2376-2386`).
 
-**Posisional**, dengan tanda kurung: `add(1, 2)`, `5.add(6)`.
+**Posisional**, dengan tanda kurung: `add(1, 2)`.
 
 **Bentuk dot**, di mana receiver menjadi argumen pertama (`doc/language.md:3062-3068`): `5.add(6)` adalah
 `add(5, 6)` dan mencetak `11`. Ia berpadu dengan default: `1.optarg(optarg(8))` memanggil `optarg(1, optarg(8))`

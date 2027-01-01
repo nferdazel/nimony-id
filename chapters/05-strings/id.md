@@ -6,7 +6,7 @@ nimony_version: 6.0.0
 nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 toolchain: ~/.local/opt/nimony/6.0.0
 status: drafting
-tech_review:
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
 editorial_pass:
 samples: ["samples/05-strings/strings.nim"]
 glossary_added: ["string", "null terminator", "cstring", "slice", "escape sequence", "raw string", "concatenation"]
@@ -271,8 +271,9 @@ batas C dan hampir tidak di tempat lain: Bab 22 mengikat fungsi C, dan bab itula
 
 Aturan yang kamu butuh sebelum itu:
 
-- **Panjang.** `len` pada `cstring` memanggil `strlen` milik C (`lib/std/system/stringimpl.nim:368-377`),
-  jadi ia menghitung sampai byte nol pertama. Beda dengan `len` pada `string`, biayanya bergantung pada isi.
+- **Panjang.** `len` pada `cstring` memindai sampai byte nol pertama dengan loop yang didefinisikan Nimony sendiri
+  (`lib/std/system/stringimpl.nim:368-377`), jadi ia menghitung sampai byte itu. Beda dengan `len` pada `string`,
+  biayanya bergantung pada isi.
 - **Jadi string.** `fromCString` menyalin byte-nya ke `string` baru (`lib/std/system/stringimpl.nim:1119-1121`).
   Ada juga `$`. Ia didefinisikan di `system` (`lib/std/system/dollars.nim:8`), jadi `$c` bekerja tanpa
   `import std/strutils`.

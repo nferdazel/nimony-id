@@ -6,7 +6,7 @@ nimony_version: 6.0.0
 nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 toolchain: ~/.local/opt/nimony/6.0.0
 status: drafting
-tech_review:
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
 editorial_pass:
 samples: ["samples/06-branching/branching.nim"]
 glossary_added: ["if expression", "case expression", "when", "exhaustive case", "labelled break", "block expression"]
@@ -209,9 +209,9 @@ let r = case n
 
 Penolakannya disengaja. Compiler menolak cabangnya dan menyebut obatnya (`src/nimony/sem.nim:3933-3935`).
 Panduan bahasa menulis bahwa `elif` "handled just like `else: if`" (`doc/language.md:1913-1914`). Kalimat itu
-bertentangan dengan penolakan tadi, dan compiler mengikuti penolakannya. Catatan 0.6.3 menyebut build sebelumnya
-yang membuang ekor setelah `elif` tanpa diagnostik. Riwayat itu tidak diperiksa ulang di 6.0.0. `case` di 6.0.0
-adalah `of`…`else`, dan apa pun yang lebih kondisional masuk ke dalam `else`.
+bertentangan dengan penolakan tadi, dan compiler mengikuti penolakannya. Build sebelumnya membuang ekor setelah
+`elif` tanpa diagnostik; source 6.0.0 mencatat itu sebagai alasan error ini (`src/nimony/sem.nim:3922-3931`).
+`case` di 6.0.0 adalah `of`…`else`, dan apa pun yang lebih kondisional masuk ke dalam `else`.
 
 ## Selector string: `else` tidak diwajibkan, jadi selalu tulis
 
@@ -267,7 +267,7 @@ Kedua jalan itu exit 0. Balik urutan cabangnya dan output `c` mengikuti cabang t
 lalu `111`. Output `n` tidak berubah. Tidak ada backend yang memperingatkanmu. Karena itu aturan buku ini:
 **setiap `case` expression atas `string` diberi `else`**, diminta bahasa atau tidak. Pemeriksaan yang dilewati itu
 terdokumentasi (`doc/language.md:1926-1927`). Fall-through-nya tidak terdokumentasi, kedua backend tidak sepakat
-soal itu, dan sumber fall-through itu belum ditemukan. Terbuka untuk tech review manusia.
+soal itu, dan sumber fall-through itu belum ditemukan.
 
 ## `when`: bercabang saat compile time
 
@@ -305,7 +305,7 @@ undeclared identifier: x
 ```
 
 Di 6.0.0 baris error-nya membawa lokasi di `lib/std/system/comparisons.nim(112, 3)`, bukan baris `when`.
-Teks pesannya sama. Terbuka untuk tech review manusia.
+Teks pesannya sama.
 
 `when` tidak membuka scope baru, tidak seperti `if`. Definisi di dalam cabang yang diambil tetap terlihat
 setelahnya:

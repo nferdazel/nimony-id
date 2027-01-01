@@ -6,7 +6,7 @@ nimony_version: 6.0.0
 nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 toolchain: ~/.local/opt/nimony/6.0.0
 status: drafting
-tech_review:
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
 editorial_pass:
 samples: ["samples/07-loops-ranges/loops.nim"]
 glossary_added: ["for loop", "loop variable", "iterator", "countup", "countdown", "range proof"]
@@ -155,7 +155,7 @@ preference in this pattern; it is the difference between provable and crashing.
 
 ## Counting down, and stepping
 
-Three ways to descend at 6.0.0:
+Two ways to descend at 6.0.0:
 
 ```
 for i in countdown(3, 1):
@@ -341,9 +341,12 @@ Four details decide whether the proof is accepted.
 1. **It must be visible where the value is used.** A caller that guards `n`, then calls a routine that calls
    `clamped` without guarding again, fails at the inner call. The proof does not travel.
 2. **Two comparisons work everywhere**, including on a parameter: `n >= 0 and n <= 9`, or `0 <= n and n <= 9`.
-3. **`n in 0..9` is not the same proof.** It is accepted for a local `var` or `let`, but not for a procedure
-   parameter, where the same call still fails with `cannot prove 'n' is in range 0..9`. The guide's example uses
-   two comparisons (`doc/differences.md:28`); on a parameter, write the comparisons.
+3. **`n in 0..9` is not the same proof.** It fails on a procedure parameter, and it fails on a `var` or `let` local whose value
+   comes from a computation: after `var n = seven()`, `if n in 0..9: clamped(n)` still gives
+   `cannot prove 'n' is in range 0..9`. It passes only when the engine already knows the value without the guard (`var n = 7`, or a constant
+   expression such as `var n = 3 + 4`), and there the guard is not needed at all. The guard itself is never used as
+   a proof: with `var n = 20`, the same line fails. The guide's example uses two comparisons (`doc/differences.md:28`); write the
+   comparisons.
 4. **A computed value needs a proof that covers the computation.** The engine follows a constant offset: with
    `n >= 0 and n <= 9` guarded, `clamped(n + 0)` passes, and `clamped(n + 1)` fails with `cannot prove 'n'
    stays in range 0..9` because the guard promised `n <= 9`, not `n <= 8`. Narrow the guard to `n <= 8` and
@@ -376,7 +379,7 @@ re-prove a computed value against the bound the guard actually promised.
 > when the value is in range when the program runs.
 >
 > **What breaks if you keep the habit.** The "validate once, pass it on" shape stops compiling: the guard has to
-> be visible in the routine where the range type is required. A guard written as `x in a..b` on a parameter does
+> be visible in the routine where the range type is required. A guard written as `x in a..b` does
 > not count, so the same lines that read as a check now fail to build. And a computation built from a guarded
 > value can outrun the guard: with `n <= 9` guarded, `n + 1` needs `n <= 8`, so the proof has to cover the
 > result, not just the value.

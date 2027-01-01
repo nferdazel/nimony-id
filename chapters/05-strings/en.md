@@ -6,7 +6,7 @@ nimony_version: 6.0.0
 nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 toolchain: ~/.local/opt/nimony/6.0.0
 status: drafting
-tech_review:
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
 editorial_pass:
 samples: ["samples/05-strings/strings.nim"]
 glossary_added: ["string", "null terminator", "cstring", "slice", "escape sequence", "raw string", "concatenation"]
@@ -270,8 +270,9 @@ boundary and almost nowhere else: Chapter 22 binds C functions, and that is the 
 
 The rules you need before then:
 
-- **Length.** `len` on a `cstring` calls C's `strlen` (`lib/std/system/stringimpl.nim:368-377`), so it counts
-  until the first zero byte. Unlike `len` on a `string`, its cost depends on the content.
+- **Length.** `len` on a `cstring` scans for the first zero byte with a loop that Nimony defines itself
+  (`lib/std/system/stringimpl.nim:368-377`), so it counts until that byte. Unlike `len` on a `string`, its cost
+  depends on the content.
 - **To a string.** `fromCString` copies the bytes into a new `string`
   (`lib/std/system/stringimpl.nim:1119-1121`). There is also `$`. It is defined in `system`
   (`lib/std/system/dollars.nim:8`), so `$c` works without `import std/strutils`.
