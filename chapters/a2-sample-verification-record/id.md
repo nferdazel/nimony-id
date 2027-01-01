@@ -48,7 +48,7 @@ perintah mencari toolchain lewat `$NIMONY_HOME` dan jatuh ke `~/.local/opt/nimon
 
 ## Arti output-nya
 
-Verifier membaca setiap `samples/*/*.nim`, mengompilasi masing-masing dengan `nimony c -r` lalu `nimony n -r`, dan mencetak satu baris per sample dan backend, lalu
+Verifier membaca setiap `samples/*/*.nim`, mengompilasi masing-masing dengan `nimony c -r` lalu `nimony n -r` (di Linux, run `n` menambahkan `-d:useLibc`, karena backend native tidak bisa mengikat simbol libc tanpanya; lihat Bab 22), dan mencetak satu baris per sample dan backend, lalu
 satu baris ringkasan untuk tiap backend. Sample di daftar `NATIVE_EXEMPT` mencetak baris `SKIP n` beserta alasannya, dan skip bukan kegagalan:
 
 ```

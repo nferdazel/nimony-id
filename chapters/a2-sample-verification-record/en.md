@@ -48,7 +48,7 @@ commands resolve the toolchain through `$NIMONY_HOME` and fall back to `~/.local
 
 ## What the output means
 
-The verifier reads every `samples/*/*.nim`, compiles each one with `nimony c -r` and then with `nimony n -r`, and
+The verifier reads every `samples/*/*.nim`, compiles each one with `nimony c -r` and then with `nimony n -r` (on Linux the `n` run adds `-d:useLibc`, because the native backend cannot bind libc symbols otherwise; see Chapter 22), and
 prints one line per sample and backend, followed by a summary line for each backend. A sample on the `NATIVE_EXEMPT`
 list prints a `SKIP n` line with its reason. A skip is not a failure.
 
