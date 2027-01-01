@@ -6,7 +6,7 @@ nimony_version: 6.0.0
 nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 toolchain: ~/.local/opt/nimony/6.0.0
 status: drafting
-tech_review:
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
 editorial_pass:
 samples: [samples/14-ownership-borrow/ownership.nim]
 glossary_added: [ownership, borrow, alias, moved-from state, ensureMove]
@@ -79,8 +79,8 @@ mutation through another argument? — and it says yes on four conditions:
 
 - the parameter is a `lent`, or a `varargs`;
 - the type is a view, such as an `openArray`;
-- the value is large enough to be passed by const reference: over 24 bytes, unless the type or the parameter
-  carries `{.bycopy.}` (`passByConstRef`, `src/nimony/sizeof.nim:322-329`; the threshold is `typeIsBig`,
+- the value is passed by const reference: over 24 bytes unless the type or the parameter carries `{.bycopy.}`, or at
+  any size when the type or the parameter carries `{.byref.}` (`passByConstRef`, `src/nimony/sizeof.nim:322-329`; the threshold is `typeIsBig`,
   `src/nimony/sizeof.nim:298-304`);
 - the type can own the heap.
 
@@ -142,7 +142,7 @@ updateNamed(named.x, named)   # Error: mutable argument aliases with immutable p
 
 The rule these calls demonstrate is not "an argument may not overlap its parent". It is: **a by-value
 parameter blocks overlap with a mutable argument whenever it reads the caller's storage** — a view, `lent`,
-`varargs`, a value large enough to be passed by const reference (over 24 bytes, unless `{.bycopy.}`), or a type
+`varargs`, a value passed by const reference (over 24 bytes unless `{.bycopy.}`, or any size with `{.byref.}`), or a type
 that can own the heap. Only when all four are false, as for a short plain-data copy, does the call compile.
 
 `doc/language.md:2723-2730` shows this check with a two-`int` object and states that the call is an error. At
@@ -200,17 +200,19 @@ a short string keeps its characters inline — and a view of a copy would dangle
 `proc window(s: seq[int]): openArray[int]` in the sample is legal.
 
 A `var T` result follows the same rule, which is where Chapter 9's statement came from. `validBorrowsFrom`
-(`src/nimony/derefs.nim:279-354`) answers one question — is this expression derived from the routine's first
-parameter, or from a pointer? — and `trReturn` (`src/nimony/derefs.nim:571-592`) refuses the rest:
+(`src/nimony/derefs.nim:279-353`) answers one question — is this expression derived from the routine's first
+parameter, or from a pointer? — and then the signature check, the assignment check (`trAsgn`, `src/nimony/derefs.nim:1382`), and `trReturn` (`src/nimony/derefs.nim:571-591`), refuse the rest:
 
 ```nim
 proc p(a: int; b: var int): var int =
   result = b            # Error: a `var` result must be derived from the first parameter, but 'int64' is a plain value that cannot be borrowed from
 ```
 
-The message states the rule. At 0.6.3 it read `cannot borrow from b`, which named the expression and not the
-reason. Now it says what the result must derive from, and what `b` is. The compiler prints `int64` for `int`
-on this 64-bit target. The manual states the rule at `doc/language.md:2599-2612`, with a `forward`
+That message comes from the signature check, which runs before the body: the first parameter `a: int` has nothing to
+borrow from, so the signature is refused whatever the body says. The message names what the result must derive from, and the
+type of the first parameter `a` (`'int64'`, a plain value). The compiler prints `int64` for `int` on this 64-bit target. With a first parameter that can be
+borrowed from, the body is checked instead: `proc p(a: var int; b: var int): var int = result = b` is refused with
+`cannot borrow from b` (`src/nimony/derefs.nim:1382`, in `trAsgn`; a `return b` reaches the same message at `:578`, in `trReturn`), the same message as at 0.6.3. The manual states the rule at `doc/language.md:2599-2612`, with a `forward`
 example. Run as written at 6.0.0, `forward` builds and `forward(q) = 5` prints 5, and the borrowing use is refused
 with `cannot borrow from forward(x)`, not with the manual's wording.
 

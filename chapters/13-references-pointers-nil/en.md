@@ -6,7 +6,7 @@ nimony_version: 6.0.0
 nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 toolchain: ~/.local/opt/nimony/6.0.0
 status: drafting
-tech_review:
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
 editorial_pass:
 samples: [samples/13-references-pointers-nil/refs.nim]
 glossary_added: [ref (sourced), ptr (sourced), explicit nilability (extended), nil narrowing]
@@ -87,9 +87,11 @@ tell them apart, because each one has a different fix.
 value of that type.
 
 **There is nothing to analyse.** `cannot analyze expression is not nil: g` means the expression's root is not
-a place the compiler will reason about. At this pin that is one case: a module-level variable. `analysableRoot`
-(`src/nimony/contracts_fir.nim:3591-3615`) walks dots, subscripts and dereferences down to a base symbol, then
-refuses the symbol when it is a global, because a global is assumed to be shared between threads, so
+a place the compiler will reason about. At this pin there are two kinds of case: a module-level variable, and a nilable field
+read through a dereference, such as `p.next` where `p` is a `ref`, or `p[].n` where `p` is a `ptr`. `analysableRoot`
+(`src/nimony/contracts_fir.nim:3591-3615`) walks plain field access, tuple and array indexing, and hidden dereferences
+down to a base symbol. It does not walk a field access through a reference, so that root is not a place. It also refuses the
+symbol when it is a global, because a global is assumed to be shared between threads, so
 `if glob != nil: use glob[]` cannot be proven correct. A dereference is not excluded: `if q != nil: echo q[].data`
 analyses fine when `q` is a local. The source states the reason as an assumption about sharing between threads
 (`src/nimony/contracts_fir.nim:3611`), so treat this as the pin's behaviour rather than a permanent rule.
@@ -187,10 +189,10 @@ The type of `m` is `nil Node`; the fact set has nothing to say about it, because
 established, not what the initialiser was. Add the guard, and it compiles.
 
 **Narrowing does not reach through a field.** `if p.n != nil: echo p.n.data` is rejected with
-`cannot prove expression is not nil: p.n`. `analysableRoot` walks the dot expression down to its base symbol,
-so `p.n` and `p.m` are both the place `p` in the fact set: a fact recorded by `if p.n != nil` is a fact about
-`p`, which says nothing about `p.n`. This is a limitation of the analysis as it stands, not a rule of the type
-system, and the source marks it as provisional. Copy the field into a local, test the local, and use the local.
+`cannot prove expression is not nil: p.n` when `p` is an object. The comparison records its fact on a derived
+location for `p.n`, but the dereference check asks about the base symbol `p` that `analysableRoot` returns, so the fact
+is never found. When `p` is a `ref`, the same code is rejected earlier with `cannot analyze` (see above). This is a
+limitation of the analysis as it stands, not a rule of the type system. Copy the field into a local, test the local, and use the local.
 That is exactly why the list walk in the sample works through `it` rather than through `list.next`.
 
 ## Allocation, and the place you hand to `new`

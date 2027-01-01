@@ -6,7 +6,7 @@ nimony_version: 6.0.0
 nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 toolchain: ~/.local/opt/nimony/6.0.0
 status: drafting
-tech_review:
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
 editorial_pass:
 samples: ["samples/11-objects-enums-distinct/objects.nim"]
 glossary_added: ["nominal type", "enum type", "borrow"]
@@ -184,7 +184,7 @@ Kesamaan itu bukan magic compiler. Itu generic library `func ==*[T: tuple|object
 `lib/std/system.nim:506-510`. Generic itu menelusuri `fields(x, y)` dan mengembalikan false pada field pertama
 yang tidak sama. Field `seq` dibandingkan lewat `==` milik seq di `lib/std/system.nim:512`. Perbandingan dua tipe
 object yang berbeda ditolak (`probes/ch11/eq-different`). Compiler mencetak `Type mismatch at [position]` dan
-24 baris kandidat. Kandidat kedua menamai generic itu: `[2] expected: A but got: B (system.nim(506, 1))`.
+24 baris kandidat. Kandidat kedua dari terakhir menamai generic itu: `[2] expected: A but got: B (system.nim(506, 1))`.
 `doc/language.md` tidak punya paragraf tentang kesamaan object. Itu documentation gap, dicatat di `ERRATA.md`,
 bukan defect di bahasanya.
 

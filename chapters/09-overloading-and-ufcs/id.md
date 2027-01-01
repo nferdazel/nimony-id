@@ -6,7 +6,7 @@ nimony_version: 6.0.0
 nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 toolchain: ~/.local/opt/nimony/6.0.0
 status: drafting
-tech_review:
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
 editorial_pass:
 samples: ["samples/09-overloading/overloading.nim"]
 glossary_added: ["overload set", "overload resolution", "receiver", "method call syntax", "index setter", "module-of-origin"]
@@ -323,9 +323,9 @@ r2.nim(4, 19) Error: a `var` result must be derived from the first parameter, bu
 ```
 
 Pesan itu berasal dari pemeriksaan signature. `checkVarResultSignature` (`src/nimony/semdecls.nim:1548-1562`)
-memanggil `checkVarResultSource` (`src/nimony/typeallowed.nim:218-235`), yang membangunnya. Pemeriksaan body
-adalah `trReturn` (`src/nimony/derefs.nim:571-583`), yang memanggil `validBorrowsFrom`
-(`src/nimony/derefs.nim:279-367`) dan tetap melaporkan `cannot borrow from ...` (`src/nimony/derefs.nim:578`).
+memanggil `checkVarResultSource` (`src/nimony/typeallowed.nim:218-232`), yang membangunnya. Pemeriksaan body untuk `return`
+adalah `trReturn` (`src/nimony/derefs.nim:571-591`), yang memanggil `validBorrowsFrom`
+(`src/nimony/derefs.nim:279-353`) dan tetap melaporkan `cannot borrow from ...` (`src/nimony/derefs.nim:578`).
 Probe di sini hanya mencapai pesan signature.
 
 Ini lintasan borrow, bukan aturan resolusi. Overload yang dihapus menentukan routine mana yang dipilih sebuah

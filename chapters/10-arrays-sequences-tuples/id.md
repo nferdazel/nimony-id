@@ -6,7 +6,7 @@ nimony_version: 6.0.0
 nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 toolchain: ~/.local/opt/nimony/6.0.0
 status: drafting
-tech_review:
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
 editorial_pass:
 samples: ["samples/10-arrays-sequences-tuples/collections.nim"]
 glossary_added: ["openArray", "view", "place", "tuple unpacking", "value semantics"]
@@ -494,8 +494,8 @@ pertama dan dua terakhir; `...` mewakili 18 di tengah. Slice `seq` yang dibutuhk
 Intinya ada di baris pertama: `[]` milik array sendiri menerima indeks integer, dan tidak ada overload yang menerima
 array plus rentang.
 
-Bersiaplah untuk noise lanjutan: binding yang gagal membuat `sl` tidak punya tipe, jadi `sl.len` dan `sl[0]` masing-masing
-menghasilkan error sendiri dengan daftar kandidatnya. Ketiga statement itu bersama-sama mencetak 50 baris (probe
+Bersiaplah untuk noise lanjutan: binding yang gagal membuat `sl` tidak punya tipe, jadi `sl.len` gagal dengan
+`undeclared field: 'len' for type auto`, dan `sl[0]` menghasilkan error sendiri dengan daftar kandidatnya. Ketiga statement itu bersama-sama mencetak 52 baris, termasuk baris `nifmake` dan `FAILURE` dari build driver (probe
 `probes/ch10/slice-followon` di review sheet), jadi baca error pertama dan abaikan sisanya.
 
 Jalur array adalah `toOpenArray`, view di atas storage array alih-alih salinan (`lib/std/system/openarrays.nim:157`,

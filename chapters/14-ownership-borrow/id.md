@@ -6,7 +6,7 @@ nimony_version: 6.0.0
 nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 toolchain: ~/.local/opt/nimony/6.0.0
 status: drafting
-tech_review:
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
 editorial_pass:
 samples: [samples/14-ownership-borrow/ownership.nim]
 glossary_added: [ownership, borrow, alias, moved-from state, ensureMove]
@@ -80,8 +80,8 @@ karena mutasi lewat argumen lain? — dan ia menjawab iya pada empat kondisi:
 
 - parameternya `lent`, atau `varargs`;
 - tipenya view, misalnya `openArray`;
-- nilainya cukup besar untuk dikirim sebagai const reference: di atas 24 byte, kecuali tipe atau parameternya
-  membawa `{.bycopy.}` (`passByConstRef`, `src/nimony/sizeof.nim:322-329`; ambangnya `typeIsBig`,
+- nilainya dikirim sebagai const reference: di atas 24 byte kecuali tipe atau parameternya membawa `{.bycopy.}`, atau
+  berukuran berapa pun kalau tipe atau parameternya membawa `{.byref.}` (`passByConstRef`, `src/nimony/sizeof.nim:322-329`; ambangnya `typeIsBig`,
   `src/nimony/sizeof.nim:298-304`);
 - tipenya bisa memiliki heap.
 
@@ -143,8 +143,7 @@ updateNamed(named.x, named)   # Error: mutable argument aliases with immutable p
 
 Aturan yang ditunjukkan kedua panggilan itu bukan "argumen tidak boleh tumpang tindih dengan induknya". Bunyinya:
 **parameter by-value memblokir tumpang tindih dengan argumen mutable setiap kali ia membaca storage pemanggil** —
-view, `lent`, `varargs`, nilai yang cukup besar untuk dikirim sebagai const reference (di atas 24 byte, kecuali
-`{.bycopy.}`), atau tipe yang bisa memiliki heap. Hanya kalau keempatnya salah, seperti pada salinan data polos
+view, `lent`, `varargs`, nilai yang dikirim sebagai const reference (di atas 24 byte kecuali `{.bycopy.}`, atau berukuran berapa pun dengan `{.byref.}`), atau tipe yang bisa memiliki heap. Hanya kalau keempatnya salah, seperti pada salinan data polos
 yang pendek, panggilannya compile.
 
 `doc/language.md:2723-2730` memperlihatkan pemeriksaan ini dengan object dua `int` dan menyatakan panggilannya
@@ -203,17 +202,19 @@ menyimpan karakternya inline — dan view atas salinan akan menggantung. Pemerik
 `proc window(s: seq[int]): openArray[int]` di sample legal.
 
 Hasil `var T` mengikuti aturan yang sama, dan dari situ pernyataan Bab 9 berasal. `validBorrowsFrom`
-(`src/nimony/derefs.nim:279-354`) menjawab satu pertanyaan — apakah expression ini diturunkan dari parameter
-pertama routine, atau dari pointer? — dan `trReturn` (`src/nimony/derefs.nim:571-592`) menolak sisanya:
+(`src/nimony/derefs.nim:279-353`) menjawab satu pertanyaan — apakah expression ini diturunkan dari parameter
+pertama routine, atau dari pointer? — lalu pemeriksaan signature, pemeriksaan assignment (`trAsgn`, `src/nimony/derefs.nim:1382`), dan `trReturn` (`src/nimony/derefs.nim:571-591`) menolak sisanya:
 
 ```nim
 proc p(a: int; b: var int): var int =
   result = b            # Error: a `var` result must be derived from the first parameter, but 'int64' is a plain value that cannot be borrowed from
 ```
 
-Pesannya menyatakan aturannya. Di 0.6.3 pesannya berbunyi `cannot borrow from b`, yang menyebut expression-nya
-dan bukan alasannya. Sekarang ia menyebut apa yang harus diturunkan oleh hasilnya, dan apa `b` itu. Compiler
-mencetak `int64` untuk `int` di target 64-bit ini. Manual menyatakan aturannya di `doc/language.md:2599-2612`,
+Pesan itu berasal dari pemeriksaan signature, yang jalan sebelum body: parameter pertama `a: int` tidak punya apa-apa
+untuk dipinjam, jadi signature-nya ditolak apa pun isi body-nya. Pesan itu menyebut apa yang harus diturunkan oleh hasilnya,
+dan tipe parameter pertama `a` (`'int64'`, nilai polos). Compiler mencetak `int64` untuk `int` di target 64-bit ini. Dengan parameter pertama yang bisa
+dipinjam, body-nya yang diperiksa: `proc p(a: var int; b: var int): var int = result = b` ditolak dengan
+`cannot borrow from b` (`src/nimony/derefs.nim:1382`, di `trAsgn`; `return b` sampai ke pesan yang sama di `:578`, di `trReturn`), pesan yang sama seperti di 0.6.3. Manual menyatakan aturannya di `doc/language.md:2599-2612`,
 dengan contoh `forward`. Dijalankan apa adanya di 6.0.0, `forward` ter-build dan `forward(q) = 5` mencetak 5, dan
 pemakaian yang meminjam ditolak dengan `cannot borrow from forward(x)`, bukan dengan kata-kata manual.
 

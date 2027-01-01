@@ -6,7 +6,7 @@ nimony_version: 6.0.0
 nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 toolchain: ~/.local/opt/nimony/6.0.0
 status: drafting
-tech_review:
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
 editorial_pass:
 samples: ["samples/13-references-pointers-nil/refs.nim"]
 glossary_added: ["ref (sourced)", "ptr (sourced)", "explicit nilability (extended)", "nil narrowing"]
@@ -87,9 +87,10 @@ punya perbaikan sendiri.
 dari tipe itu.
 
 **Tidak ada yang bisa dianalisis.** `cannot analyze expression is not nil: g` berarti akar expression-nya bukan
-place yang mau compiler pertimbangkan. Di pin ini kasusnya satu: variabel level modul. `analysableRoot`
-(`src/nimony/contracts_fir.nim:3591-3615`) menelusuri dot, subscript dan dereference turun ke simbol dasarnya, lalu
-menolak simbol itu kalau ia global, karena global diasumsikan dibagi antar thread, jadi
+place yang mau compiler pertimbangkan. Di pin ini ada dua jenis kasus: variabel level modul, dan field nilable yang dibaca lewat dereference, seperti `p.next`
+saat `p` adalah `ref`, atau `p[].n` saat `p` adalah `ptr`. `analysableRoot` (`src/nimony/contracts_fir.nim:3591-3615`) menelusuri akses field biasa, indeks tuple dan
+array, serta dereference tersembunyi turun ke simbol dasarnya. Ia tidak menelusuri akses field lewat reference, jadi
+root itu bukan place. Ia juga menolak simbol itu kalau ia global, karena global diasumsikan dibagi antar thread, jadi
 `if glob != nil: use glob[]` tidak bisa dibuktikan benar. Dereference tidak dikecualikan:
 `if q != nil: echo q[].data` dianalisis dengan baik selama `q` lokal. Sumbernya menyebut alasannya sebagai
 asumsi tentang pembagian antar thread (`src/nimony/contracts_fir.nim:3611`), jadi perlakukan ini sebagai perilaku pin, bukan aturan permanen.
@@ -184,10 +185,10 @@ Tipe `m` adalah `nil Node`; fact set tidak punya apa pun untuk dikatakan tentang
 yang dibangun sebuah perbandingan, bukan apa yang jadi initialiser-nya. Tambahkan guard, dan ia compile.
 
 **Narrowing tidak menembus field.** `if p.n != nil: echo p.n.data` ditolak dengan
-`cannot prove expression is not nil: p.n`. `analysableRoot` menelusuri expression dot turun ke simbol dasarnya,
-jadi `p.n` dan `p.m` sama-sama place `p` di fact set: fakta yang dicatat `if p.n != nil` adalah fakta tentang
-`p`, yang tidak mengatakan apa pun tentang `p.n`. Ini keterbatasan analisisnya sebagaimana adanya, bukan aturan
-sistem tipe, dan sumbernya menandainya sebagai sementara. Salin field-nya ke lokal, uji lokal itu, lalu pakai
+`cannot prove expression is not nil: p.n` kalau `p` adalah object. Perbandingan itu mencatat fakta pada location turunan
+untuk `p.n`, tapi pemeriksaan dereference menanyakan simbol dasar `p` yang dikembalikan `analysableRoot`, jadi faktanya
+tidak pernah ditemukan. Kalau `p` adalah `ref`, kode yang sama ditolak lebih awal dengan `cannot analyze` (lihat di atas).
+Ini keterbatasan analisisnya sebagaimana adanya, bukan aturan sistem tipe. Salin field-nya ke lokal, uji lokal itu, lalu pakai
 lokal itu. Itulah persisnya kenapa walk list di sample bekerja lewat `it` dan bukan lewat `list.next`.
 
 ## Allocation, dan place yang kamu serahkan ke `new`

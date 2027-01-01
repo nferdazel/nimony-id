@@ -6,7 +6,7 @@ nimony_version: 6.0.0
 nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 toolchain: ~/.local/opt/nimony/6.0.0
 status: drafting
-tech_review:
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
 editorial_pass:
 samples: ["samples/10-arrays-sequences-tuples/collections.nim"]
 glossary_added: ["openArray", "view", "place", "tuple unpacking", "value semantics"]
@@ -494,8 +494,8 @@ is in the middle (`lib/std/system.nim:715`). The last line is the compiler tryin
 which the argument is not. The point is the first line: the array's own `[]` takes an integer index, and no
 overload takes an array plus a range.
 
-Expect follow-on noise: the failed binding leaves `sl` with no type, so `sl.len` and `sl[0]` each produce their
-own error with their own candidate lists. The three statements together print 50 lines (the probe is `probes/ch10/slice-followon`
+Expect follow-on noise: the failed binding leaves `sl` with no type, so `sl.len` fails with
+`undeclared field: 'len' for type auto`, and `sl[0]` produces its own error with its own candidate list. The three statements together print 52 lines, including the `nifmake` and `FAILURE` lines from the build driver (the probe is `probes/ch10/slice-followon`
 in the review sheet), so read the first error and ignore the rest.
 
 The array route is `toOpenArray`, a view over the array's storage rather than a copy

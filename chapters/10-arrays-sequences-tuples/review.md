@@ -92,7 +92,7 @@ Verdicts: **held**, **changed** (the chapter text was corrected), **removed** (f
 | 24 | A slice of a sequence is a copy: `mid.len` is `3`, `xs.len` is `4`. | slice-copy | exit 0 | held; cite `system.nim:715-719` |
 | 25 | Slices clamp: `2`, `0`, `3`, `2` for `[2..10]`, `[5..1]`, `[1..^1]`, `[0..<2]`. | slice-clamp | exit 0 | held; clamp code read at `system.nim:715-719` |
 | 26 | An array slice fails with a candidate list. | array-slice | `d3.nim(3, 10) Error: Type mismatch at [position]`, 23 candidate lines, exit 1 | changed: 23 lines (was 21); header prefix added |
-| 27 | The three statements after the failed slice print 50 lines. | slice-followon | 50 lines, exit 1 | changed: count is 50 (was 59) |
+| 27 | The three statements after the failed slice print 52 lines. | slice-followon | 52 lines (incl. `nifmake` and `FAILURE`), exit 1 | changed: count is 50 (was 59); 2026-12-31 re-check: 52 lines, exit 1, the count includes the `nifmake` and `FAILURE` lines, so the chapter says 52 |
 | 28 | A write through `toOpenArray` changes the array (0.6.3 text). | toopenarray-write | `d5.nim(4, 1) Error: Type mismatch at [position]`, exit 1 | changed: the view is read-only; the write is rejected |
 | 29 | `toMutOpenArray` over a `var` array: `2`, `99`. | tomutopenarray-write | `2`, `99`, exit 0 | held (sample line) |
 | 30 | `toMutOpenArray` over a `let` array is rejected. | let-tomutopenarray | `d10.nim(3, 12) Error: cannot pass letters to var/out T parameter`, exit 1 | new |

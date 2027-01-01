@@ -83,7 +83,7 @@ Verdicts: *Holds* = the 6.0.0 result matches the text; *Changed* = the text was 
 | 8 | A `seq` field is copied on assignment; writing through the copy leaves the original alone | prints `1`, `99` | `copy-seq-field` | Holds |
 | 9 | Two objects with identical fields are different types; `a = b` is refused, `type mismatch: got: B but wanted: A` | exit 1, at (8, 5) | `nominal-assign`; `doc/language.md:613-614` | Holds |
 | 10 | `==` between two values of one object type compares field by field, sequences included | prints `true`, `false` | `eq-same`; `lib/std/system.nim:506-510`, `:512` | Holds |
-| 11 | `==` between two object types is refused | `Type mismatch at [position]`, 24 candidate lines; second candidate `system.nim(506, 1)` | `eq-different` | Changed: the old text quoted `does not match constraint Enum` |
+| 11 | `==` between two object types is refused | `Type mismatch at [position]`, 24 candidate lines; second-to-last candidate `system.nim(506, 1)` (2026-12-31: candidate 23 of 24) | `eq-different` | Changed: the old text quoted `does not match constraint Enum` |
 | 12 | `doc/language.md` has no paragraph on object equality | no such paragraph | grep of `doc/language.md`; ERRATA row for Chapter 11 (objects) | Holds (documentation gap) |
 | 13 | `echo p` on an object is a type error that lists the `write` overloads | exit 1; eleven candidates | `echo-object` | Changed: the count was nine |
 | 14 | `echo $p` with a user `$` prints `(11, 9)` | prints `(11, 9)` | `echo-dollar` | Holds |

@@ -6,7 +6,7 @@ nimony_version: 6.0.0
 nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 toolchain: ~/.local/opt/nimony/6.0.0
 status: drafting
-tech_review:
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
 editorial_pass:
 samples: ["samples/09-overloading/overloading.nim"]
 glossary_added: ["overload set", "overload resolution", "receiver", "method call syntax", "index setter", "module-of-origin"]
@@ -320,8 +320,8 @@ r2.nim(4, 19) Error: a `var` result must be derived from the first parameter, bu
 ```
 
 The message comes from the signature check. `checkVarResultSignature` (`src/nimony/semdecls.nim:1548-1562`) calls
-`checkVarResultSource` (`src/nimony/typeallowed.nim:218-235`), which builds it. The body check is `trReturn`
-(`src/nimony/derefs.nim:571-583`), which calls `validBorrowsFrom` (`src/nimony/derefs.nim:279-367`) and still
+`checkVarResultSource` (`src/nimony/typeallowed.nim:218-232`), which builds it. The body check for a `return` is `trReturn`
+(`src/nimony/derefs.nim:571-591`), which calls `validBorrowsFrom` (`src/nimony/derefs.nim:279-353`) and still
 reports `cannot borrow from ...` (`src/nimony/derefs.nim:578`). The probes here reached only the signature message.
 
 This is the borrow pass, not the resolution rule. The removed overload decided which routine a call selects;

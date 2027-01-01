@@ -6,7 +6,7 @@ nimony_version: 6.0.0
 nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 toolchain: ~/.local/opt/nimony/6.0.0
 status: drafting
-tech_review:
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
 editorial_pass:
 samples: ["samples/12-sum-types-case/sumtypes.nim"]
 glossary_added: ["sum type", "discriminator", "exhaustive case"]
@@ -119,7 +119,7 @@ var s = Shape(kind: Circle, radius: 1.0)
 ```
 
 Read that as `not all cases are covered; missing: {Triangle}`. In the escaped text, `\3A` is `:` and `\7B` and `\7D` are the
-braces. The object section passes the error on as an error node (`src/nimony/deferstmts.nim:38`), which is why the
+braces. The object section keeps an error node from the declaration, and building a value of the type reports `illformed AST inside case object` (`src/nimony/sem.nim:5464`), which is why the
 wrapper appears only when the type is used. The packaging is ugly, and it is recorded in `ERRATA.md` rather than
 taught as normal output.
 
@@ -149,7 +149,7 @@ Two more rules, both rejected at the declaration:
 
 - One name may not appear in two branches. `of Circle: radius: float` beside `of Rectangle: radius: float` gives
   `attempt to redeclare: radius`. The branches share storage, as the `sizeof` numbers below measure, so one field
-  name cannot stand for two branches of a single value (`src/nimony/sem.nim:3895`):
+  name cannot stand for two branches of a single value (`src/nimony/semdecls.nim:770`):
 
   ```nim
   type
@@ -660,7 +660,8 @@ echo f(false)
 3
 ```
 
-Recorded in `ERRATA.md` with the probe.
+Recorded in `ERRATA.md`: the 0.6.3 watch row, and the 6.0.0 re-check that shows the assertion still fires for this
+shape. At 6.0.0 it is at `src/hexer/xelim.nim:122` (probe `probes/ch12/xelim-crash`).
 
 ## Nested variants
 

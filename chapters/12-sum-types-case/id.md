@@ -6,7 +6,7 @@ nimony_version: 6.0.0
 nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 toolchain: ~/.local/opt/nimony/6.0.0
 status: drafting
-tech_review:
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
 editorial_pass:
 samples: ["samples/12-sum-types-case/sumtypes.nim"]
 glossary_added: ["sum type", "discriminator", "exhaustive case"]
@@ -119,8 +119,8 @@ var s = Shape(kind: Circle, radius: 1.0)
 ```
 
 Bacalah itu sebagai `not all cases are covered; missing: {Triangle}`. Dalam teks yang di-escape, `\3A` adalah `:`,
-dan `\7B` serta `\7D` adalah kurung kurawal. Section object meneruskan error itu sebagai error node
-(`src/nimony/deferstmts.nim:38`), sebab itu bungkusannya muncul hanya saat tipe itu dipakai. Pembungkusannya jelek,
+dan `\7B` serta `\7D` adalah kurung kurawal. Section object menyimpan error node dari deklarasi, dan membangun nilai dari tipe itu melaporkan
+`illformed AST inside case object` (`src/nimony/sem.nim:5464`), sebab itu bungkusannya muncul hanya saat tipe itu dipakai. Pembungkusannya jelek,
 dan itu dicatat di `ERRATA.md`, bukan diajarkan sebagai output normal.
 
 `else` diterima di section, dan field-nya milik setiap nilai yang tidak disebut oleh cabang `of`:
@@ -151,7 +151,7 @@ Dua aturan lagi, keduanya ditolak di deklarasi:
 - Satu nama tidak boleh muncul di dua cabang. `of Circle: radius: float` di samping `of Rectangle: radius: float`
   memberi `attempt to redeclare: radius`. Cabang-cabang itu berbagi storage, seperti yang diukur oleh angka
   `sizeof` di bawah, jadi satu nama field tidak bisa mewakili dua cabang dari satu nilai
-  (`src/nimony/sem.nim:3895`):
+  (`src/nimony/semdecls.nim:770`):
 
   ```nim
   type
@@ -664,7 +664,8 @@ echo f(false)
 3
 ```
 
-Dicatat di `ERRATA.md` bersama probe-nya.
+Dicatat di `ERRATA.md`: baris watch 0.6.3, dan pemeriksaan ulang 6.0.0 yang menunjukkan assertion masih menyala untuk
+bentuk ini. Di 6.0.0 ia ada di `src/hexer/xelim.nim:122` (probe `probes/ch12/xelim-crash`).
 
 ## Varian bersarang
 

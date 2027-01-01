@@ -6,7 +6,7 @@ nimony_version: 6.0.0
 nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 toolchain: ~/.local/opt/nimony/6.0.0
 status: drafting
-tech_review:
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
 editorial_pass:
 samples: ["samples/11-objects-enums-distinct/objects.nim"]
 glossary_added: ["nominal type", "enum type", "borrow"]
@@ -183,7 +183,7 @@ That equality is not compiler magic. It is the library generic `func ==*[T: tupl
 `lib/std/system.nim:506-510`. It walks `fields(x, y)` and returns false on the first unequal field. A `seq`
 field compares through the `seq` equality at `lib/std/system.nim:512`. Comparing two different object types
 is refused (`probes/ch11/eq-different`). The compiler prints `Type mismatch at [position]` and 24 candidate
-lines. The second candidate names the generic: `[2] expected: A but got: B (system.nim(506, 1))`.
+lines. The second-to-last candidate names the generic: `[2] expected: A but got: B (system.nim(506, 1))`.
 `doc/language.md` has no paragraph on object equality. That is a documentation gap, recorded in `ERRATA.md`,
 not a defect in the language.
 
