@@ -6,7 +6,7 @@ nimony_version: 6.0.0
 nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 toolchain: ~/.local/opt/nimony/6.0.0
 status: drafting
-tech_review:
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
 editorial_pass:
 samples: [samples/18-templates-compiletime/templates.nim]
 glossary_added: [template, hygienic template, injection, constant expression, compile-time evaluation]
@@ -275,7 +275,8 @@ a routine call.
 The keys of an array constructor are evaluated the same way, and they must be constants. With `let k = 1`, the
 constructor `[k: 5, 2: 7]` is refused with `undeclared identifier: k` in a `const`, and with `cannot evaluate at
 compile time: k` in a `var`. With `const k = 1` it builds. A key that comes from a parameter fails inside the proc
-body with `type mismatch: got: array[0..0, int64] but wanted: array[0..2, int64]`.
+body too: `[k: 5, 2: 7]` reports `cannot evaluate at compile time: k`, and with a declared type,
+`var c: array[0..2, int] = [k: 5]` reports `type mismatch: got: array[0..0, int64] but wanted: array[0..2, int64]`.
 
 ## Nim 2 delta
 

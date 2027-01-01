@@ -6,7 +6,7 @@ nimony_version: 6.0.0
 nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 toolchain: ~/.local/opt/nimony/6.0.0
 status: drafting
-tech_review:
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
 editorial_pass:
 samples: [samples/18-templates-compiletime/templates.nim]
 glossary_added: [template, hygienic template, injection, constant expression, compile-time evaluation]
@@ -283,8 +283,9 @@ panggilan routine.
 
 Kunci dari constructor array juga dievaluasi dengan cara yang sama, dan harus berupa konstanta. Dengan `let k = 1`,
 constructor `[k: 5, 2: 7]` ditolak dengan `undeclared identifier: k` di dalam `const`, dan dengan `cannot evaluate at
-compile time: k` di dalam `var`. Dengan `const k = 1` ia build. Kunci yang berasal dari parameter gagal di dalam body
-proc dengan `type mismatch: got: array[0..0, int64] but wanted: array[0..2, int64]`.
+compile time: k` di dalam `var`. Dengan `const k = 1` ia build. Kunci yang berasal dari parameter juga gagal di dalam body
+proc: `[k: 5, 2: 7]` melaporkan `cannot evaluate at compile time: k`, dan dengan tipe yang dideklarasikan,
+`var c: array[0..2, int] = [k: 5]` melaporkan `type mismatch: got: array[0..0, int64] but wanted: array[0..2, int64]`.
 
 ## Nim 2 delta
 

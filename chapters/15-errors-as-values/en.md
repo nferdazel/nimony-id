@@ -6,7 +6,7 @@ nimony_version: 6.0.0
 nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 toolchain: ~/.local/opt/nimony/6.0.0
 status: drafting
-tech_review:
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
 editorial_pass:
 samples: [samples/15-errors-as-values/errors.nim, samples/15-errors-as-values/result.nim]
 glossary_added: [ErrorCode, raises pragma, except arm, canraise, ref exception]
@@ -159,7 +159,7 @@ proc guarded(): int =
 
 The output is `handled SyntaxError`, then `finally ran`, then `-1`. `defer: cleanup()` compiles to the same
 outer `finally`. It also runs when the error is not caught in the routine: the cleanup prints before the
-caller's `except` arm does (`doc/language.md:4671-4680`).
+caller's `except` arm does (`doc/language.md:4671-4695`).
 
 A `try` that has only `finally` and no `except` does **not** satisfy the raising-call rule. The check wants a
 catcher, and `finally` is not one.
@@ -238,6 +238,8 @@ Error: `ErrorCode` raised here cannot leave a routine that raises `ref ParseErro
 and nothing converts one into the other
 ```
 
+A call that lets the other family through gets this message. A `raise` written directly in the routine gets a plain type mismatch instead (`got: ErrorCode but wanted: ref ParseError.Obj not nil`, or the reverse).
+
 So a routine either raises codes or raises ref exceptions, and a chain that has to cross from one to the other
 does it explicitly: catch the code, `raise` a constructed ref object in the `except` arm. That conversion is a
 statement in your source, not a compiler behaviour.
@@ -247,8 +249,8 @@ the Nimony catch as `except ErrorCode as e:` followed by `e == IOError`. The cha
 The construction row is about Nim 2 code: `newException(IOError, "text")` is what a port arrives with, and the
 guide (`doc/porting.md:131`) tells you to replace it. Converted as written it does not work, because `IOError`
 is a value, not a type. The call is refused with ``Type mismatch at [position]`` and the detail
-``expected: typedesc[T] but got: ErrorCode``. `newException` is declared for `object of Exception` types
-(`lib/std/system.nim:819`); for a code, the raise *is* the value.
+``expected: typedesc[T] but got: ErrorCode``. `newException` takes a type (`typedesc[T]`, `lib/std/system.nim:819`)
+with no constraint on `T` there, and its doc comment says it is for Nim 2 interop; for a code, the raise *is* the value.
 
 ## A third way: `std/result` and `?`
 
@@ -307,14 +309,15 @@ echo "after call"
 On the native backend (`nimony n -r`) it builds and prints `before call`, `in f` and `after call`, exit 0. The
 line after the `raise` never prints. The raise does not
 reach the caller. The routine returns, the caller continues, and the error is gone. No diagnostic, no exit code,
-no catch. The lowering has no error channel for a routine that does not declare one. The raise becomes a plain
-`return` (`src/hexer/eraiser.nim:60-63`, `trRaise` at `:776`), so the statement after the `raise` never runs.
+no catch. The lowering has no error channel for a routine that does not declare one. The raise is lowered as a
+return to the caller that carries the code (`trRaise`, `src/hexer/eraiser.nim:776`, via `emitUnwind` at
+`:475-488`; the return is built at `:443-447`). A `void` routine has no slot for the code, so the native backend
+drops it, and the statement after the `raise` never runs.
 The routine stops early and still reports success.
 
 On the C backend (`nimony c -r`) the same program fails to build. The generated C has `return` with a value
-inside a `void` function, and clang stops with ``error: void function 'f_0_…' should not return a value``, exit 1. A conditional `raise` fails the same way, and a routine that returns a value
-stops the compiler on an internal assertion instead.
-The feature therefore gives two results for one source: a silent early return on one backend and a build failure
+inside a `void` function, and clang stops with ``error: void function 'f_0_…' should not return a value``, exit 1. A conditional `raise` fails the same way. A routine that returns a value stops the compiler on an internal assertion on both backends.
+For a `void` routine the feature therefore gives two results for one source: a silent early return on one backend and a build failure
 on the other. A `{.raises.}` routine in the same module still works normally; it is the unannotated one that loses
 the failure. Do not use this feature to quiet the compiler.
 

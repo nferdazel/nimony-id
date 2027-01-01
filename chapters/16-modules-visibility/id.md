@@ -6,7 +6,7 @@ nimony_version: 6.0.0
 nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 toolchain: ~/.local/opt/nimony/6.0.0
 status: drafting
-tech_review:
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
 editorial_pass:
 samples: [samples/16-modules-visibility/modules.nim]
 glossary_added: [module, export marker, attached routine, re-export, include]
@@ -172,7 +172,8 @@ di dalamnya diterima diam-diam (`import util except nosuch` bisa di-build, dan `
 salah ketik di daftar `except` tidak mempersempit apa pun dan tidak melaporkan apa pun.
 
 `from util import greet` meng-import satu nama itu dan tidak lebih; routine kedua yang diekspor dari modul yang sama
-tidak dideklarasikan. Menyebut routine privat di sana ditolak dengan pesan `undeclared identifier` yang sama.
+tidak dideklarasikan. Menyebut routine privat di sana diterima tanpa diagnostik, seperti typo di daftar `except`; panggilan pertama ke sana
+ditolak dengan pesan `undeclared identifier` yang sama.
 
 `from util import nil` tidak meng-import nama sama sekali dan mempertahankan bentuk berkualifikasi, itulah cara sebuah
 modul bisa dipakai sepenuhnya lewat pemanggilan `util.name`. Ini berpadu dengan bagian berikutnya: routine yang menempel

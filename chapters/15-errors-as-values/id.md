@@ -6,7 +6,7 @@ nimony_version: 6.0.0
 nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 toolchain: ~/.local/opt/nimony/6.0.0
 status: drafting
-tech_review:
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
 editorial_pass:
 samples: [samples/15-errors-as-values/errors.nim, samples/15-errors-as-values/result.nim]
 glossary_added: [ErrorCode, raises pragma, except arm, canraise, ref exception]
@@ -162,7 +162,7 @@ proc guarded(): int =
 
 Outputnya `handled SyntaxError`, lalu `finally ran`, lalu `-1`. `defer: cleanup()` dikompilasi menjadi `finally`
 luar yang sama. Ia juga jalan saat error tidak ditangkap di dalam routine: cleanup tercetak sebelum arm `except`
-milik pemanggil (`doc/language.md:4671-4680`).
+milik pemanggil (`doc/language.md:4671-4695`).
 
 `try` yang hanya punya `finally` dan tanpa `except` **tidak** memenuhi aturan pemanggilan raising. Pengecekannya
 butuh penangkap, dan `finally` bukan penangkap.
@@ -245,6 +245,8 @@ Error: `ErrorCode` raised here cannot leave a routine that raises `ref ParseErro
 and nothing converts one into the other
 ```
 
+Pemanggilan yang meloloskan keluarga lain mendapat pesan ini. `raise` yang ditulis langsung di routine itu mendapat `type mismatch` biasa (`got: ErrorCode but wanted: ref ParseError.Obj not nil`, atau sebaliknya).
+
 Jadi sebuah routine melempar code atau melempar exception ref, dan rantai yang harus berpindah dari satu ke yang
 lain melakukannya secara eksplisit: tangkap code, lalu `raise` objek ref yang dibangun di arm `except`. Konversi itu
 adalah statement di sumbermu, bukan perilaku compiler.
@@ -254,8 +256,8 @@ Nimony sebagai `except ErrorCode as e:` diikuti `e == IOError`. Bab ini sejalan 
 soal kode Nim 2: `newException(IOError, "text")` adalah yang dibawa kode hasil port, dan panduan (`doc/porting.md:131`)
 menyuruhmu menggantinya. Ditulis apa adanya ia tidak berfungsi, karena `IOError` adalah nilai, bukan tipe. Pemanggilan
 itu ditolak dengan ``Type mismatch at [position]`` dan rincian
-``expected: typedesc[T] but got: ErrorCode``. `newException` dideklarasikan untuk tipe `object of Exception`
-(`lib/std/system.nim:819`); untuk sebuah code, raise *itu* nilainya.
+``expected: typedesc[T] but got: ErrorCode``. `newException` menerima tipe (`typedesc[T]`, `lib/std/system.nim:819`)
+tanpa batasan pada `T` di sana, dan doc comment-nya menyebut ia untuk interop Nim 2; untuk sebuah code, raise *itu* nilainya.
 
 ## Cara ketiga: `std/result` dan `?`
 
@@ -315,13 +317,13 @@ echo "after call"
 Di backend native (`nimony n -r`) ia di-build dan mencetak `before call`, `in f`, dan `after call`, exit 0. Baris
 setelah `raise` tidak pernah tercetak. Raise itu tidak sampai ke pemanggil. Routine kembali, pemanggil lanjut, dan
 error-nya hilang. Tidak ada diagnostik, tidak ada exit code, tidak ada catch. Lowering tidak punya kanal error untuk
-routine yang tidak mendeklarasikannya. Raise menjadi `return` biasa (`src/hexer/eraiser.nim:60-63`, `trRaise` di
-`:776`), jadi statement setelah `raise` tidak pernah jalan. Routine berhenti lebih awal dan tetap melaporkan sukses.
+routine yang tidak mendeklarasikannya. Raise di-lower menjadi return ke pemanggil yang membawa code-nya (`trRaise`, `src/hexer/eraiser.nim:776`, lewat
+`emitUnwind` di `:475-488`; return-nya dibangun di `:443-447`). Routine `void` tidak punya tempat untuk code itu, jadi
+backend native membuangnya, dan statement setelah `raise` tidak pernah jalan. Routine berhenti lebih awal dan tetap melaporkan sukses.
 
 Di backend C (`nimony c -r`) program yang sama gagal di-build. C yang dihasilkan punya `return` dengan nilai di dalam
-fungsi `void`, dan clang berhenti dengan ``error: void function 'f_0_…' should not return a value``, exit 1. `raise` bersyarat gagal dengan cara yang sama, dan routine yang mengembalikan
-nilai membuat compiler berhenti dengan assertion internal.
-Fitur ini karena itu memberi dua hasil dari satu sumber: return dini yang diam-diam di satu backend dan kegagalan
+fungsi `void`, dan clang berhenti dengan ``error: void function 'f_0_…' should not return a value``, exit 1. `raise` bersyarat gagal dengan cara yang sama. Routine yang mengembalikan nilai membuat compiler berhenti dengan assertion internal di kedua backend.
+Untuk routine `void`, fitur ini karena itu memberi dua hasil dari satu sumber: return dini yang diam-diam di satu backend dan kegagalan
 build di backend lain. Routine `{.raises.}` di modul yang sama tetap bekerja normal; yang tanpa anotasi itulah yang
 kehilangan kegagalannya. Jangan pakai fitur ini untuk membungkam compiler.
 

@@ -6,7 +6,7 @@ nimony_version: 6.0.0
 nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 toolchain: ~/.local/opt/nimony/6.0.0
 status: drafting
-tech_review:
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
 editorial_pass:
 samples: [samples/16-modules-visibility/modules.nim]
 glossary_added: [module, export marker, attached routine, re-export, include]
@@ -169,7 +169,8 @@ accepted silently (`import util except nosuch` builds, and `greet` stays callabl
 narrows nothing and reports nothing.
 
 `from util import greet` imports that one name and nothing else; a second exported routine from the same module is
-undeclared. Naming a private routine there is refused with the same `undeclared identifier` message.
+undeclared. Naming a private routine there is accepted without a diagnostic, like a typo in an `except` list; the first call to it
+is refused with the same `undeclared identifier` message.
 
 `from util import nil` imports no names at all and keeps the qualified form, which is how a module can be used
 entirely through `util.name` calls. It combines with the next section: the routines attached to a type still

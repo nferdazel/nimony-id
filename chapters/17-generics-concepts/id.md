@@ -6,7 +6,7 @@ nimony_version: 6.0.0
 nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 toolchain: ~/.local/opt/nimony/6.0.0
 status: drafting
-tech_review:
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
 editorial_pass:
 samples: [samples/17-generics-concepts/generics.nim]
 glossary_added: [type parameter, static parameter, concept inheritance, Self, deferred body check]
@@ -123,7 +123,7 @@ menunggu instansiasi untuk memberi tahu bahwa body-nya omong kosong.
 `when` yang kondisinya bergantung pada type parameter adalah pengecualian yang terlihat seperti lubang. Ia
 diperiksa sebagai `if` dengan kondisi konstan: tiap cabang diperiksa terhadap constraint-nya, dan tiap cabang punya
 scope sendiri. Nama yang dideklarasikan di dalam cabang seperti itu karena itu tidak terlihat sesudahnya, dan
-error-nya datang saat routine diinstansiasi:
+error-nya datang di definisi, bahkan saat tidak ada yang memanggil routine itu:
 
 ```nim
 proc f[T](x: T) =
@@ -192,7 +192,7 @@ Parameter `C: Findable[T]` juga bukan hiasan; bagian terakhir bab ini menunjukka
 
 ## Saat sebuah tipe tidak memenuhinya
 
-Concept diperiksa di panggilan, dan pesannya menyebut tipe, constraint-nya, dan di mana constraint itu
+Concept diperiksa di panggilan, dan pesannya menyebut tipe, constraint-nya, dan di mana routine yang dibatasi itu
 dideklarasikan:
 
 ```

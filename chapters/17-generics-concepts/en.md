@@ -6,7 +6,7 @@ nimony_version: 6.0.0
 nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 toolchain: ~/.local/opt/nimony/6.0.0
 status: drafting
-tech_review:
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
 editorial_pass:
 samples: [samples/17-generics-concepts/generics.nim]
 glossary_added: [type parameter, static parameter, concept inheritance, Self, deferred body check]
@@ -120,8 +120,8 @@ not wait for an instantiation to tell you the body is nonsense.
 
 A `when` whose condition depends on the type parameter is the exception that looks like a hole. It is checked as
 an `if` with a constant condition: every branch is checked against the constraint, and each branch is its own
-scope. A name declared inside such a branch is therefore not visible after it, and the error arrives when the
-routine is instantiated:
+scope. A name declared inside such a branch is therefore not visible after it, and the error arrives at the
+definition, even when nothing calls the routine:
 
 ```nim
 proc f[T](x: T) =
@@ -189,8 +189,8 @@ does instead.
 
 ## When a type does not satisfy it
 
-The concept is checked at the call, and the message names the type, the constraint and where the constraint was
-declared:
+The concept is checked at the call, and the message names the type, the constraint, and where the constrained
+routine was declared:
 
 ```
 main.nim(8, 1) Trace: instantiation from here
