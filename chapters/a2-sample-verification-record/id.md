@@ -6,7 +6,7 @@ nimony_version: 6.0.0
 nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 toolchain: ~/.local/opt/nimony/6.0.0
 status: drafting
-tech_review:
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
 editorial_pass:
 samples: []
 glossary_added: []
@@ -163,7 +163,7 @@ operator `?` dari `std/result` punya sample sendiri.
 | 14 | `samples/14-ownership-borrow/ownership.nim` | |
 | 15 | `samples/15-errors-as-values/errors.nim` | |
 | 15 | `samples/15-errors-as-values/result.nim` | Berkas kedua Bab 15: operator `?` dari `std/result`. |
-| 16 | `samples/16-modules-visibility/modules.nim` | Satu-satunya sample yang lebih dari satu berkas: modul pendukungnya ada di `support/`. |
+| 16 | `samples/16-modules-visibility/modules.nim` | Salah satu dari dua sample multi-berkas (Bab 16 dan 19): modul pendukungnya ada di `support/`. |
 | 17 | `samples/17-generics-concepts/generics.nim` | |
 | 18 | `samples/18-templates-compiletime/templates.nim` | |
 | 19 | `samples/19-plugins-nif/plugins.nim` | Plugin-nya ada di `deps/shape` dan dibangun selama run. |
@@ -171,7 +171,7 @@ operator `?` dari `std/result` punya sample sendiri.
 | 21 | `samples/21-files-processes/files.nim` | Membuat direktori sementara, membaca dan menulis berkas, dan menjalankan subproses. |
 | 22 | `samples/22-cinterop/cinterop.nim` | Sengaja satu berkas, tanpa `{.compile.}` dan tanpa callback: bentuk callback jadi prosa di Bab 22 karena hanya diukur dengan clang. |
 | 23 | `samples/23-testing/testing.nim` | |
-| 24 | `samples/24-passive-procs/passive.nim` | Satu berkas, satu thread, tanpa I/O; thread pool jadi prosa. |
+| 24 | `samples/24-passive-procs/passive.nim` | Satu berkas. Thread utama mencetak, dan rendezvous dua worker di `std/threadpool` berjalan di antaranya (`initPool(2)`, `spawn`). |
 
 `review.md` di samping teks setiap bab menyimpan tabel probe per klaim yang berdiri di belakang sample-sample ini:
 apa yang dijalankan, output mentahnya, dan baris sumber Nimony untuk hal yang output mentahnya saja tidak bisa

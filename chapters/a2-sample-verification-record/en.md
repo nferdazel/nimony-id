@@ -6,7 +6,7 @@ nimony_version: 6.0.0
 nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 toolchain: ~/.local/opt/nimony/6.0.0
 status: drafting
-tech_review:
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
 editorial_pass:
 samples: []
 glossary_added: []
@@ -164,7 +164,7 @@ is, and a sample there would have to run before the reader has a toolchain. Chap
 | 14 | `samples/14-ownership-borrow/ownership.nim` | |
 | 15 | `samples/15-errors-as-values/errors.nim` | |
 | 15 | `samples/15-errors-as-values/result.nim` | The second file of Chapter 15: the `?` operator of `std/result`. |
-| 16 | `samples/16-modules-visibility/modules.nim` | The only sample that is more than one file: the support modules sit in `support/`. |
+| 16 | `samples/16-modules-visibility/modules.nim` | One of two multi-file samples (Chapters 16 and 19): the support modules sit in `support/`. |
 | 17 | `samples/17-generics-concepts/generics.nim` | |
 | 18 | `samples/18-templates-compiletime/templates.nim` | |
 | 19 | `samples/19-plugins-nif/plugins.nim` | Its plugin lives in `deps/shape` and is built during the run. |
@@ -172,7 +172,7 @@ is, and a sample there would have to run before the reader has a toolchain. Chap
 | 21 | `samples/21-files-processes/files.nim` | Creates a temporary directory, reads and writes files, and runs a subprocess. |
 | 22 | `samples/22-cinterop/cinterop.nim` | Deliberately single-file, no `{.compile.}` and no callback: the callback form is prose in Chapter 22 because it was measured on clang only. |
 | 23 | `samples/23-testing/testing.nim` | |
-| 24 | `samples/24-passive-procs/passive.nim` | Single file, one thread, no I/O; the thread pool is prose. |
+| 24 | `samples/24-passive-procs/passive.nim` | Single file. The main thread prints, and a two-worker `std/threadpool` rendezvous runs in between (`initPool(2)`, `spawn`). |
 
 Each chapter's `review.md` next to its text holds the claim-by-claim probe table that sits behind these samples:
 what was run, the raw output, and the Nimony source line for anything the raw output alone cannot explain.

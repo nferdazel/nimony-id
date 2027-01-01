@@ -6,7 +6,7 @@ nimony_version: 6.0.0
 nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 toolchain: ~/.local/opt/nimony/6.0.0
 status: drafting
-tech_review:
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
 editorial_pass:
 samples: []
 glossary_added: []
@@ -24,12 +24,13 @@ Tidak ada yang baru di sini. Setiap baris adalah kotak delta satu bab yang dipad
 pertentangan, dan kolom terakhir menyebut bab yang tech review-nya memutuskan baris itu, plus baris sumber yang
 dikutip review tersebut kalau ada. Bab adalah sumber kebenaran untuk kalimatnya; berkas sumber adalah sumber
 kebenaran untuk perilakunya. Kalau kolom sumber hanya menyebut bab tanpa baris, perilakunya sudah dibuktikan
-dengan run di pin dan berkas `review.md` bab itu menyimpan probe-nya.
+dengan run di pin. Nama probe di kolom Nimony (`m02`, `o03b`, dan sejenisnya) adalah probe scratch dari run 2026-12-31
+dan tidak disimpan di repositori.
 
 ## Cara membaca baris
 
 *Nim 2.4.4* adalah yang terjadi pada sumber yang sama di Nim 2.4.4, build Homebrew di host verifier. *Nimony di `6.0.0`* adalah yang
-terjadi di toolchain yang disematkan, `nimony 6.0.0`. Setiap hasil Nim 2 di tabel ini diukur ulang di Nim 2.4.4 untuk edisi ini; edisi 0.6.3 tetap memakai hasil Nim 2.4.0 di teks yang dibekukan. Dua kolom itu bukan rekomendasi; jalan keluarnya ada di bab,
+terjadi di toolchain yang disematkan, `nimony 6.0.0`. Setiap hasil Nim 2 di tabel ini diukur ulang di Nim 2.4.4 untuk edisi ini, kecuali satu nilai yang ditandai dibawa dari 0.6.3; edisi 0.6.3 tetap memakai hasil Nim 2.4.0 di teks yang dibekukan. Dua kolom itu bukan rekomendasi; jalan keluarnya ada di bab,
 bukan di tabel ini.
 
 Ada dua jenis baris di tabel ini, dan keduanya terbaca sama tapi gagal berbeda. Baris **dihapus** berarti baris
@@ -48,15 +49,15 @@ melakukan hal lain, dan yang ini yang mahal. Jenis ketiga, bertanda **pesan beru
 
 | Area | Nim 2.4.4 | Nimony di `6.0.0` | Ditetapkan oleh |
 | --- | --- | --- | --- |
-| Overflow bertanda (berubah) | Memunculkan `OverflowDefect` saat pemeriksaan hidup, yang berarti build debug dan build `-d:release` sama-sama crash; hanya `-d:danger` (atau `overflowChecks: off`) yang wrap. | Selalu wrap; backend C dibangun dengan `-fwrapv`. | Bab 4; `doc/differences.md:24`, `doc/language.md:76-90` |
+| Overflow bertanda (berubah) | Memunculkan `OverflowDefect` saat pemeriksaan hidup, yang berarti build debug dan build `-d:release` sama-sama crash; hanya `-d:danger` (atau `overflowChecks: off`) yang wrap. | Selalu wrap; backend C dibangun dengan `-fwrapv`. | Bab 4; `doc/differences.md:26`, `doc/language.md:76-90` |
 | Menyadari overflow (dihapus) | `try`/`except OverflowDefect`, atau `overflowChecks: off`. | Ditolak di 6.0.0: `OverflowDefect` adalah `undeclared identifier` (probe `n03`), jadi `try`-nya tidak bisa dibangun; jalan eksplisitnya `{.keepOverflowFlag.}` plus `overflowFlag()`. | Bab 4; `doc/language.md:76-90` |
-| Konstanta yang overflow | Ditolak saat kompilasi dengan `over- or underflow`. | `expression overflow at compile time`. | Bab 4, Bab 18 |
+| Konstanta yang overflow (pesan berubah) | Ditolak saat kompilasi: `127'i8 + 1'i8` memberi `value out of range`, dan overflow `int` seperti `high(int) + 1` memberi `over- or underflow`. | `expression overflow at compile time`. | Bab 4, Bab 18 |
 
 ## String dan C string
 
 | Area | Nim 2.4.4 | Nimony di `6.0.0` | Ditetapkan oleh |
 | --- | --- | --- | --- |
-| Terminator (dihapus) | Ada `'\0'` di belakang karakter terakhir, yang diteruskan `cstring(s)` ke C; `s[s.len]` memunculkan `IndexDefect` (`index 5 not in 0 .. 4`) di build debug atau rilis dan baru membaca `'\0'` itu di bawah `-d:danger`. | Tanpa terminator; `s[s.len]` saat jalan menghentikan program dengan `AssertionDefect`, dan indeks literal yang melewati ujung (`"hello"[5]`) ditolak saat kompilasi sebagai `contract violated` (probe `st01b`, `y04`). | Bab 5; `doc/differences.md:15-18` |
+| Terminator (dihapus) | Ada `'\0'` di belakang karakter terakhir, yang diteruskan `cstring(s)` ke C; `s[s.len]` memunculkan `IndexDefect` (`index 5 not in 0 .. 4`) di build debug atau rilis dan baru membaca `'\0'` itu di bawah `-d:danger`. | Tanpa terminator. `s[s.len]` ditolak saat kompilasi sebagai `contract violated: i < len(s) and 0 <= i`, dan indeks literal yang melewati ujung (`"hello"[5]`) juga. Indeks yang tidak bisa dikaitkan compiler dengan `len`, seperti `let s = "hello"; s[5]`, menghentikan program dengan `AssertionDefect` (probe `st01b`, `y04`). | Bab 5; `doc/differences.md:16-19` |
 | `cstring(s)` pada `var string` (dihapus) | Cast. | Ditolak: hanya literal string atau string `const` yang bisa dikonversi (probe `st02`; `src/nimony/sem.nim:1017` di 6.0.0); `toCString(s)` menulis nolnya saat diminta dan menolak `let` (probe `st03`). | Bab 5, Bab 22; `lib/std/system/stringimpl.nim:1095-1109` di `4ba90a7` |
 | Menulis terminator kembali (berubah) | Otomatis di dalam konversi. | `toCString(var string)` bisa membuat buffer unik dulu; `fromCString` menyalin balik. | Bab 5; `lib/std/system/stringimpl.nim:1095-1109` |
 
@@ -64,9 +65,9 @@ melakukan hal lain, dan yang ini yang mahal. Jenis ketiga, bertanda **pesan beru
 
 | Area | Nim 2.4.4 | Nimony di `6.0.0` | Ditetapkan oleh |
 | --- | --- | --- | --- |
-| `break` tanpa label (berubah) | Bisa keluar dari `block` yang berada di dalam loop. | Selalu loop terdalam; `block` bernama plus `break <nama>` mengatakan apa yang ditinggalkan, dan `{.feature: "anonBlockBreaks".}` mengembalikan bacaan lama per modul. | Bab 6; `doc/differences.md:23` |
+| `break` tanpa label (berubah) | Bisa keluar dari `block` yang berada di dalam loop. | Selalu loop terdalam; `block` bernama plus `break <nama>` mengatakan apa yang ditinggalkan, dan `{.feature: "anonBlockBreaks".}` mengembalikan bacaan lama per modul. | Bab 6; `doc/differences.md:25` |
 | `elif` setelah cabang `of` (dihapus) | Diterima. | Ditolak: cabang `elif` di `case` tidak didukung, dan petunjuknya menyuruh menaruh `if` di dalam `else` (probe `f03`; `src/nimony/sem.nim:3935` di 6.0.0). | Bab 6; `src/nimony/sem.nim:3305` di `4ba90a7` |
-| Nilai `range` (berubah) | Dijaga saat runtime, jadi nilai yang benar diterima sejauh apa pun perjalanannya. | Dibuktikan contracts engine saat kompilasi; nilai yang tidak terbukti jadi error walaupun saat jalan ia ada di rentang. | Bab 7; `doc/differences.md:58-62` |
+| Nilai `range` (berubah) | Dijaga saat runtime, jadi nilai yang benar diterima sejauh apa pun perjalanannya. | Dibuktikan contracts engine saat kompilasi; nilai yang tidak terbukti jadi error walaupun saat jalan ia ada di rentang. | Bab 7; `doc/differences.md:28` |
 | Cara menulis buktinya (berubah) | Guard apa pun yang jalan lebih dulu. | Terlihat di tempat nilainya dipakai, dan pada parameter berupa dua perbandingan: `n in 0..9` tidak dihitung. | Bab 7; watch list ERRATA |
 
 ## Prosedur dan tipe
@@ -74,8 +75,8 @@ melakukan hal lain, dan yang ini yang mahal. Jenis ketiga, bertanda **pesan beru
 | Area | Nim 2.4.4 | Nimony di `6.0.0` | Ditetapkan oleh |
 | --- | --- | --- | --- |
 | Overload `var T` (dihapus) | Dua accessor `[]`, satu pada `var Container` yang mengembalikan `var Element`, satu pada `Container` yang mengembalikan `lent Element`. | Satu accessor, polimorfik pada lokasi; pasangan `var`/non-`var` jadi satu ambiguitas. | Bab 9; `doc/differences.md:31-43` |
-| Hasil `var` (pesan berubah) | Juga ditolak, dengan `expression has no address` di definisinya, bahkan lewat field `seq`; hanya parameter `var` yang bisa mengembalikan field `var`. | Ditolak dengan `a var result must be derived from the first parameter, but 'Box' is a plain value that cannot be borrowed from` (probe `p05`; `src/nimony/typeallowed.nim:231` di 6.0.0) kecuali hasilnya punya jalur pinjam: parameter `var`, `out` atau `lent`, atau indireksi seperti field `seq`. | Bab 9; `src/nimony/derefs.nim:466-468`, `:258-314` |
-| Tulis lewat indeks (dihapus) | Otomatis lewat overload `var`. | Butuh `[]=` yang kamu deklarasikan sendiri; tanpanya assignment gagal dengan daftar kandidat bawaan. | Bab 9; `src/nimony/semcall.nim:1436` |
+| Hasil `var` (pesan berubah) | Juga ditolak, dengan `expression has no address` di definisinya, bahkan lewat field `seq`; hanya parameter `var` yang bisa mengembalikan field `var`. | Ditolak dengan ``a `var` result must be derived from the first parameter, but 'Box' is a plain value that cannot be borrowed from`` (probe `p05`; `src/nimony/typeallowed.nim:231` di 6.0.0) kecuali hasilnya punya jalur pinjam: parameter `var`, `out` atau `lent`, atau indireksi seperti field `seq`. | Bab 9; `src/nimony/derefs.nim:571-583`, `:279` |
+| Tulis lewat indeks (dihapus) | Otomatis lewat overload `var`. | Butuh `[]=` yang kamu deklarasikan sendiri; tanpanya assignment gagal dengan daftar kandidat bawaan. | Bab 9; `src/nimony/semcall.nim:1487` |
 | `echo` pada tipe buatan sendiri (berubah) | Menemukan dan memakai `$` milikmu, mencetak `P1`. | Ditolak dengan type mismatch (probe `p01`). `$` milikmu adalah rutin yang kamu panggil, jadi tulis `echo $p`, yang mencetak `P1` (probe `p01b`). | Bab 11; probe `p01`, `p01b` di `6.0.0` |
 | Membaca field varian (berubah) | `FieldDefect: field 'width' is not accessible …` kalau cabangnya tidak aktif. | Tidak diperiksa: bacaannya mengembalikan isi union. | Bab 12; watch list |
 | Meng-assign discriminator (berubah) | `FieldDefect: assignment to discriminant changes object branch`. | Penulisan field biasa; byte lamanya tetap. | Bab 12; watch list |
@@ -86,9 +87,9 @@ melakukan hal lain, dan yang ini yang mahal. Jenis ketiga, bertanda **pesan beru
 | --- | --- | --- | --- |
 | Kemungkinan nil (dihapus) | Semua `ref`, `ptr`, `pointer` dan `cstring` boleh nil, dan deklarasinya dinolkan, jadi `var x: ref int` di level modul legal dan diam-diam nil. | Ada di tipe: `ref T` biasa tidak bisa nil, pointer bukan-nil tidak punya nilai bawaan, dan dereference tanpa penjagaan tidak kompil. Bentuk nullable-nya `nil T`. | Bab 13; `doc/lenientnils.md:141-155` |
 | Nil sebagai "tidak ada" (berubah) | Argumen nil. | Parameternya harus ditulis `nil T`. | Bab 13 |
-| Aliasing dalam satu panggilan (dihapus) | `take(s, s)` kompil dan mencetak `1`. | `mutable argument aliases with immutable parameter`. | Bab 14; `src/nimony/contracts_fir.nim:4340-4351` |
+| Aliasing dalam satu panggilan (dihapus) | `take(s, s)` kompil dan mencetak `1` (dibawa dari 0.6.3; tidak diukur ulang). | `mutable argument aliases with immutable parameter`. | Bab 14; `src/nimony/contracts_fir.nim:4825` |
 | Mutasi saat iterasi (berubah) | Kompil, lalu mati dengan `the length of the seq changed while iterating over it`. | `'s' is borrowed and cannot be mutated`, di baris itu. | Bab 14 |
-| `move` dan `sink` (berubah) | Perilaku sama, termasuk nilai kosong yang ditinggal. | Nilai yang ditinggal adalah nilai bawaan tipenya: `""` untuk `string`, `0` untuk `int`, `nil` untuk `ref` (probe `o01`, `o02`, `o03b`). Penolakan `ensureMove` diberi kalimat berbeda (`not the last usage of: a`, probe `o05`). | Bab 14; `src/hexer/duplifier.nim:1611`, `lib/std/system.nim:154` di 6.0.0 |
+| `move` dan `sink` (berubah) | Perilaku sama, termasuk nilai kosong yang ditinggal. | Nilai yang ditinggal adalah nilai bawaan tipenya: `""` untuk `string`, `0` untuk `int`, `nil` untuk `nil ref`; `ref` biasa tidak bisa di-move (`expected non-nil value`). Probe `o01`, `o02`, `o03b`. Penolakan `ensureMove` diberi kalimat berbeda (`not the last usage of: a`, probe `o05`). | Bab 14; `src/hexer/duplifier.nim:1611`, `lib/std/system.nim:154` di 6.0.0 |
 | Exception (berubah) | `raise newException(IOError, "msg")`, `.msg`, stack trace, `except IOError as e`. | Nilai `ErrorCode`, atau satu tipe exception `ref object of Exception` yang dinamai di `{.raises: T.}` (probe `e05b`). `.msg` pada `ErrorCode` jadi error kompilasi (probe `e03`), dan `newException(IOError, …)` ditolak (probe `e02`). | Bab 15; `doc/porting.md:106` (ERRATA); `doc/differences.md:12` di 6.0.0 |
 | Menyatakan apa yang raise (berubah) | `{.raises: [].}` opsional. | Bawaannya non-raising; rutin yang raise mengatakan `{.raises.}` dan pemanggilnya duduk di `try`/`except`. | Bab 15 |
 
@@ -98,15 +99,15 @@ melakukan hal lain, dan yang ini yang mahal. Jenis ketiga, bertanda **pesan beru
 | --- | --- | --- | --- |
 | `echo` tanpa import (dihapus) | `system` disuntik ke mana-mana. | Import `std/syncio` sebelum `echo` pertama. | Bab 16 |
 | Global yang bisa diubah dari rutin (dihapus) | Diizinkan. | Ditolak: kirim sebagai parameter `var` atau `ptr`, pakai blok `{.cast(assumeSync).}:`, atau modul `{.feature: "assumeSync".}`. Menandai rutinnya `{.sync.}` tidak cukup. | Bab 16, Bab 23 |
-| Import di dalam rutin (berubah) | Ditolak: import duduk di level teratas. | Diterima, tapi import hanya berlaku untuk rutin yang memegangnya: panggilan di rutin lain tetap melaporkan `undeclared identifier`, walaupun rutin pemegang import sudah jalan (probe `m02`). Manual menulis `The import statement is only allowed at the top level.` (`doc/language.md:5096` di 6.0.0). | Bab 16; `doc/language.md:4646` (ERRATA), `src/nimony/sem.nim:5947-5953` di `4ba90a7` |
+| Import di dalam rutin (berubah) | Ditolak: import duduk di level teratas. | Diterima, dan import berlaku untuk sisa module: rutin atau panggilan level teratas setelah rutin pemegang import melihatnya. Rutin yang dideklarasikan sebelum rutin pemegang import tetap melaporkan `undeclared identifier` (probe `m02`). Manual menulis `The import statement is only allowed at the top level.` (`doc/language.md:5096` di 6.0.0). | Bab 16; `doc/language.md:4646` (ERRATA), `src/nimony/sem.nim:5947-5953` di `4ba90a7` |
 
 ## Generic, template dan macro
 
 | Area | Nim 2.4.4 | Nimony di `6.0.0` | Ditetapkan oleh |
 | --- | --- | --- | --- |
 | Type class di posisi parameter (berubah) | Generic implisit, disubstitusi per panggilan. | Ditolak: `type class 'SomeInteger' cannot be used as a parameter type` (probe `g01`; `src/nimony/semdecls.nim:541` di 6.0.0). Hanya diterima di bawah `{.feature: "implicitGenerics".}` (probe `g02b`). Tulis `[T: Addable]`. | Bab 17; `doc/differences.md:69` di 6.0.0; `src/nimony/sigmatch.nim:1825-1827` di `4ba90a7` |
-| Parameter `typed` pada template (berubah) | Jalan; Nim 2.4.4 mencetak `41` dan `42` untuk `typedSlot(41)` dan `typedSlot(42)`. | Ditolak kalau body memakainya sebagai nilai; `discard x` build. Tulis `untyped` atau tipe sungguhan. | Bab 18 |
-| Pembangkitan kode (berubah) | `macro` yang mengembalikan `NimNode` dari `std/macros`. | Plugin: program terpisah, NIF masuk dan NIF keluar, tanpa pohon di dalam proses. `macro` dengan parameter `untyped` masih kompil di 6.0.0 (probe `x01`) — surface kompatibilitas, bukan jalan yang diajarkan. | Bab 18, Bab 19; `doc/differences.md:19` |
+| Parameter `typed` pada template (berubah) | Jalan; Nim 2.4.4 mencetak `41` dan `42` untuk `typedSlot(41)` dan `typedSlot(42)`. | Ditolak kalau body meneruskannya ke tempat yang butuh tipe konkret, seperti `echo x`; hasil `untyped` yang mengembalikan `x` bisa dibangun. Tulis `untyped` atau tipe sungguhan. | Bab 18 |
+| Pembangkitan kode (berubah) | `macro` yang mengembalikan `NimNode` dari `std/macros`. | Plugin: program terpisah, NIF masuk dan NIF keluar, tanpa pohon di dalam proses. `macro` dengan parameter `untyped` masih kompil di 6.0.0 (probe `x01`) — surface kompatibilitas, bukan jalan yang diajarkan. | Bab 18, Bab 19; `doc/differences.md:20` |
 | `{.dirty.}` (berubah) | Jalan keluar untuk body yang butuh nama pemanggil. | Inert tanpa `{.feature: "untyped".}`, dan setelah itu menyuntik dua arah. Probe `d1`-`d3` di `6.0.0`: inert tanpa fitur (`undeclared identifier: tmp`), dan dengan fitur body membaca identifier pemanggil. | Bab 18; `doc/porting.md:283-293` di 6.0.0; `src/nimony/semuntyped.nim:217` |
 
 ## Standard library, berkas dan proses
@@ -117,7 +118,7 @@ melakukan hal lain, dan yang ini yang mahal. Jenis ketiga, bertanda **pesan beru
 | Penyambungan sekuens (berubah) | `xs & ys`. | `&` di 6.0.0 juga menyambung dua `seq`, selain string (`lib/std/system/seqimpl.nim:413`, probe `l04`); `concat` dari `std/sequtils` juga jalan (probe `l05`). | Bab 20 |
 | Atomic (berubah) | Tipe pembungkus, `Atomic[int]`, dengan anggota `load()` dan `store()`. | Operasi pada `var` biasa; turun ke builtin `__atomic_*`. | Bab 20 |
 | `removeFile` (berubah) | `std/os.removeFile(file: string)`, diam kalau berkasnya tidak ada. | `std/files.removeFile(file: Path)`, `{.raises.}`, `tryRemoveFile` untuk alasannya (`lib/std/files.nim:81`, `:101` di 6.0.0; probe `l08`, `l08b`) — dan masih diam kalau berkasnya tidak ada, jadi deltanya modul dan tipenya, bukan toleransinya. | Bab 21; `lib/std/files.nim:65`, `:68-70` di `4ba90a7` |
-| `quit(msg)` (sama di 6.0.0) | Menulis pesan ke stderr. | Di 6.0.0 juga ke stderr (probe `l09b`; `lib/std/syncio.nim:595`, `doc/stdlib.md:274`). Pin menulisnya ke stdout (`doc/stdlib.md:232`, ERRATA). | Bab 21 |
+| `quit(msg)` (sama di 6.0.0) | Menulis pesan ke stderr. | Di 6.0.0 juga ke stderr (probe `l09b`; `lib/std/syncio.nim:595`, `doc/stdlib.md:274`). Pin 0.6.3 (`4ba90a7`) menulisnya ke stdout (ERRATA). | Bab 21 |
 
 ## Batas C
 
