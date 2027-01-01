@@ -73,13 +73,25 @@ is_native_exempt() {
   return 1
 }
 
+# On Linux the native backend cannot bind libc symbols (printf, strlen) unless the program
+# is linked with libc; nifasm refuses the link otherwise. macOS always links libSystem, so the
+# flag is only passed on Linux. Chapter 22 states this requirement.
+native_flags=""
+if [ "$(uname -s)" = "Linux" ]; then
+  native_flags="-d:useLibc"
+fi
+
 # run_one BACKEND REL -> sets RUN_CODE and RUN_OUTPUT; appends a transcript block to LOG.
 run_one() {
-  local backend="$1" rel="$2" output code
-  output="$(cd "$ROOT" && "$NIMONY" "$backend" -r "$rel" 2>&1)"
+  local backend="$1" rel="$2" output code flags=""
+  if [ "$backend" = n ]; then
+    flags="$native_flags"
+  fi
+  # shellcheck disable=SC2086 # $flags is one optional word; empty means no argument
+  output="$(cd "$ROOT" && "$NIMONY" "$backend" $flags -r "$rel" 2>&1)"
   code=$?
   {
-    echo "===== $rel ($backend, exit $code) ====="
+    echo "===== $rel ($backend${flags:+ $flags}, exit $code) ====="
     printf '%s\n' "$output"
     echo
   } >> "$LOG"
