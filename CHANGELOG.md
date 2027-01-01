@@ -19,8 +19,8 @@ into this file.
   stays frozen at tag `v0.1.29`, at pin `4ba90a7`. Chapters 1 to 24, Appendices A to D, `GLOSSARY.md`,
   `OUTLINE.md`, `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `DESIGN.md`, `CHAPTER_TEMPLATE.md`, the index
   files and the GitHub templates now name the 6.0.0 pin. Each chapter's `review.md` keeps the 0.6.3 review text
-  below a new 6.0.0 section. The 6.0.0 review is not a human technical review, so every chapter stays `drafting`
-  until a named reviewer signs it off.
+  below a new 6.0.0 section. The 6.0.0 technical review is an AI review by Claude Opus, not a human review. Each chapter's
+  `tech_review` says so, and every chapter stays `drafting` until the owner decides otherwise.
 - The verifier (`tools/verify-samples.sh`) runs every sample under `nimony c -r` and under `nimony n -r`.
   `samples/04-numbers-types-conversion/numbers.nim` is exempt from the `n` run, and its reason is in `ERRATA.md`.
   It checks the toolchain's `--version` and the `nimony-commit:` line in `NIGHTLY.txt`.
