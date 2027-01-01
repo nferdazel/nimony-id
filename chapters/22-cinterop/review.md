@@ -14,9 +14,9 @@ phase-1 runs, whose directories were lost. The closing pass probes are named `c2
 |---|---|---|
 | `strlen` with `<string.h>` header prints `5` | HOLDS | `c22-strlen-hdr`; sample |
 | Without a header the prototype is `strlen_0_<hash>(...) __asm__(NIM_ASM_PREFIX "strlen")`; the program still prints `5` | CHANGED: the 0.6.3 label text was wrong (`cstrlen_0`); the program runs | `c22-strlen-nohdr` (generated C line) |
-| `major` with `<sys/types.h>` prints `0` | HOLDS | `c22-major-hdr` |
-| `major` without the header: undefined `_major` at link | HOLDS | `c22-major-nohdr` |
-| `dynlib: "libm.so.6"` fails with `could not load: libm.so.6` | HOLDS | `c22-dynlib-so` (exit 1) |
+| `major` with `<sys/types.h>` prints `0` | HOLDS under `c`; under `n` fails at run time with `Symbol not found: _major` (recheck 2026-12-31, `c22-major-hdr` under both) | `c22-major-hdr` |
+| `major` without the header: undefined `_major` at link | HOLDS under `c`; under `n` the build succeeds and the program dies at start with `Symbol not found: _major` (recheck 2026-12-31, exit 134 from the binary) | `c22-major-nohdr` |
+| `dynlib: "libm.so.6"` fails with `could not load: libm.so.6` | HOLDS under `c`; under `n` the string is ignored: a non-existent name `libdoesnotexist_zz.so` also prints `1.0` (recheck 2026-12-31) | `c22-dynlib-so` (exit 1) |
 | `dynlib: "libm.dylib"` gives `1.0` | HOLDS | `c22-dynlib-dylib` |
 | `printf` varargs prints `hi 42` with a raw `\n` | HOLDS; output-order caveat ADDED (the `echo` after the call printed first in one probe) | `c22-printf` (`end` then `hi 42`) |
 | `sizeof(struct stat)` as importc with header is refused: `called object type 'unsigned long' is not a function` | CHANGED: full clang text is `... is not a function or function pointer` | `c22-sizeof-importc-hdr` |
@@ -26,8 +26,8 @@ phase-1 runs, whose directories were lost. The closing pass probes are named `c2
 | `csize_t(sizeof(cint))` is needed; bare `sizeof` is a type mismatch | HOLDS | `c22-csize-mismatch` (`expected: uint64 but got: int64`) |
 | `memset` fills `xxx`, `buf[3]` stays zero | HOLDS | sample `cinterop.nim` (c and n) |
 | `cdiv` returns `3 1` through `DivT` | HOLDS | sample |
-| `stat` with `out Stat` fills the object and returns `0`; generated C calls `stat("<source>.nim", (&st_...))` | HOLDS (the source name replaces `main.nim`) | `c22-stat-out` (generated C) |
-| An `importc` struct with one field reports `144` for `sizeof` | HOLDS | `c22-sizeof-struct` |
+| `stat` with `out Stat` fills the object and returns `0`; generated C calls `stat("<source>.nim", (&st_...))` | HOLDS under `c` (the source name replaces `main.nim`); under `n` a partial object is written past its end, wrong path `-1`, right path exit 138 or 139 depending on the directory (recheck 2026-12-31, `/tmp/c22-verify/stat`) | `c22-stat-out` (generated C) |
+| An `importc` struct with one field reports `144` for `sizeof` | HOLDS under `c` only; under `n` `sizeof` gives the declared fields, `8` (recheck 2026-12-31) | `c22-sizeof-struct` |
 | `toCString` shares the bytes: `hello` then `Hello` | HOLDS | sample |
 | `toCString` on a `let` is `cannot pass s to var/out T parameter` | HOLDS | `c22-tocstring-let` |
 | `cstring(var)` is refused: "Only string literals can be converted to cstring" | CHANGED: now "Only string literals and const strings ..." with `toCString` in backticks (`sem.nim:1017`) | `c22-cstring-cast-var` |
@@ -38,7 +38,7 @@ phase-1 runs, whose directories were lost. The closing pass probes are named `c2
 | `getenv` returning `nil cstring`: unset name gives `true`, `PATH` gives `false` | HOLDS | `c22-getenv-nil` |
 | `getenv` returning plain `cstring` compiles; `isNil` answer is `true` | HOLDS | `c22-getenv-plain` |
 | `var p: pointer = nil` and `var c: cstring = nil` give `expected non-nil value` | HOLDS | `c22-nil-pointer-assign`, `c22-nil-cstring-var` |
-| `gettimeofday(tv, nil)` with `nil pointer` parameter runs and prints `true` | HOLDS | `c22-gettimeofday` |
+| `gettimeofday(tv, nil)` with `nil pointer` parameter runs and prints `true` | HOLDS under `c` only; under `n` the one-field object is written past its end, exit 139 in one layout (recheck 2026-12-31) | `c22-gettimeofday` |
 | `var slots: array[2, cstring]` has no default value | HOLDS; full message now quoted with `(it contains a not-nil pointer)` | `c22-slot-decl` |
 | `slots[0] != nil` in place is `cannot analyze expression is not nil` | BROKEN: compiles and prints `true` (0.6.3 text removed) | `c22-slot-check` |
 | `isNil(slots[0])` fails the same way | BROKEN: compiles (`true` for the nil slot) | `c22-slot-check` |
@@ -52,7 +52,7 @@ phase-1 runs, whose directories were lost. The closing pass probes are named `c2
 | `importc` bodies are not analysed (extern proc skips traversal) | HOLDS | source `src/nimony/contracts_fir.nim:7040-7049`, `:7107` |
 | A wrong `cint` where C has `long` compiles on both sides and reads wrong bytes | HOLDS (c backend): `long get_big(void)` returning `0x100000001L`, declared `proc get_big(): cint {.importc.}` with `{.compile: "big.c".}`, builds with no diagnostic and prints `1`; the same symbol declared `clong` prints `4294967297`. The generated C prototype is `int getQ_big_0_<hash>(void) __asm__(NIM_ASM_PREFIX "get_big")`. Under `nimony n -r` the probe does not build (`nifasm: --emit-obj does not yet support thread-local variables`, see open item 5) | `c22-cint-long` |
 | A call with three arguments to a two-parameter `importc` is a C error at most | BROKEN: refused by Nimony, `too many arguments` | `c22-toomany` |
-| `errno` as an `importc` global reads `7` after write and `2` after a failed `open` | HOLDS | `c22-errno` |
+| `errno` as an `importc` global reads `7` after write and `2` after a failed `open` | HOLDS under `c` only; under `n` it reads `7` after the failed `open` (recheck 2026-12-31) | `c22-errno` |
 | Nim 2 delta: `allocCStringArray` is `undeclared identifier` | HOLDS | `c22-allocarr` |
 | Nim 2 delta: `getenv` declared `cstring` compiles while promising more than C keeps | HOLDS | `c22-getenv-plain` |
 
@@ -108,6 +108,10 @@ Count: 7 citations moved, 1 unchanged, 1 removed, 8 added. None of the old citat
    file shows 10 bytes), and the exit code is 0. A pty run was not possible (`script` fails in this sandbox). The
    prose ("in one probe, an `echo` after the call printed before the `printf` line") is true but understates the
    case: under the native backend the line can be lost. The sample does not use `printf`, so the sample is safe.
+   2027-01-01 re-check. Linux x86_64 (official linux_amd64 6.0.0 archive, disposable Debian container): `nimony c -r`
+   prints `end` then `hi 42\n` without `quit`, and with `quit` the `hi` line is missing under `c` and under `n -d:useLibc`.
+   `nimony n -r` without `-d:useLibc` does not build (`printf` is an external symbol). On macOS arm64 the `quit` case is
+   also lost under both backends, and `n` loses the line without `quit`. Reported upstream as nim-lang/nimony#3803.
 5. Closed: HOLDS under c. With `sub/main.nim`, `sub/helper2.c` and `sub/helper2.h`, `nimony c -r sub/main.nim` run from
    the parent directory prints `42`, so `{.compile.}` resolves next to the source, not next to the working directory
    (probe `c22-subdir`). New finding: `nimony n -r sub/main.nim` fails with

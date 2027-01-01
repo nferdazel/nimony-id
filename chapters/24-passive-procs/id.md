@@ -6,7 +6,7 @@ nimony_version: 6.0.0
 nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 toolchain: ~/.local/opt/nimony/6.0.0
 status: drafting
-tech_review:
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
 editorial_pass:
 samples: [samples/24-passive-procs/passive.nim]
 glossary_added: [passive proc, continuation, park, scheduler, state function, trampoline]
@@ -204,8 +204,8 @@ sini scheduler-nya adalah kamu.
 
 Pin juga membawa thread pool, `std/threadpool`, dengan `initPool` (`lib/std/threadpool.nim:442`), `submit` untuk
 task dan untuk continuation (`:114`, `:198`), dan `shutdownPool` (`:484`). `spawn` menerima routine yang harus
-`.passive`: `spawn plain()` untuk proc biasa ditolak dengan pesan `delay` yang ditunjukkan sebelumnya
-(`lib/std/threadpool.nim:224`; probe `c24-spawn-plain`). Pool itu scheduler, bukan janji bahwa pekerjaan jalan
+`.passive`: `spawn plain()` untuk proc biasa ditolak dengan ``Error: `delay` requires a `.passive` routine, but `plain` is not `.passive` ``,
+dilaporkan di `lib/std/threadpool.nim:227`. Itu pesan yang berbeda dari pesan `delay()` di atas, dan keluarannya sama di `c` dan `n`. Pool itu scheduler, bukan janji bahwa pekerjaan jalan
 paralel.
 
 ## Tumpang tindih, ditunjukkan dengan verdict
@@ -319,8 +319,10 @@ driver, atau simpan di dalam task-nya: parameter `sink` tidak bisa menyerahkan n
 panggil proc-nya langsung dan biarkan `complete` menunggu.
 
 Passive proc bukan proc value biasa. `let f = worker` tetap bertipe `proc ... {.passive.}`, dan menyerahkan tipe
-itu ke tempat yang mengharapkan `proc (x: int): int {.nimcall.}` ditolak sebagai type mismatch yang mencetak pragma `.passive` di kedua tipe (probe `c24-passive-mismatch`; jenis
-mismatch `.passive` ada di `src/nimony/sigmatch.nim:286`): calling convention-nya beda, dan compiler tidak mengonversi yang satu ke yang
+itu ke tempat yang mengharapkan `proc (x: int): int {.nimcall.}` ditolak. Sebagai argumen, baris mismatch-nya
+``[1] `.passive` mismatch`` (jenisnya ada di `src/nimony/sigmatch.nim:286`). Sebagai assignment ke variabel bertipe
+itu, pesannya `type mismatch: got: proc (x: int64): int64 {.passive.} but wanted: proc (x: int64): int64`, yang
+menyebut pragma di satu sisi saja. Calling convention-nya beda, dan compiler tidak mengonversi yang satu ke yang
 lain. Rutenya pembungkus kecil non-passive yang memanggil passive proc-nya, dan di situ juga tunggu `complete`
 jadi kelihatan.
 
@@ -389,14 +391,14 @@ seperti yang aturan di atas minta.
 1. Tulis proc `.passive` yang mengembalikan `x + 1` lalu panggil dari kode biasa. Harapan: nilainya, tanpa park.
 2. Bangun panggilan yang sama dengan `delay`, cetak satu baris, lalu `complete`. Harapan: baris cetakannya lebih
    dulu.
-3. Taruh `suspend()` di callee lalu `complete`. Harapan: program mencetak sampai park lalu hang; sebabnya
-   tidak ada yang melanjutkan.
+3. Taruh `discard delay()` lalu `suspend()` di callee, dan `complete` callee-nya. Harapan: program mencetak sampai park
+   lalu hang; sebabnya tidak ada yang melanjutkan (flush stdout sebelum park, atau tidak ada yang tampil saat run dihentikan). `suspend()` telanjang saja tidak hang (Cek 6).
 4. Tambahkan `let c = delay()` sebelum park, simpan ke `var` di level modul, dan gerakkan dengan `advance`.
    Harapan: baris sesudah `suspend()` jalan.
 5. Panggil `delay()` tanpa `suspend()` di mana pun sesudahnya. Harapan: compile error,
    `` `delay()` with no arguments must be followed by a suspension point``, dengan `(delay0)` di ujungnya.
 6. Panggil `suspend()` tanpa `delay()` sebelumnya. Harapan: tidak park; baris berikutnya jalan.
-7. Serahkan passive proc ke tempat yang mengharapkan `proc (x: int): int {.nimcall.}`. Harapan: `type mismatch` yang mencetak `{.passive.}`.
+7. Serahkan passive proc ke tempat yang mengharapkan `proc (x: int): int {.nimcall.}`. Harapan: sebagai argumen, ``[1] `.passive` mismatch``; sebagai assignment ke variabel bertipe itu, `type mismatch` yang menyebut `{.passive.}`.
 8. Jalankan passive proc yang loop-nya membuat 100000 panggilan passive. Harapan: selesai; trampoline menjaga
    stack tetap datar.
 9. Di rendezvous pada sample, ganti `initPool(2)` dengan `initPool(1)`. Harapan: `both tasks met: false`.

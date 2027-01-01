@@ -6,7 +6,7 @@ nimony_version: 6.0.0
 nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 toolchain: ~/.local/opt/nimony/6.0.0
 status: drafting
-tech_review:
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
 editorial_pass:
 samples: [samples/24-passive-procs/passive.nim]
 glossary_added: [passive proc, continuation, park, scheduler, state function, trampoline]
@@ -206,7 +206,7 @@ Both were started, both parked, and the second half of each ran after the first 
 `drive` calls and `worker c end` arrives before `worker b end` instead. The scheduler decides, and here
 the scheduler is you.
 
-The pin also carries a thread pool, `std/threadpool`, with `initPool` (`lib/std/threadpool.nim:442`), `submit` for a task and for a continuation (`:114`, `:198`) and `shutdownPool` (`:484`). `spawn` takes a routine that must be `.passive`: `spawn plain()` for a plain proc is refused with the `delay` message shown earlier (`lib/std/threadpool.nim:224`; probe `c24-spawn-plain`). A pool is a scheduler, not a promise that work runs in parallel.
+The pin also carries a thread pool, `std/threadpool`, with `initPool` (`lib/std/threadpool.nim:442`), `submit` for a task and for a continuation (`:114`, `:198`) and `shutdownPool` (`:484`). `spawn` takes a routine that must be `.passive`: `spawn plain()` for a plain proc is refused with ``Error: `delay` requires a `.passive` routine, but `plain` is not `.passive` ``, reported at `lib/std/threadpool.nim:227`. That is a different message from the `delay()` one above, and it comes out the same under `c` and `n`. A pool is a scheduler, not a promise that work runs in parallel.
 
 ## Overlap, shown with a verdict
 
@@ -318,9 +318,10 @@ owns, or keep it inside the task: a `sink` parameter cannot hand a value back to
 directly and let `complete` wait.
 
 A passive proc is not a plain proc value. `let f = worker` keeps the type `proc ... {.passive.}`, and passing
-that where `proc (x: int): int {.nimcall.}` is expected is refused as a type mismatch that prints the `.passive` pragma in both types (probe `c24-passive-mismatch`; the
-`.passive` mismatch kind is `src/nimony/sigmatch.nim:286`): the calling conventions differ, and the compiler does not coerce one to the
-other. The route is a small non-passive wrapper that calls the passive proc, which is also where the `complete`
+that where `proc (x: int): int {.nimcall.}` is expected is refused. As an argument, the mismatch line is
+``[1] `.passive` mismatch`` (the kind is `src/nimony/sigmatch.nim:286`). As an assignment to a variable of that type,
+it is `type mismatch: got: proc (x: int64): int64 {.passive.} but wanted: proc (x: int64): int64`, which names the
+pragma on one side only. The calling conventions differ, and the compiler does not coerce one to the other. The route is a small non-passive wrapper that calls the passive proc, which is also where the `complete`
 wait becomes visible.
 
 One more rule comes from Chapter 16's single-threaded promise and applies unchanged: a passive proc that
@@ -388,15 +389,15 @@ requires.
 
 1. Write a `.passive` proc that returns `x + 1` and call it from regular code. Expected: the value, no park.
 2. Build the same call with `delay`, print a line, then `complete` it. Expected: the printed line comes first.
-3. Put a `suspend()` in the callee and `complete` it. Expected: the program prints up to the park and hangs;
-the reason is the missing resumer.
+3. Put `discard delay()` and then `suspend()` in the callee, and `complete` it. Expected: the program prints up to
+the park and hangs; the reason is the missing resumer (flush stdout before the park, or nothing shows when the run is killed). A bare `suspend()` alone does not hang (Check 6).
 4. Add `let c = delay()` before the park, save it to a module-level `var`, and drive it with `advance`.
 Expected: the line after `suspend()` runs.
 5. Call `delay()` with no `suspend()` anywhere after it. Expected: a compile error, `` `delay()` with no arguments
 must be followed by a suspension point``, with `(delay0)` at the end.
 6. Call `suspend()` with no `delay()` before it. Expected: no park; the next line runs.
-7. Pass a passive proc where a `proc (x: int): int {.nimcall.}` is expected. Expected: a `type mismatch` that
-prints `{.passive.}`.
+7. Pass a passive proc where a `proc (x: int): int {.nimcall.}` is expected. Expected: as an argument,
+``[1] `.passive` mismatch``; as an assignment to a variable of that type, a `type mismatch` that names `{.passive.}`.
 8. Run a passive proc whose loop makes 100000 passive calls. Expected: it finishes; the trampoline keeps the
 stack flat.
 9. In the sample's rendezvous, change `initPool(2)` to `initPool(1)`. Expected: `both tasks met: false`.

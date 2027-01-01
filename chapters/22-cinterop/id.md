@@ -6,7 +6,7 @@ nimony_version: 6.0.0
 nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 toolchain: ~/.local/opt/nimony/6.0.0
 status: drafting
-tech_review:
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
 editorial_pass:
 samples: [samples/22-cinterop/cinterop.nim]
 glossary_added: [importc, exportc, cdecl, header, dynlib, cstring array]
@@ -41,14 +41,16 @@ Itu mencetak `5`. Namanya diambil dari identifier Nimony kecuali pragma membawa 
 memunculkan simbolnya: Nimony menulis sendiri prototipe dari deklarasi kamu, dan tanpa header ia memancarkan
 prototipe dengan nama yang di-mangle, `strlen_0_<hash>(...) __asm__(NIM_ASM_PREFIX "strlen")`, dan linker
 menyelesaikan label itu ke simbol libc. Yang ditambahkan
-`header` adalah deklarasi aslinya. `major` adalah buktinya — ia mencetak `0` dengan `<sys/types.h>` di pragma,
-dan tanpa header itu link gagal dengan `_major` yang tidak terdefinisi, karena `major` adalah macro di header
-tersebut dan simbol dengan nama itu tidak ada. Sebut header kapan pun sisi C punya header.
+`header` adalah deklarasi aslinya. `major` adalah buktinya — di bawah `nimony c` ia mencetak `0` dengan
+`<sys/types.h>` di pragma. Tanpa header, `nimony c` gagal saat link dengan `_major` yang tidak terdefinisi, karena
+`major` adalah macro di header tersebut dan simbol dengan nama itu tidak ada. Di bawah `nimony n`,
+build berhasil dengan atau tanpa header, dan program mati saat mulai dengan `Symbol not found: _major`, jadi contoh ini bukti untuk backend `c`. Sebut header kapan
+pun sisi C punya header.
 
-`dynlib` memuat library alih-alih menautkannya, dan string-nya adalah nama platform, bukan nama portabel:
-`dynlib: "libm.so.6"` gagal di mesin ini dengan `could not load: libm.so.6`, sementara `dynlib: "libm.dylib"`
-terselesaikan dan `cos(0.0)` mencetak `1.0`. Kalau kodenya harus jalan di lebih dari satu sistem, string itu
-pilihan build, bukan konstanta untuk disalin.
+`dynlib` memuat library alih-alih menautkannya di bawah `nimony c`, dan string-nya adalah nama platform, bukan nama portabel. Di bawah
+`nimony c`, `dynlib: "libm.so.6"` gagal di mesin ini dengan `could not load: libm.so.6`; di bawah `nimony n` string itu tidak dipakai di mesin ini: nama library yang tidak ada, `libdoesnotexist_zz.so`, juga
+mencetak `1.0`, karena backend native menautkan `cos` dari library sistem alih-alih memuat yang disebut. `dynlib: "libm.dylib"` mencetak `1.0` di kedua backend.
+Kalau kodenya harus jalan di lebih dari satu sistem, string itu pilihan build, bukan konstanta untuk disalin.
 
 Routine C variadik memakai `{.varargs.}`, dan argumen setelah yang tetap dikirim apa adanya:
 
@@ -62,8 +64,10 @@ lexer membacanya mentah (`src/nifler2/nimlexer.nim:1060-1064`), jadi `\n` tetap 
 adalah `hi 42\n` dalam satu baris, backslash ikut tercetak. Baris C ditulis lewat stdio C, bukan lewat `echo`, dan
 kedua output itu tidak berurutan satu sama lain. Lewat pipe, baris C datang terakhir di `nimony c -r` (`before`, `after`, lalu `hi 42`), dan di `nimony n -r` ia tidak muncul sama sekali. Jangan mengandalkan urutannya di sebuah sample, dan jangan mengandalkan baris C di `nimony n`.
 
+Probe itu berjalan di macOS arm64. Di sana `nimony n -r` kehilangan baris C bahkan saat program kembali dari `main`. Di Linux x86_64, `nimony n -r` tidak bisa mengikat `printf` tanpa `-d:useLibc`: build berhenti dengan `printf is an external symbol, which a static executable cannot bind`. Dengan `-d:useLibc`, baris C datang terakhir di kedua backend saat program kembali dari `main`. Program yang berakhir dengan `quit` kehilangan baris C di kedua backend, di kedua platform, dengan nimony 6.0.0. Issue nim-lang/nimony#3803 melacak ini.
+
 Callable yang di C berupa macro bisa dideklarasikan sebagai routine, dan header-nya yang membuat itu jalan:
-compiler C mengembangkan namanya sebelum sempat meminta simbol, itulah sebabnya `major` mengembalikan `0` ketika
+compiler C mengembangkan namanya sebelum sempat meminta simbol, itulah sebabnya `major` mengembalikan `0` (di bawah `nimony c`) ketika
 pragma menyebut `<sys/types.h>`. Macro yang bukan panggilan fungsi — expression seperti `sizeof`, `offsetof`,
 sebuah konstanta — perkara lain: `{.importc: "sizeof(struct stat)".}` dengan header ditolak compiler C sebagai
 `called object type 'unsigned long' is not a function or function pointer`, dan tanpa header link gagal pada simbol
@@ -103,7 +107,7 @@ let d = cdiv(7, 2)
 ```
 
 `d.quot` dan `d.rem` mencetak `3` dan `1`: struct kecil kembali by value dan dibaca field demi field. Pemetaan
-yang sama berlaku untuk parameter output — `stat` POSIX yang dideklarasikan dengan `out Stat` mengisi object `Stat` dan mengembalikan `0`, dan C yang
+yang sama berlaku untuk parameter output — `stat` POSIX yang dideklarasikan dengan `out Stat` mengisi object `Stat` dan mengembalikan `0` di bawah `nimony c`, dan C yang
 dihasilkan memanggil `stat("<source>.nim", (&st_...))` yang asli. `out Stat` adalah pointer yang sama dengan aturan
 inisialisasi dari Bab 8 menempel padanya: deklarasi yang manualnya sendiri tunjukkan (`doc/language.md:3004`) adalah
 yang dipakai probe.
@@ -112,6 +116,13 @@ yang dipakai probe.
 mendeklarasikan satu field tetap melaporkan `144`, karena emitter C menulis `sizeof(struct stat)`
 (`src/lengc/genexprs.nim:633-639`). Daftar field itu untuk membaca field, bukan untuk memberi tahu compiler
 seberapa besar object C-nya.
+
+Itu berlaku di bawah `nimony c` saja. Di bawah `nimony n` tidak ada compiler C untuk ditanya: `sizeof` melaporkan
+field yang dideklarasikan (`8` di sini), dan object parsial yang diberikan ke `stat` atau `gettimeofday` ditulis
+melewati ujungnya. Di probe `stat`, path yang salah memberi `-1`, dan path yang benar mati karena sinyal sebelum mencetak apa pun: exit `138` (SIGBUS) atau `139` (SIGSEGV), dan binary yang sama memberi salah
+satunya tergantung direktori tempat ia dijalankan. Probe `gettimeofday` dengan object satu-field yang sama mati dengan exit `139`
+di satu layout dan keluar `0` di layout lain, jadi hasilnya bergantung pada frame. Layout lengkap belum diuji sebagai
+perbaikan; simpan struct C yang kamu berikan ke C di backend `c` kecuali sudah kamu periksa.
 
 ## String di batas
 
@@ -169,8 +180,9 @@ satu-satunya penjaga yang ada.
 
 Hal yang sama berlaku di arah masuk. Parameter yang boleh dibiarkan null oleh C mengambil `nil pointer` atau
 `nil cstring`, dan `nil` yang diberikan ke `pointer` atau `cstring` adalah `expected non-nil value`
-(`src/nimony/contracts.nim:280`; `var p: pointer = nil` dan `var c: cstring = nil` sama-sama memberikannya). Dengan `nil pointer` di signature, `gettimeofday(addr tv, nil)` jalan dan
-mencetak `true` untuk timestamp yang wajar.
+(`src/nimony/contracts.nim:280`; `var p: pointer = nil` dan `var c: cstring = nil` sama-sama memberikannya). Dengan `nil pointer` di signature, `gettimeofday(addr tv, nil)` jalan di bawah `nimony c` dan
+mencetak `true` untuk timestamp yang wajar. Di bawah `nimony n`, object satu-field yang sama adalah struct parsial
+dari catatan di atas, jadi jangan anggap contoh ini hasil backend native.
 
 Array string C butuh elemen `nil cstring`, karena terminator null array itu adalah pointer null:
 
@@ -224,7 +236,8 @@ jadi sisi C tidak pernah tercapai.
 
 Global C adalah binding, bukan salinan: `var errno {.importc, header: "<errno.h>".}: cint` membaca `7` setelah
 ditulis, dan setelah `open` pada berkas yang tidak ada mengembalikan `-1`, variabel yang sama membaca `2` — `errno`
-yang asli (`src/nimony/contracts_fir.nim:6828-6832`). Mendeklarasikannya `cint` benar di sini; mendeklarasikan `long`
+yang asli (`src/nimony/contracts_fir.nim:6828-6832`). Itu di bawah `nimony c`. Di bawah `nimony n` program yang sama
+membaca `7` setelah `open` gagal: penyebabnya belum ditelusuri di sumber. Mendeklarasikannya `cint` benar di sini; mendeklarasikan `long`
 C sebagai `cint` akan ter-compile dan membaca separuh nilai.
 
 Itulah metode seluruh bab: baca prototipe C, tulis tipe Nimony yang cocok persis, dan perlakukan setiap

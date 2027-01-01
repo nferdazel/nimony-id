@@ -6,7 +6,7 @@ nimony_version: 6.0.0
 nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 toolchain: ~/.local/opt/nimony/6.0.0
 status: drafting
-tech_review:
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
 editorial_pass:
 samples: [samples/21-files-processes/files.nim]
 glossary_added: [Path, process exit code, poEvalCommand, poUsePath, environment variable, temp directory]
@@ -78,7 +78,7 @@ bentuk yang quit itu bukan bentuk yang kamu mau di dalam `try`.
 Di pin, path punya tipe, `Path`, dibangun dengan `path("...")` dan dikembalikan jadi string dengan `$`
 (`lib/std/paths.nim:26`, `:30`). Gabungkan dua dengan `/`, bongkar satu dengan `extractFilename` atau `splitFile`,
 dan selesaikan yang relatif terhadap working directory dengan `absolutePath` (`lib/std/paths.nim:54`, `:208`,
-`:309`). Tipenya bukan hiasan. `echo somePath` ditolak, karena sembilan overload `write` dari Bab 20 tidak
+`:309`). Tipenya bukan hiasan. `echo somePath` ditolak, karena sebelas overload `write` dari Bab 20 tidak
 punya `Path` di dalamnya, sementara `echo $somePath` mencetak; konversinya eksplisit dengan sengaja, sebab path
 adalah data tentang filesystem, bukan teks yang ingin dibaca.
 
@@ -143,9 +143,14 @@ keduanya tempatnya di `try` seperti semua yang mengubah state di luar proses. `e
 environment (`lib/std/envvars.nim:254`), dan itu cara jujur menjawab "apa yang kamu warisi" alih-alih menebak nama
 variabel.
 
-Variabel yang kamu set terlihat oleh proses anak yang kamu jalankan, karena environment diwarisi, bukan disalin ke
-anak dengan tangan. Probe yang men-set `NIMONY_CHILD` lalu menjalankan `/usr/bin/env` lewat shell melihat nilainya.
-Itulah seluruh mekanisme di balik konfigurasi lewat environment: tanpa API, sebuah tabel di tingkat proses.
+Variabel yang kamu set dengan `putEnv` sampai ke proses anak yang dijalankan `std/osproc`. Probe yang men-set
+`NIMONY_CHILD` lalu menjalankan `/usr/bin/env` lewat `execCmdEx` melihat nilainya, di `c` maupun `n`. `execShellCmd`
+tidak: di program yang sama tempat `getEnv` mengembalikan `seen42`, shell anaknya mencetak `v=` kosong. `execShellCmd`
+memberi anaknya `posix_environ` (`lib/std/os.nim:510-520`), yaitu `nimEnviron`, blok yang diterima `main` saat mulai
+(`lib/std/posix/posix.nim:281-282`). `putEnv` tidak pernah menulis blok itu: ia memperbarui tabel `std/envvars`, dan di
+`c` juga salinan libc lewat `setenv` (`lib/std/envvars.nim:200-205`, `:224`). `execCmdEx` membangun environment anak
+dari tabel itu lewat `envPairs` (`lib/std/osproc.nim:168-173`, `:361`). Jadi kalau anak harus melihat sebuah nilai, jalankan lewat `execCmdEx` dan
+cek apa yang dilihat anak itu dengan probe.
 
 ## Exit code bagian dari antarmuka
 

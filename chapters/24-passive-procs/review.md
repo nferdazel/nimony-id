@@ -22,7 +22,7 @@ Homebrew) and lived in a scratch directory under `/tmp/chapv-c.*`, not in the re
 | Bare `suspend()` with no preceding `delay()`: `before`, `after`, `end` and a normal return | HOLDS | `c24-bare-suspend` (c, exit 0) |
 | `delay()` with no following suspension point is a clean `[Error] ... (delay0)` | CHANGED: 0.6.3 gave an `AssertionDefect` | `c24-delay-nosuspend` (exit 1) |
 | `delay` with a plain (non-passive) callee: `delay` requires a `.passive` routine | HOLDS | `c24-delay-plain` (exit 1) |
-| Passive proc passed where a `nimcall` proc type is expected: `type mismatch` that prints `{.passive.}` | CHANGED: 0.6.3 gave `[1] .passive mismatch` | `c24-passive-mismatch` (exit 1); `sigmatch.nim:286` |
+| Passive proc passed where a `nimcall` proc type is expected: as an argument `[1] .passive mismatch`; as an assignment `type mismatch` naming `{.passive.}` once | CHANGED: 0.6.3 gave `[1] .passive mismatch`; 2026-12-31 recheck: argument form unchanged, assignment form `type mismatch: got: ... {.passive.} but wanted: ...` (`p24/mismatch`, `mismatch2`, `mismatch3`, c and n, exit 1) | `sigmatch.nim:286` |
 | Parameter `var` that would alias a scheduled continuation: `delay` refuses it | HOLDS, citation moved | `c24-var-alias` (exit 1); `sem.nim:4606-4608` |
 | Value-returning routine under `delay`: refused, nothing can receive the value | HOLDS, citation moved | `c24-value-return` (exit 1); `sem.nim:4581`, `:4600` |
 | Global continuation variable touched from a routine: `unsynchronized access` | HOLDS | `c24-unsync-cont` (exit 1); `contracts_fir.nim:4588` |

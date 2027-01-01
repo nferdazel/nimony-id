@@ -6,7 +6,7 @@ nimony_version: 6.0.0
 nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 toolchain: ~/.local/opt/nimony/6.0.0
 status: drafting
-tech_review:
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
 editorial_pass:
 samples: [samples/23-testing/testing.nim]
 glossary_added: [assert, assertionsEnabled, assumeSync, sample verifier]
@@ -169,7 +169,7 @@ when 1 + 1 != 3:
 ```
 
 ```
-main.nim(3, 5) Error: arithmetic broke
+main.nim(2, 5) Error: arithmetic broke
 ```
 
 `{.assert.}` is the third shape, and two things decide whether it works: where it sits, and whether the prover can
@@ -223,7 +223,7 @@ not forward the code. A program ending in `quit 3` produces:
 
 ```
 before
-FAILURE: nimcache/c/<hash>/<program-name>
+FAILURE: <build-dir>/nimcache/c/<hash>/<program-name>
 ```
 
 and `nimony c -r` itself exits `1`. The binary it names, run directly, exits `3`. That difference matters when a

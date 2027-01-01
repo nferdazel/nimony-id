@@ -6,7 +6,7 @@ nimony_version: 6.0.0
 nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 toolchain: ~/.local/opt/nimony/6.0.0
 status: drafting
-tech_review:
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
 editorial_pass:
 samples: [samples/22-cinterop/cinterop.nim]
 glossary_added: [importc, exportc, cdecl, header, dynlib, cstring array]
@@ -41,14 +41,16 @@ That prints `5`. The name is taken from the Nimony identifier unless the pragma 
 does not introduce the symbol: Nimony writes a prototype from your declaration, and without a header it emits a prototype
 with a mangled name, `strlen_0_<hash>(...) __asm__(NIM_ASM_PREFIX "strlen")`, and the linker resolves that label to the
 libc symbol. What `header` adds is the
-real declaration. `major` is the proof — it prints `0` with `<sys/types.h>` in the pragma, and without the header
-the link fails with an undefined `_major`, because `major` is a macro in that header and no such symbol exists.
-Name the header whenever the C side has one.
+real declaration. `major` is the proof — under `nimony c` it prints `0` with `<sys/types.h>` in the pragma. Without
+the header, `nimony c` fails at link with an undefined `_major`, because `major` is a macro in that header and no
+such symbol exists. Under `nimony n` the build succeeds with or without the header, and the program dies at start
+with `Symbol not found: _major`, so this example is a `c`-backend proof. Name the header whenever the C side has one.
 
-`dynlib` loads the library instead of linking it, and the string is the platform's name, not a portable one:
-`dynlib: "libm.so.6"` failed on this machine with `could not load: libm.so.6`, while `dynlib: "libm.dylib"`
-resolved and `cos(0.0)` printed `1.0`. If the code has to run on more than one system, that string is a build
-choice, not a constant to copy.
+`dynlib` loads the library instead of linking it under `nimony c`, and the string is the platform's name, not a portable one. Under
+`nimony c`, `dynlib: "libm.so.6"` failed on this machine with `could not load: libm.so.6`; under `nimony n` the string is not
+used on this machine: a library name that does not exist, `libdoesnotexist_zz.so`, printed `1.0` too, because the
+native backend links `cos` from the system library instead of loading the named one. `dynlib: "libm.dylib"` printed `1.0` under both backends. If the code
+has to run on more than one system, that string is a build choice, not a constant to copy.
 
 A variadic C routine takes `{.varargs.}`, and the arguments after the fixed ones are passed as written:
 
@@ -62,8 +64,10 @@ literal*, and the lexer reads it raw (`src/nifler2/nimlexer.nim:1060-1064`), so 
 output of that call was `hi 42\n` on one line, backslash included. The C line goes through C's stdio, not through
 `echo`, and the two outputs are not ordered with each other. Through a pipe, the C line came last under `nimony c -r` (`before`, `after`, then `hi 42`), and under `nimony n -r` it did not appear at all. Do not rely on the order in a sample, and do not rely on the C line under `nimony n`.
 
+Those probes ran on macOS arm64. There, `nimony n -r` loses the C line even when the program returns from `main`. On Linux x86_64, `nimony n -r` cannot bind `printf` without `-d:useLibc`: the build stops with `printf is an external symbol, which a static executable cannot bind`. With `-d:useLibc`, the C line comes last under both backends when the program returns from `main`. A program that ends with `quit` loses the C line under both backends on both platforms, with nimony 6.0.0. Issue nim-lang/nimony#3803 tracks this.
+
 A callable that is a macro in C can be declared as a routine, and the header is what makes it work: the C
-compiler expands the name before it ever asks for a symbol, which is why `major` returns `0` when the pragma
+compiler expands the name before it ever asks for a symbol, which is why `major` returns `0` (under `nimony c`) when the pragma
 names `<sys/types.h>`. A macro that is not a function call — `sizeof`-like expressions, `offsetof`, a constant —
 is a different matter: `{.importc: "sizeof(struct stat)".}` with the header is refused by the C compiler as
 `called object type 'unsigned long' is not a function or function pointer`, and without the header the link fails on the symbol
@@ -103,7 +107,7 @@ let d = cdiv(7, 2)
 ```
 
 `d.quot` and `d.rem` print `3` and `1`: a small struct comes back by value and is read field by field. The same
-mapping works for an output parameter — POSIX `stat`, declared with `out Stat`, filled a `Stat` object and returned `0`, and the generated C
+mapping works for an output parameter — POSIX `stat`, declared with `out Stat`, filled a `Stat` object and returned `0` under `nimony c`, and the generated C
 calls the real `stat("<source>.nim", (&st_...))`. `out Stat` is the same pointer with the initialisation rule from
 Chapter 8 attached: the declaration the manual itself shows (`doc/language.md:3004`) is the one the probe used.
 
@@ -111,6 +115,14 @@ Chapter 8 attached: the declaration the manual itself shows (`doc/language.md:30
 reports `144`, because the C emitter writes `sizeof(struct stat)`
 (`src/lengc/genexprs.nim:633-639`). The field list is for reading fields, not for telling the compiler how big
 the C object is.
+
+That holds under `nimony c` only. Under `nimony n` there is no C compiler to ask: `sizeof` reports the declared
+fields (`8` here), and a partial object passed to `stat` or `gettimeofday` gets written past its end. In the `stat`
+probe a wrong path gave `-1` and a right one died on a signal before printing
+anything: exit `138` (SIGBUS) or `139` (SIGSEGV), and the same binary gave either one depending on the directory it
+ran in. A `gettimeofday` probe with the same one-field object died with exit `139` in one layout and exited `0`
+in another, so the outcome depends on the frame. The complete layout was not tested as a fix; keep C structs you
+pass to C on the `c` backend unless you have checked it.
 
 ## A string at the boundary
 
@@ -167,8 +179,9 @@ guard there is.
 
 The same holds on the way in. A parameter that C is allowed to leave null takes `nil pointer` or `nil cstring`,
 and a bare `nil` given to a `pointer` or `cstring` is `expected non-nil value`
-(`src/nimony/contracts.nim:280`; `var p: pointer = nil` and `var c: cstring = nil` both give it). With `nil pointer` in the signature, `gettimeofday(addr tv, nil)` ran and
-printed `true` for a plausible timestamp.
+(`src/nimony/contracts.nim:280`; `var p: pointer = nil` and `var c: cstring = nil` both give it). With `nil pointer` in the signature, `gettimeofday(addr tv, nil)` ran under `nimony c` and
+printed `true` for a plausible timestamp. Under `nimony n` the same one-field object is the partial struct from
+the note above, so do not take this example as a native-backend result.
 
 An array of C strings needs `nil cstring` elements, since the null terminator of the array is a null pointer:
 
@@ -220,7 +233,8 @@ reached.
 
 A C global is a binding, not a copy: `var errno {.importc, header: "<errno.h>".}: cint` read `7` after being
 written, and after `open` on a missing file returned `-1` the same variable read `2` — the real `errno`
-(`src/nimony/contracts_fir.nim:6828-6832`). Declaring it `cint` was right here; declaring a C `long` as `cint` would
+(`src/nimony/contracts_fir.nim:6828-6832`). That is under `nimony c`. Under `nimony n` the same program read `7`
+after the failed `open`: the cause was not traced in source. Declaring it `cint` was right here; declaring a C `long` as `cint` would
 have compiled and read half a value.
 
 That is the chapter's whole method: read the C prototype, write the Nimony type that matches it exactly, and

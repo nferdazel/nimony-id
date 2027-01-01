@@ -6,7 +6,7 @@ nimony_version: 6.0.0
 nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 toolchain: ~/.local/opt/nimony/6.0.0
 status: drafting
-tech_review:
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
 editorial_pass:
 samples: [samples/23-testing/testing.nim]
 glossary_added: [assert, assertionsEnabled, assumeSync, sample verifier]
@@ -171,7 +171,7 @@ when 1 + 1 != 3:
 ```
 
 ```
-main.nim(3, 5) Error: arithmetic broke
+main.nim(2, 5) Error: arithmetic broke
 ```
 
 Bentuk ketiga adalah `{.assert.}`, dan ada dua hal yang menentukan berhasil atau tidak: posisinya, dan apakah
@@ -217,7 +217,7 @@ non-nol. Ia tidak meneruskan kodenya. Program yang berakhir dengan `quit 3` meng
 
 ```
 before
-FAILURE: nimcache/c/<hash>/<program-name>
+FAILURE: <build-dir>/nimcache/c/<hash>/<program-name>
 ```
 
 dan `nimony c -r` itu sendiri keluar `1`. Biner yang disebutnya, dijalankan langsung, keluar `3`. Beda itu

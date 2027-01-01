@@ -185,7 +185,7 @@ a b|c|
 | 33 | `getEnv` is total and takes a default; `existsEnv` answers a question. | `e01` | `fallback`, then `true`, then `false` | `lib/std/envvars.nim:4`, `:11` |
 | 34 | `putEnv` and `delEnv` are `{.raises.}`. | `e01` (first draft) | two `cannot call a routine marked as `.raises`…` errors at the two writes | `lib/std/envvars.nim:17`, `:22` |
 | 35 | `envPairs` iterates the environment. | `e02` | `true` | `lib/std/envvars.nim:26` |
-| 36 | A variable set with `putEnv` is visible to a child process. | `e05` | `out[NIMONY_CHILD=visible` … `] code=0` | `lib/std/envvars.nim:17`; `lib/std/osproc.nim:898` |
+| 36 | A variable set with `putEnv` is visible to a child process started by `execCmdEx`. `execShellCmd` does not see it (recheck 2026-12-31: child printed empty `v=` under `c` and `n`, `execCmdEx` printed `seen42` under both). | `e05` | `out[NIMONY_CHILD=visible` … `] code=0` | `lib/std/envvars.nim:17`; `lib/std/osproc.nim:898` |
 | 37 | `quit(value: int)` sets the process exit status. | `x01` binary run | stdout `before`, rc `3` | `lib/std/syncio.nim:538` |
 | 38 | `quit(msg)` prints to **stdout** and exits `1`. | `x02` binary run | stdout `fatal: no config`, stderr empty, rc `1` | `lib/std/syncio.nim:547` |
 | 39 | `quit(msg, errorcode)` prints and exits with that code. | `x03` binary run | stdout `bad input`, rc `2` | `lib/std/syncio.nim:551` |

@@ -6,7 +6,7 @@ nimony_version: 6.0.0
 nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 toolchain: ~/.local/opt/nimony/6.0.0
 status: drafting
-tech_review:
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
 editorial_pass:
 samples: [samples/21-files-processes/files.nim]
 glossary_added: [Path, process exit code, poEvalCommand, poUsePath, environment variable, temp directory]
@@ -76,7 +76,7 @@ that quits is not the form you want inside a `try`.
 At the pin a path has a type, `Path`, built with `path("...")` and turned back into a string with `$`
 (`lib/std/paths.nim:26`, `:30`). Join two with `/`, take one apart with `extractFilename` or `splitFile`, and
 resolve a relative one against the working directory with `absolutePath` (`lib/std/paths.nim:54`, `:208`,
-`:309`). The type is not cosmetic. `echo somePath` is refused, because the nine `write` overloads of Chapter 20
+`:309`). The type is not cosmetic. `echo somePath` is refused, because the eleven `write` overloads of Chapter 20
 have no `Path` in them, while `echo $somePath` prints; the conversion is explicit on purpose, since a path is
 data about the filesystem, not text a reader wants.
 
@@ -140,9 +140,14 @@ a `try` like everything else that changes state outside the process. `envPairs` 
 (`lib/std/envvars.nim:254`), which is the honest way to answer "what did I inherit" instead of guessing at
 variable names.
 
-A variable you set is visible to a child process you start, because the environment is inherited, not copied
-into the child by hand. A probe that sets `NIMONY_CHILD` and then runs `/usr/bin/env` through a shell sees the
-value. That is the whole mechanism behind configuration by environment: no API, a process-level table.
+A variable you set with `putEnv` reaches a child that `std/osproc` starts. A probe that sets `NIMONY_CHILD` and
+then runs `/usr/bin/env` through `execCmdEx` sees the value, under both `c` and `n`. `execShellCmd` does not: in
+the same program where `getEnv` returned `seen42`, its child shell printed an empty `v=`. `execShellCmd` hands its
+child `posix_environ` (`lib/std/os.nim:510-520`), which is `nimEnviron`, the block `main` received at startup
+(`lib/std/posix/posix.nim:281-282`). `putEnv` never writes that block: it updates the `std/envvars` table, and under
+`c` also libc's copy through `setenv` (`lib/std/envvars.nim:200-205`, `:224`). `execCmdEx` builds the child's
+environment from that table through `envPairs` (`lib/std/osproc.nim:168-173`, `:361`). So when a child must see a value, start it through `execCmdEx` and check what the child sees
+with a probe.
 
 ## Exit codes are part of the interface
 
