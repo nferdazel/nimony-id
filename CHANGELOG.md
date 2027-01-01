@@ -13,6 +13,8 @@ into this file.
 
 ## [Unreleased]
 
+## [0.2.0] - 2027-01-01
+
 ### Changed
 
 - New edition on nimony 6.0.0 (tag `v6.0.0`, commit `a02d1c5c4f8c`), book version 0.2.0. The 0.6.3 edition
