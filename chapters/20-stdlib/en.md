@@ -6,7 +6,7 @@ nimony_version: 6.0.0
 nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 toolchain: ~/.local/opt/nimony/6.0.0
 status: drafting
-tech_review:
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
 editorial_pass:
 samples: [samples/20-stdlib/stdlib.nim]
 glossary_added: [proven module, Table, Keyable, HashSet, sequtils, atomic operation, MemoryOrder]
@@ -187,7 +187,7 @@ that sequence (`lib/std/tables.nim:252-255`). A deletion changes it. `Table.del`
 the last pair takes the place of the removed one (`lib/std/tables.nim:309-312`). `OrderedTable` is the table that
 keeps the order through a `del` (`lib/std/tables.nim:431`, and `OrderedTable.del` at `:492`). A probe with three
 keys confirms it: after `del("a")`, a `Table` prints `c` and then `b`, and an `OrderedTable` prints `b` and then
-`c` (`probes/g5/p20/del_order.nim`). The guide does not promise any order, so a sum or a sort does not depend on
+`c` (`probes/g5/p20/del_order.nim`). The guide promises insertion order only until a `del`, `pop` or `take` (`doc/stdlib.md:381-383`), so code that may delete should not depend on
 it. Accumulate a sum, sort the keys yourself, or print one key you looked up rather than diffing a printed table.
 
 Keys must satisfy `Keyable`, which the same file declares as `concept of Hashable` plus a `==` over two
@@ -199,7 +199,7 @@ serialise a composite key into a string.
 ## `std/sets`: values, not bitsets
 
 A `HashSet[T]` wraps a `Table[T, bool]` (`lib/std/sets.nim:5-6`), so everything the previous section said about
-keys applies unchanged: `Hashable` is the requirement (`lib/std/sets.nim:5-8`), a sequence is a legal
+keys applies unchanged: `Keyable` is the requirement (`lib/std/sets.nim:5-8`), a sequence is a legal
 element, and a `HashSet[int]` is still not a `Table[int, bool]`.
 
 The surface is small. `initHashSet[T]()` (`lib/std/sets.nim:8`), `incl` and `excl` (`:12`, `:16`), `contains`
@@ -212,7 +212,7 @@ length `1`.
 
 Do not confuse this with `set[char]`, which is a bitset over the character range and belongs to `system`. Use
 `set[char]` where the domain is a character class — that is what `strutils` takes for `split` and `strip` — and
-`HashSet` where the elements are values of any hashable type.
+`HashSet` where the elements are values of any `Keyable` type.
 
 At 6.0.0 `std/sets` also has `OrderedSet[T]`, with `initOrderedSet[T]()`, `incl`, `excl` and `containsOrIncl`. It
 iterates in insertion order (`lib/std/sets.nim:80-150`). A probe confirms the insertion order: `probes/g5/p20/ordered_set.nim`

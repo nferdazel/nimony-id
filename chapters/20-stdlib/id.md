@@ -6,7 +6,7 @@ nimony_version: 6.0.0
 nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 toolchain: ~/.local/opt/nimony/6.0.0
 status: drafting
-tech_review:
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
 editorial_pass:
 samples: [samples/20-stdlib/stdlib.nim]
 glossary_added: [proven module, Table, Keyable, HashSet, sequtils, atomic operation, MemoryOrder]
@@ -189,8 +189,8 @@ sequence, dan `pairs` menjalani sequence itu (`lib/std/tables.nim:252-255`). Pen
 tidak mempertahankan urutan, karena pasangan terakhir menempati tempat yang dihapus (`lib/std/tables.nim:309-312`).
 `OrderedTable` adalah tabel yang mempertahankan urutan lewat `del` (`lib/std/tables.nim:431`, dan
 `OrderedTable.del` di `:492`). Sebuah probe dengan tiga key membuktikannya: setelah `del("a")`, `Table` mencetak
-`c` lalu `b`, dan `OrderedTable` mencetak `b` lalu `c` (`probes/g5/p20/del_order.nim`). Guide tidak menjanjikan
-urutan apa pun, jadi jumlah atau pengurutan tidak bergantung padanya. Akumulasikan sebuah jumlah, urutkan key
+`c` lalu `b`, dan `OrderedTable` mencetak `b` lalu `c` (`probes/g5/p20/del_order.nim`). Guide hanya menjanjikan urutan penyisipan sampai ada `del`, `pop` atau `take` (`doc/stdlib.md:381-383`), jadi kode yang
+mungkin menghapus tidak boleh bergantung padanya. Akumulasikan sebuah jumlah, urutkan key
 sendiri, atau cetak satu key yang kamu cari alih-alih membandingkan tabel yang dicetak.
 
 Key harus memenuhi `Keyable`, yang dideklarasikan berkas yang sama sebagai `concept of Hashable` ditambah sebuah
@@ -202,7 +202,7 @@ pin — `t[@[1, 2]] = "pair"` menyimpan dan tabelnya melaporkan panjang `1` — 
 ## `std/sets`: nilai, bukan bitset
 
 `HashSet[T]` membungkus `Table[T, bool]` (`lib/std/sets.nim:5-6`), jadi semua yang dikatakan bagian sebelumnya
-soal key berlaku apa adanya: `Hashable` adalah syaratnya (`lib/std/sets.nim:5-8`), sequence adalah elemen yang
+soal key berlaku apa adanya: `Keyable` adalah syaratnya (`lib/std/sets.nim:5-8`), sequence adalah elemen yang
 legal, dan `HashSet[int]` tetap bukan `Table[int, bool]`.
 
 Permukaannya kecil. `initHashSet[T]()` (`lib/std/sets.nim:8`), `incl` dan `excl` (`:12`, `:16`), `contains`
@@ -215,7 +215,7 @@ kali menyisakan panjang `1`.
 
 Jangan tertukar dengan `set[char]`, yang merupakan bitset atas rentang karakter dan milik `system`. Pakai
 `set[char]` ketika domainnya kelas karakter — itu yang diterima `strutils` untuk `split` dan `strip` — dan
-`HashSet` ketika elemennya nilai dari tipe mana pun yang bisa di-hash.
+`HashSet` ketika elemennya nilai dari tipe `Keyable` mana pun.
 
 Pada 6.0.0 `std/sets` juga punya `OrderedSet[T]`, dengan `initOrderedSet[T]()`, `incl`, `excl` dan
 `containsOrIncl`. Ia melakukan iterasi dalam urutan penyisipan (`lib/std/sets.nim:80-150`). Sebuah probe

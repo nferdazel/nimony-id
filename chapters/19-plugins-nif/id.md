@@ -6,7 +6,7 @@ nimony_version: 6.0.0
 nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 toolchain: ~/.local/opt/nimony/6.0.0
 status: drafting
-tech_review:
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
 editorial_pass:
 samples: [samples/19-plugins-nif/plugins.nim]
 glossary_added: [plugin, NIF, template plugin, module plugin, for-loop plugin, plugin cache]
@@ -418,13 +418,12 @@ ada di path yang dipakai build.
 `NimNode` yang ia kembalikan. `std/macros` adalah API-nya, dan macro dipanggil seperti template.
 
 *Apa yang dilakukan Nimony.* Plugin adalah program terpisah yang dikompilasi ke kode native, dijalankan sebagai
-subprocess, membaca NIF dan menulis NIF. Tidak ada API pohon in-process, tidak ada `NimNode`, dan tidak ada cara
-menyerahkan callback ke compiler.
+subprocess, membaca NIF dan menulis NIF. Tidak ada API pohon in-process dan tidak ada cara
+menyerahkan callback ke compiler. `std/macros` tetap menyediakan `NimNode` demi kompatibilitas, tetapi tiap macro jalan sebagai executable terpisah, seperti plugin (`doc/language.md:5315-5324`).
 
 *Apa yang rusak kalau kamu mempertahankan kebiasaan itu.* Macro yang di-port dan membangun hasilnya dengan memanggil
 proc helper di modul yang sama sekarang jadi program yang harus memuat input, mentransformasinya, dan
-menyimpannya, dan helper-nya harus ada di dalam plugin, bukan di modul yang memakainya. Macro yang
-mengembalikan `NimNode` tidak akan kompilasi sama sekali. Di pin, `macro` dengan parameter `untyped` masih bisa
+menyimpannya, dan helper-nya harus ada di dalam plugin, bukan di modul yang memakainya. Macro yang membangun `NimNode` dengan `std/macros` tetap kompil. Di modul tempat ia didefinisikan, kode sesudah macro boleh memanggilnya, tetapi tipe atau signature routine yang memakainya ditolak pada build baru: `macro 'm' is used before it is compiled: in its own module only code after it can expand it, not types or signatures; move it to a separate module`. Setelah cache build berisi build sebelumnya, file yang sama bisa ter-build dan jalan, jadi penolakannya bergantung pada cache; macro yang mengembalikan non-tipe memberi `not a type` saat cache sudah hangat. Taruh macro di modulnya sendiri kalau tipe atau signature membutuhkannya. Di pin, `macro` dengan parameter `untyped` masih bisa
 dikompilasi dan dijalankan, yang membuat kebiasaan lama terlihat didukung: `doc/differences.md:20` bilang compiler plugin
 menggantikan macro. Macro masih ada untuk kompatibilitas, dan tiap macro dikompilasi menjadi executable terpisah, jadi
 perlakukan macro yang masih hidup sebagai compatibility surface dan tulis transformasi baru sebagai plugin.

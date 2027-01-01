@@ -6,7 +6,7 @@ nimony_version: 6.0.0
 nimony_commit: a02d1c5c4f8c112b0e773eeb8a0ff89e59a216ff
 toolchain: ~/.local/opt/nimony/6.0.0
 status: drafting
-tech_review:
+tech_review: "Claude Opus, AI review (not human), 2027-01-01"
 editorial_pass:
 samples: [samples/19-plugins-nif/plugins.nim]
 glossary_added: [plugin, NIF, template plugin, module plugin, for-loop plugin, plugin cache]
@@ -302,9 +302,9 @@ So a build that stops with exit code 127 and a shell line is not a broken toolch
 
 *What Nim 2 did.* A macro was a routine with two halves: Nim code that ran in the compiler and a `NimNode` tree it returned. `std/macros` was the API, and a macro was called like a template.
 
-*What Nimony does.* A plugin is a separate program compiled to native code, invoked as a subprocess, reading NIF and writing NIF. There is no in-process tree API, no `NimNode`, and no way to hand the compiler a callback.
+*What Nimony does.* A plugin is a separate program compiled to native code, invoked as a subprocess, reading NIF and writing NIF. There is no in-process tree API and no way to hand the compiler a callback. `std/macros` still provides `NimNode` for compatibility, but every macro runs as a separate executable, as a plugin does (`doc/language.md:5315-5324`).
 
-*What breaks if you keep the habit.* A ported macro that builds its result by calling helper procs in the same module is now a program that has to load its input, transform it, and save it, and its helpers have to be in the plugin, not in the module that uses it. A ported macro that returns a `NimNode` will not compile at all. At the pin a `macro` with an `untyped` parameter still compiles and runs, which makes the old habit look supported: `doc/differences.md:20` says compiler plugins replace macros. Macros still exist for compatibility, and each is compiled into a separate executable, so treat a surviving macro as compatibility surface and write new transformations as plugins.
+*What breaks if you keep the habit.* A ported macro that builds its result by calling helper procs in the same module is now a program that has to load its input, transform it, and save it, and its helpers have to be in the plugin, not in the module that uses it. A ported macro that builds a `NimNode` with `std/macros` still compiles. In the module that defines it, code after the macro can call it, but a type or a routine signature that uses it is refused on a fresh build: `macro 'm' is used before it is compiled: in its own module only code after it can expand it, not types or signatures; move it to a separate module`. Once the build cache holds earlier builds, the same file can build and run, so the refusal depends on the cache; a macro that returns a non-type gives `not a type` once the cache is warm. Put the macro in a module of its own when a type or signature needs it. At the pin a `macro` with an `untyped` parameter still compiles and runs, which makes the old habit look supported: `doc/differences.md:20` says compiler plugins replace macros. Macros still exist for compatibility, and each is compiled into a separate executable, so treat a surviving macro as compatibility surface and write new transformations as plugins.
 
 ## Samples
 
