@@ -13,6 +13,12 @@ into this file.
 
 ## [Unreleased]
 
+### Changed
+
+- `ERRATA.md` and the A4 source table record that two upstream findings are fixed on master: #3802 by #3789 (merged
+  2026-12-31), and #3803 by PR #3812 (merged 2027-01-01, commit `fa63242b`). Both issues are closed. The results in
+  the chapters still describe nimony 6.0.0, which does not contain these fixes.
+
 ## [0.2.0] - 2027-01-01
 
 ### Changed
