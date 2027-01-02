@@ -13,6 +13,8 @@ into this file.
 
 ## [Unreleased]
 
+## [0.2.1] - 2027-01-02
+
 ### Changed
 
 - `ERRATA.md` and the A4 source table record that two upstream findings are fixed on master: #3802 by #3789 (merged
