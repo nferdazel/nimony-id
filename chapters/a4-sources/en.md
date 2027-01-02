@@ -103,7 +103,7 @@ Nim 2.4.4 is never a source for what Nimony does. It is the compiler the Nim 2 c
 | `nim-lang/nimony#3001` | Issue, open | The runtime index check is dropped in some shapes at the pin (ERRATA, Chapters 10 and 15) |
 | `nim-lang/nimony#3797` | Issue, open | `arkham a64n: emitValue(fused) expr ovf` on `nimony n`; the Chapter 4 `numbers.nim` exemption |
 | `nim-lang/nimony#3799` | PR, merged 2026-12-31, after the 6.0.0 tag | The diagnostic for an `overflowFlag()` read as a value. It is not the full fix, and the 6.0.0 pin does not contain it |
-| `nim-lang/nimony#3801` to `#3804` | Issues, open, filed 2026-12-31 | Four runtime findings at 6.0.0: the string `case` fallthrough, `{.compile:}` under `nimony n`, C `printf` lost under `n` through a pipe on macOS arm64, and after `quit` under both backends on both platforms, and `importc` `let` PATH_MAX |
+| `nim-lang/nimony#3801` to `#3804` | Issues filed 2026-12-31. On 2027-01-01: #3802 closed (fixed on master by #3789), #3803 closed (fixed on master by PR #3812), #3801 and #3804 open | Four runtime findings at 6.0.0: the string `case` fallthrough, `{.compile:}` under `nimony n`, C `printf` lost under `n` through a pipe on macOS arm64, and after `quit` under both backends on both platforms, and `importc` `let` PATH_MAX |
 
 The 0.6.3 Chapter 24 quoted the assert the issue is about; the 6.0.0 Chapter 24 quotes the diagnostic that replaced it (`chapters/24-passive-procs/en.md:139`). Appendix A and Appendix C name the pair, and the chapter's
 `review.md` records the reproduction. At 6.0.0 the same input gets the diagnostic (`src/hexer/coro_transform.nim:659`), so the quoted assert is what the 0.6.3 pin prints, not what the current compiler prints. Both links resolve at
